@@ -310,7 +310,7 @@
       "kind": "runtime",
       "status": "published",
       "published": true,
-      "version": "0.48.0",
+      "version": "0.49.0",
       "catalog": "public"
     },
     "prism-agent-docs": {
@@ -480,7 +480,7 @@
       "registry": "packagist",
       "name": "particle-academy/prism-harness",
       "repository": "https://github.com/Particle-Academy/prism-harness",
-      "version": "0.26.9",
+      "version": "0.26.10",
       "carries": "durable agent sessions - threads, session state, store drivers",
       "family": "harness",
       "kind": "runtime",
@@ -495,7 +495,7 @@
       "registry": "pypi",
       "name": "prism-ai-harness",
       "repository": "https://github.com/Particle-Academy/prism-harness-py",
-      "version": "0.5.3",
+      "version": "0.5.4",
       "published": true,
       "family": "harness",
       "surface": {
@@ -533,7 +533,7 @@
       "registry": "npm",
       "name": "@particle-academy/prism-harness",
       "repository": "https://github.com/Particle-Academy/prism-harness-ts",
-      "version": "0.11.2",
+      "version": "0.11.3",
       "published": true,
       "family": "harness",
       "surface": {
@@ -1224,7 +1224,7 @@
       "registry": "packagist",
       "name": "particle-academy/prism-harness",
       "repository": "https://github.com/Particle-Academy/prism-harness",
-      "version": "0.26.9",
+      "version": "0.26.10",
       "carries": "durable agent sessions - threads, session state, store drivers",
       "status": "published",
       "published": true,

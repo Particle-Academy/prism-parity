@@ -59,9 +59,10 @@ GitHub compare API to verify that the override is a newer descendant of the
 global pin and is on that main snapshot. Older, diverged, unlisted and non-main
 pins refuse; an API failure leaves the scan UNCHECKED. An old pin could retain
 a revoked dependency approval. Output records every repository's effective pin.
-Human+ alone temporarily uses the approved PSR-7 grant at `1a1fad0`; the global
-pin and all other repositories remain at `b3b5e49`. Remove the override at the
-next deliberate global repin. Local rewriter/check commands use one explicit
+No repository currently has an override: the global pin is `09aba09`
+(`.github` #28, which renewed five expired freshness overrides) and every
+repository uses it. An override is a temporary bridge; remove it at the next
+deliberate global repin. Local rewriter/check commands use one explicit
 source pin; they do not select an override from workflow content.
 
 The standing scan runs on every alignment invocation, using the ordinary
