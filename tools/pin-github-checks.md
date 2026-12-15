@@ -59,9 +59,10 @@ GitHub compare API to verify that the override is a newer descendant of the
 global pin and is on that main snapshot. Older, diverged, unlisted and non-main
 pins refuse; an API failure leaves the scan UNCHECKED. An old pin could retain
 a revoked dependency approval. Output records every repository's effective pin.
-Human+ alone temporarily uses the approved PSR-7 grant at `1a1fad0`; the global
-pin and all other repositories remain at `b3b5e49`. Remove the override at the
-next deliberate global repin. Local rewriter/check commands use one explicit
+`prism` alone temporarily uses `09aba09`, which renews five expired freshness
+overrides (Particle-Academy/.github#28); the global pin and all other
+repositories remain at `d368b81`. Remove the override at the next deliberate
+global repin. Local rewriter/check commands use one explicit
 source pin; they do not select an override from workflow content.
 
 The standing scan runs on every alignment invocation, using the ordinary
