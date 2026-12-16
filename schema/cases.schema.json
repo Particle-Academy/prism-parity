@@ -1583,10 +1583,18 @@
               "type": "string"
             },
             "ts": {
-              "type": "string"
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "null when not yet recorded by that port (0.8.0); otherwise the rows that port produced."
             },
             "py": {
-              "type": "string"
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "null when not yet recorded by that port (0.8.0); otherwise the rows that port produced."
             }
           },
           "required": [
@@ -10803,6 +10811,35 @@
         "sent": {
           "type": "boolean",
           "description": "Rows with `supersede` `concurrent_user` or `concurrent_text` only (0.6.0, G-387 round 17): true when every request the fake model received answers every call of every step it carries, exactly once, in that step's own result run."
+        },
+        "turn": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "awaiting_approval",
+            "pending",
+            "decided_awaiting_resume",
+            "stopped_because"
+          ],
+          "properties": {
+            "awaiting_approval": {
+              "type": "boolean"
+            },
+            "pending": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "decided_awaiting_resume": {
+              "type": "boolean"
+            },
+            "stopped_because": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "description": "Rows with `supersede` `approved_in_window` or `denied_in_window` only (0.7.0, G-387 round 18): the turn the parking send's response reports, read before the resume."
         }
       }
     },
@@ -10879,10 +10916,26 @@
               "$ref": "#/$defs/harnessApprovalPairingOutcome"
             },
             "ts": {
-              "$ref": "#/$defs/harnessApprovalPairingOutcome"
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/harnessApprovalPairingOutcome"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The measured outcome, or null when not yet recorded by that port (0.7.0)."
             },
             "py": {
-              "$ref": "#/$defs/harnessApprovalPairingOutcome"
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/harnessApprovalPairingOutcome"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The measured outcome, or null when not yet recorded by that port (0.7.0)."
             }
           }
         },
@@ -10899,9 +10952,11 @@
             "host_result",
             "denial_after_run",
             "concurrent_user",
-            "concurrent_text"
+            "concurrent_text",
+            "approved_in_window",
+            "denied_in_window"
           ],
-          "description": "DECISION B (0.2.0): the row written after the park that supersedes the parked step, before the rounds. `new_message_failed` (0.3.0, G-404): a new message whose turn's provider request then fails. `altered_copy` / `altered_copy_after_approval` (0.4.0, G-387 round 15): a host copy of the parked step that keeps its approval requests and alters each call's `n` by +100, before the rounds, or after every pending approval was recorded approved (then one resume). `host_result` (0.5.0, G-387 round 16): a host records a result row (`host`) for the first gated call, before the rounds. `denial_after_run` (0.5.0): every pending approval recorded approved, one resume, then a host records a decision row denying each (reason `Too late.`). `concurrent_user` / `concurrent_text` (0.6.0, G-387 round 17): every pending approval recorded approved; WHILE the resume runs the first `echo` call, a host records ONE user row `A host row while the call runs.` (or ONE assistant text row `A host note while the call runs.`); then one more turn, prompt `later`."
+          "description": "DECISION B (0.2.0): the row written after the park that supersedes the parked step, before the rounds. `new_message_failed` (0.3.0, G-404): a new message whose turn's provider request then fails. `altered_copy` / `altered_copy_after_approval` (0.4.0, G-387 round 15): a host copy of the parked step that keeps its approval requests and alters each call's `n` by +100, before the rounds, or after every pending approval was recorded approved (then one resume). `host_result` (0.5.0, G-387 round 16): a host records a result row (`host`) for the first gated call, before the rounds. `denial_after_run` (0.5.0): every pending approval recorded approved, one resume, then a host records a decision row denying each (reason `Too late.`). `concurrent_user` / `concurrent_text` (0.6.0, G-387 round 17): every pending approval recorded approved; WHILE the resume runs the first `echo` call, a host records ONE user row `A host row while the call runs.` (or ONE assistant text row `A host note while the call runs.`); then one more turn, prompt `later`. `approved_in_window` / `denied_in_window` (0.7.0, G-387 round 18, A20): a host records a decision (approve / deny) of every pending approval at RunFinished of the parking send, before it returns; `turn` is read from that send's response; then one resume with an empty prompt."
         },
         "later": {
           "type": "object",

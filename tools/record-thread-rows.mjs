@@ -38,8 +38,10 @@ function asStored(m, rows) {
 export function rowsFor(testCase, m) {
   if (testCase.fold !== undefined) return m.threadView(testCase.fold);
 
-  // Round 15: the rows as stored, placed and then folded: what the runtime sends.
-  if (testCase.place !== undefined) return m.replayView(asStored(m, testCase.place));
+  // Round 15: the rows as stored, placed and then folded: what the runtime
+  // SENDS (round 18: the request view, which drops a host row's provider
+  // content that is not its own; the replay view is what readers see).
+  if (testCase.place !== undefined) return m.requestView(asStored(m, testCase.place));
 
   if (testCase.read === 'approval_states') {
     const ended = m.endedByStart(asStored(m, testCase.stored ?? []));
@@ -136,7 +138,9 @@ for (const testCase of document.cases) {
 
   const at = raw.indexOf(`"id": "${testCase.id}"`);
   const quote = raw.indexOf('"ts": ', at) + '"ts": '.length;
-  raw = raw.slice(0, quote) + JSON.stringify(produced) + raw.slice(stringEnd(raw, quote));
+  // A row not recorded yet carries `"ts": null` (round 18).
+  const end = raw.startsWith('null', quote) ? quote + 'null'.length : stringEnd(raw, quote);
+  raw = raw.slice(0, quote) + JSON.stringify(produced) + raw.slice(end);
 
   const agrees = produced === testCase.rows.php && produced === testCase.rows.py;
   const valueAt = raw.indexOf('"agrees": ', at) + '"agrees": '.length;

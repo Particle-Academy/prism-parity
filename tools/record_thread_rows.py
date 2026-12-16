@@ -218,7 +218,9 @@ def main() -> int:
 
         at = raw.index(f'"id": "{case["id"]}"')
         quote = raw.index('"py": ', at) + len('"py": ')
-        raw = raw[:quote] + encode(produced) + raw[string_end(raw, quote) :]
+        # A row not recorded yet carries ``"py": null`` (round 18).
+        end = quote + len("null") if raw.startswith("null", quote) else string_end(raw, quote)
+        raw = raw[:quote] + encode(produced) + raw[end:]
 
         agrees = produced == case["rows"]["php"] and produced == case["rows"]["ts"]
         value_at = raw.index('"agrees": ', at) + len('"agrees": ')
