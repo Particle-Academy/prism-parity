@@ -181,6 +181,10 @@
     {
       "name": "prism-acp",
       "private": false
+    },
+    {
+      "name": "prism-acp-py",
+      "private": false
     }
   ],
   "_notes": {

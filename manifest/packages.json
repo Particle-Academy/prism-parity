@@ -313,6 +313,20 @@
       "version": "0.49.0",
       "catalog": "public"
     },
+    "prism-acp-py": {
+      "language": "py",
+      "role": "port",
+      "registry": "pypi",
+      "name": "prism-ai-acp",
+      "repository": "https://github.com/Particle-Academy/prism-acp-py",
+      "family": "acp",
+      "kind": "runtime",
+      "status": "planned",
+      "published": false,
+      "version": null,
+      "catalog": "hidden",
+      "catalog_reason": "Python port of prism-acp, in progress (G-440). The repository exists and its first release has not been published to PyPI; hidden from the public catalog until it is."
+    },
     "prism-agent-docs": {
       "language": "php",
       "registry": "packagist",
@@ -480,7 +494,7 @@
       "registry": "packagist",
       "name": "particle-academy/prism-harness",
       "repository": "https://github.com/Particle-Academy/prism-harness",
-      "version": "0.26.10",
+      "version": "0.26.11",
       "carries": "durable agent sessions - threads, session state, store drivers",
       "family": "harness",
       "kind": "runtime",
@@ -1224,7 +1238,7 @@
       "registry": "packagist",
       "name": "particle-academy/prism-harness",
       "repository": "https://github.com/Particle-Academy/prism-harness",
-      "version": "0.26.10",
+      "version": "0.26.11",
       "carries": "durable agent sessions - threads, session state, store drivers",
       "status": "published",
       "published": true,
