@@ -155,6 +155,8 @@ function indexRepo(repo) {
     for (const match of readFileSync(file, 'utf8').matchAll(/\bit\('([^']+)'/g)) tests.add(match[1]);
   }
 
+  const release = repoVersion(repo.path);
+
   return {
     ...repo,
     psr4: Object.keys(psr4),
@@ -164,7 +166,8 @@ function indexRepo(repo) {
     composerScripts: scriptsIn(repo.path, 'composer.json'),
     npmScripts: scriptsIn(repo.path, 'package.json'),
     composerName: composer?.name ?? null,
-    version: repoVersion(repo.path),
+    version: release.version,
+    untagged: release.untagged,
   };
 }
 
@@ -189,7 +192,14 @@ function repoVersion(path) {
     }
   };
 
-  return git(['describe', '--tags', '--abbrev=0']) ?? git(['rev-parse', '--short', 'HEAD']) ?? 'unknown';
+  const tag = git(['describe', '--tags', '--abbrev=0']);
+  if (tag) return { version: tag, untagged: false };
+
+  // No release tag: the version IS the short SHA. `untagged` is the fact the
+  // staleness rule needs, taken from here rather than guessed from the shape of
+  // the string — a repo with no readable git state is 'unknown', not untagged.
+  const sha = git(['rev-parse', '--short', 'HEAD']);
+  return sha ? { version: sha, untagged: true } : { version: 'unknown', untagged: false };
 }
 
 // ---------------------------------------------------------------------------
@@ -741,6 +751,11 @@ function checkDuplicateKeys(world) {
 //             zero and every remaining claim passes. A green run over ZERO
 //             claims is the failure this catches, and nothing else would.
 // ---------------------------------------------------------------------------
+function isUnpublished(lock, repo) {
+  const entry = lock.packages?.[repo.composerName] ?? lock.packages?.[`particle-academy/${repo.name}`];
+  return entry?.published === false;
+}
+
 function checkStaleness(world) {
   const lock = readJson(lockPath);
   const census = censusOf();
@@ -787,7 +802,25 @@ function checkStaleness(world) {
       continue;
     }
 
-    if (drifted) {
+    // AN UNPUBLISHED REPO WITH NO TAG HAS NO RELEASE TO DRIFT FROM.
+    //
+    // For a tagged repo the version is the latest tag, so drift means "a release
+    // happened since these claims were read" — a real signal. A repo that is
+    // `published: false` in the lock and carries no tag has its SHORT SHA as its
+    // version, so it drifts on EVERY merge. The nightly --strict run then fails
+    // permanently, which teaches everyone to ignore it, which is how a real
+    // staleness failure would get ignored too.
+    //
+    // Both conditions are required. A published package that has simply never
+    // been tagged must still fail, or forgetting a tag would be an escape hatch.
+    // And `untagged` comes from repoVersion() — whether `git describe` found a
+    // tag — not from how long the version string happens to be.
+    //
+    // Only the SHA-drift question is skipped. The claim checks, link checks and
+    // the census/blind-check half below all still run for this repo.
+    const noReleaseToDriftFrom = repo.untagged && isUnpublished(lock, repo);
+
+    if (drifted && !noReleaseToDriftFrom) {
       finding(
         strict ? 'error' : 'warning',
         'staleness',
