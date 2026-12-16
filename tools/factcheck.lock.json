@@ -118,13 +118,13 @@
       }
     },
     "prism-labs": {
-      "version": "e719be1",
+      "version": "72f3485",
       "census": {
         "decision": 1,
-        "composer-script": 3,
-        "npm-script": 4,
-        "local-link": 9,
-        "artisan-command": 4
+        "composer-script": 4,
+        "npm-script": 14,
+        "local-link": 13,
+        "artisan-command": 12
       }
     },
     "prism-mcp": {
