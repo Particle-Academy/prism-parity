@@ -11011,6 +11011,10 @@
             ]
           },
           "description": "Rows with `supersede` or `later` only (0.2.0): the code each round of decisions (`later.rounds`, then `rounds`) was refused with, or null when it was recorded."
+        },
+        "sent": {
+          "type": "boolean",
+          "description": "Rows with `supersede` `concurrent_user` or `concurrent_text` only (0.6.0, G-387 round 17): true when every request the fake model received answers every call of every step it carries, exactly once, in that step's own result run."
         }
       }
     },
@@ -11105,9 +11109,11 @@
             "altered_copy",
             "altered_copy_after_approval",
             "host_result",
-            "denial_after_run"
+            "denial_after_run",
+            "concurrent_user",
+            "concurrent_text"
           ],
-          "description": "DECISION B (0.2.0): the row written after the park that supersedes the parked step, before the rounds. `new_message_failed` (0.3.0, G-404): a new message whose turn's provider request then fails. `altered_copy` / `altered_copy_after_approval` (0.4.0, G-387 round 15): a host copy of the parked step that keeps its approval requests and alters each call's `n` by +100, before the rounds, or after every pending approval was recorded approved (then one resume). `host_result` (0.5.0, G-387 round 16): a host records a result row (`host`) for the first gated call, before the rounds. `denial_after_run` (0.5.0): every pending approval recorded approved, one resume, then a host records a decision row denying each (reason `Too late.`)."
+          "description": "DECISION B (0.2.0): the row written after the park that supersedes the parked step, before the rounds. `new_message_failed` (0.3.0, G-404): a new message whose turn's provider request then fails. `altered_copy` / `altered_copy_after_approval` (0.4.0, G-387 round 15): a host copy of the parked step that keeps its approval requests and alters each call's `n` by +100, before the rounds, or after every pending approval was recorded approved (then one resume). `host_result` (0.5.0, G-387 round 16): a host records a result row (`host`) for the first gated call, before the rounds. `denial_after_run` (0.5.0): every pending approval recorded approved, one resume, then a host records a decision row denying each (reason `Too late.`). `concurrent_user` / `concurrent_text` (0.6.0, G-387 round 17): every pending approval recorded approved; WHILE the resume runs the first `echo` call, a host records ONE user row `A host row while the call runs.` (or ONE assistant text row `A host note while the call runs.`); then one more turn, prompt `later`."
         },
         "later": {
           "type": "object",

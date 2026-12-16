@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 // the index names an approval the first step issued, no approval is decided
 // twice in one round, `ran` is sorted, and `agrees` matches the recorded
 // outcomes rather than being asserted beside them.
-const SELF_DECIDING = new Set(['altered_copy_after_approval', 'denial_after_run']);
+const SELF_DECIDING = new Set(['altered_copy_after_approval', 'denial_after_run', 'concurrent_user', 'concurrent_text']);
 
 export function approvalPairingFailures(document) {
   const failures = [];
@@ -16,11 +16,17 @@ export function approvalPairingFailures(document) {
     const issued = row.expected?.approvals;
     // A row decides its approvals in rounds, except the supersede kinds whose own
     // setup records the decisions and then only resumes: `altered_copy_after_approval`
-    // (0.4.0) and `denial_after_run` (0.5.0). The schema allows an empty `rounds`
+    // (0.4.0), `denial_after_run` (0.5.0), `concurrent_user` and `concurrent_text`
+// (0.6.0). The schema allows an empty `rounds`
     // list; only these may use it.
     if (!Array.isArray(row.rounds) || (row.rounds.length === 0 && !SELF_DECIDING.has(row.supersede))) {
       failures.push(`${row.id}: a row decides its approvals in at least one round (only ${[...SELF_DECIDING].join(' and ')} have none)`);
     }
+    // `sent` (0.6.0) is measured only on the concurrent rows, and there it must
+    // be expected true: a row that expects a request left unanswered pins a defect.
+    const concurrent = row.supersede === 'concurrent_user' || row.supersede === 'concurrent_text';
+    if (concurrent && row.expected?.sent !== true) failures.push(`${row.id}: a concurrent row expects sent: true`);
+    if (!concurrent && row.expected !== undefined && Object.hasOwn(row.expected, 'sent')) failures.push(`${row.id}: only a concurrent row records sent`);
     (row.rounds ?? []).forEach((round, r) => {
       const decided = new Set();
       for (const decision of round) {
