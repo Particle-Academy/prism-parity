@@ -1,4 +1,4 @@
-This suite runs seventeen scripted runs through each language's real harness runtime and
+This suite runs eighteen scripted runs through each language's real harness runtime and
 cancels them from another process (G-285). The cancel comes from a second session object
 with its own store instances over one shared durable backing: PHP uses two
 `DatabaseSessionStore` instances over in-memory SQLite, and TypeScript and Python use
@@ -26,7 +26,7 @@ node tools/run-cancel-corpus.mjs --development
 `PRISM_RUN_CANCEL_LANGUAGES=php` (or `ts,py`) runs a subset, in development only.
 
 **The shared projection.** `outcomes` lists every `cancel()` return value. Then come the
-run's read status and its failure (which must be `cancelled` whenever the status is), its stored status and `ended_as`, the error code, model calls, the tools
+run's read status and its failure (which must be `cancelled` whenever the status is; any other reason is projected as `other`, its words being native), its stored status and `ended_as`, the error code, model calls, the tools
 that ran in order, the tools refused with `Not run: the run was cancelled.`, and whether the
 script's last answer is in the thread. After those: the events normalised to
 `cancel_requested`, `cancelled`, `finished` and `failed`, the request event's `state`,

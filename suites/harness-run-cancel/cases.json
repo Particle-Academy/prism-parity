@@ -878,6 +878,44 @@
         "ts": null,
         "py": null
       }
+    },
+    {
+      "id": "hrc-0018",
+      "title": "a run_cancelled thrown by host code is not a cancel",
+      "since": "0.1.53",
+      "input": {
+        "agent": "chat",
+        "requires_approval": [],
+        "before": [],
+        "script": [
+          {
+            "calls": [
+              "search"
+            ]
+          },
+          {
+            "text": "Never."
+          }
+        ],
+        "cancel_at": "forge:request:2",
+        "cancels": [],
+        "after": [],
+        "settle": false,
+        "decide_first": null,
+        "host_rows": false,
+        "then": null
+      },
+      "notes": "Ruling R6, hostile: host code (here the model client, on the run's second request) throws the harness's OWN run_cancelled refusal, and nobody called cancel(). The error reaches the caller as thrown, but the run is not cancelled: it reads failed, fires its failed event and never a cancel event, and no durable flag is set. Only a cancel the run really reads (its flag, its tree's, or its own ledger) ends a run cancelled; a code is a claim, not a cancel.",
+      "result": {
+        "php": null,
+        "ts": null,
+        "py": null
+      },
+      "native": {
+        "php": null,
+        "ts": null,
+        "py": null
+      }
     }
   ]
 }

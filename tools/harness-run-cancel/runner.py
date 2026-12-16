@@ -37,6 +37,13 @@ Corpus = import_module("prism_conformance").Corpus
 AgentRuntime = harness.AgentRuntime
 FileSessionStore = harness.FileSessionStore
 HarnessError = harness.HarnessError
+
+
+def failure_reason(failure: Any) -> str | None:
+    """Why a run ended, as far as cancel is concerned: cancelled, none, or another reason (its words are native)."""
+    if failure is None:
+        return None
+    return "cancelled" if failure == "cancelled" else "other"
 HarnessEvents = harness.HarnessEvents
 LlmResponse = harness.LlmResponse
 LlmToolCall = harness.LlmToolCall
@@ -292,6 +299,16 @@ def execute(entry: dict[str, Any], directory: str) -> dict[str, Any]:
                 cancel(spec["cancels"])
 
         world.on_request = on_request
+    elif cancel_at.startswith("forge:request:"):
+        # R6: host code (the model client) raises the harness's own refusal. Nobody cancelled.
+        forged = int(cancel_at[len("forge:request:") :]) + base
+
+        def forge(request: int) -> None:
+            if request == forged:
+                world.on_request = None
+                raise HarnessError.run_cancelled()
+
+        world.on_request = forge
 
     failure: HarnessError | None = None
     pending: str | None = None
@@ -385,7 +402,7 @@ def execute(entry: dict[str, Any], directory: str) -> dict[str, Any]:
     result = {
         "outcomes": outcomes,
         "run_status": run.get("status"),
-        "failure": run.get("failure"),
+        "failure": failure_reason(run.get("failure")),
         # A parked run's stored record is park vocabulary, not cancel: compared natively.
         "stored_status": None if parked else stored.get("status"),
         "ended_as": stored.get("ended_as"),

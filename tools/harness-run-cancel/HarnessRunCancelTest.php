@@ -325,6 +325,16 @@ final class HarnessRunCancelTest extends TestCase
                     $cancel($spec['cancels']);
                 }
             };
+        } elseif (str_starts_with((string) $spec['cancel_at'], 'forge:request:')) {
+            // R6: host code (the model client) throws the harness's own refusal. Nobody cancelled.
+            $forged = (int) substr($spec['cancel_at'], 14) + $modelBase;
+            $onRequest = function (int $request) use (&$onRequest, $forged): void {
+                if ($request === $forged) {
+                    $onRequest = null;
+
+                    throw RunNotPermitted::cancelled();
+                }
+            };
         }
 
         $failure = null;
@@ -429,7 +439,8 @@ final class HarnessRunCancelTest extends TestCase
         $result = [
             'outcomes' => $outcomes,
             'run_status' => $run['status'] ?? null,
-            'failure' => $run['failure'] ?? null,
+            // Why a run ended, as far as cancel is concerned: cancelled, none, or another reason (its words are native).
+            'failure' => ! isset($run['failure']) ? null : ($run['failure'] === 'cancelled' ? 'cancelled' : 'other'),
             // A parked run's stored record is park vocabulary, not cancel: compared natively.
             'stored_status' => $parked ? null : ($stored['status'] ?? null),
             'ended_as' => $stored['ended_as'] ?? null,

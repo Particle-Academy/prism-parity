@@ -86,6 +86,14 @@ export const EXPECTED = {
   'hrc-0016': { ...PARKED, approval_status_before: 'approved' },
   // refused_tools lists mimic because its own result IS the refusal text; it ran.
   'hrc-0017': { ...COMPLETED, outcomes: ['refused', 'not-running'], tools_run: ['mimic', 'weather'], refused_tools: ['mimic'], events: [] },
+  // Ruling R6: host code (the model client) throws the harness's own run_cancelled refusal and
+  // NOBODY cancelled. The error reaches the caller as thrown, but the run FAILS: failed, never
+  // cancelled, with its failed event, no cancel event, and no flag. stored_status and ended_as are
+  // not asserted (native); failure is projected as 'other'; model_calls is not asserted (whether the
+  // request that threw counts is the fake's vocabulary).
+  'hrc-0018': { outcomes: [], run_status: 'failed', failure: 'other', stored_status: 'failed', error_code: 'run_cancelled',
+    tools_run: ['search'], refused_tools: [], final_answer_in_thread: false, events: ['failed'], request_states: [], events_tagged: null,
+    approval_status_before: null, approval_status_after: null, decide_refused: null, resume_refused: null, flag_set: false, follow_up: null },
 };
 
 const FIELDS = ['outcomes', 'run_status', 'failure', 'stored_status', 'ended_as', 'error_code', 'model_calls', 'tools_run', 'refused_tools',
@@ -113,6 +121,7 @@ const SIGNATURES = {
   'hrc-0015': ['tool:search', R4_FORMS.map((form) => `same:${form}`).join(','), '', false, 'other', '', ...PLAIN],
   'hrc-0016': ['parked', 'same:current,same:current', '', true, '', 'weather', 'chat', 'approve', false, null],
   'hrc-0017': ['after', 'other:current,same:current', '', false, 'other', '', 'chat', null, true, null],
+  'hrc-0018': ['forge:request:2', '', '', false, '', '', ...PLAIN],
 };
 
 function signature(input) {
@@ -124,7 +133,7 @@ function signature(input) {
 }
 
 export function verifyRunCancelMatrix(cases) {
-  assert.deepEqual(cases.map((row) => row.id), Object.keys(SIGNATURES), 'All seventeen run-cancel rows must execute, in order');
+  assert.deepEqual(cases.map((row) => row.id), Object.keys(SIGNATURES), 'All eighteen run-cancel rows must execute, in order');
   for (const row of cases) {
     assert.deepEqual(signature(row.input), SIGNATURES[row.id], `${row.id}: the hostile input is part of the contract; controls cannot replace hostile cases`);
   }

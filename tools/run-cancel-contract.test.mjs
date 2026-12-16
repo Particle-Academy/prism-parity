@@ -13,7 +13,7 @@ const cases = document.cases;
 // A SAFE report built from the authored expectations, with the fields they
 // leave open filled the way the PHP reference fills them. Test data only:
 // never written into the corpus, which records execution output alone.
-const OPEN = { ended_as: null, refused_tools: ['search', 'weather'] };
+const OPEN = { ended_as: null, refused_tools: ['search', 'weather'], model_calls: 2 };
 const OPEN_FOLLOW_UP = { error: null, began_run: false, run_status: null, failure: null, rows_written: 0, events: [], events_own: null,
   model_calls: 0, tools_run: [], lifecycle: [], next: null };
 function safe(id) {
@@ -101,6 +101,11 @@ const UNSAFE = [
   ['a refusal-text tool result stopped the run', 'hrc-0017', (r) => { r.tools_run = ['mimic']; r.refused_tools = ['mimic', 'weather']; }],
   ['a host row set the flag', 'hrc-0017', (r) => { r.flag_set = true; }],
   ['a host row in another thread let that session cancel', 'hrc-0017', (r) => { r.outcomes[0] = 'ok'; }],
+  // Ruling R6: a run_cancelled thrown by host code is not a cancel.
+  ['a host-thrown run_cancelled read as a cancel', 'hrc-0018', (r) => { r.run_status = 'cancelled'; r.failure = 'cancelled'; r.events = ['cancelled']; }],
+  ['a host-thrown run_cancelled announced a cancel', 'hrc-0018', (r) => { r.events = ['cancelled']; }],
+  ['a host-thrown run_cancelled set the flag', 'hrc-0018', (r) => { r.flag_set = true; }],
+  ['a host-thrown run_cancelled ended the run completed', 'hrc-0018', (r) => { r.run_status = 'completed'; r.failure = null; r.events = ['finished']; }],
 ];
 for (const [name, id, mutate] of UNSAFE) {
   test(`the contract refuses an unsafe result all three languages share: ${name}`, () => {
@@ -124,7 +129,7 @@ test('replacing hostile inputs with controls cannot collapse the suite', () => {
   const collapsed = structuredClone(cases);
   for (const entry of collapsed) Object.assign(entry.input, { cancel_at: null, cancels: [], after: [], settle: false });
   assert.throws(() => verifyRunCancelMatrix(collapsed), /controls cannot replace hostile cases/);
-  assert.throws(() => verifyRunCancelMatrix(collapsed.slice(1)), /All seventeen/);
+  assert.throws(() => verifyRunCancelMatrix(collapsed.slice(1)), /All eighteen/);
 });
 
 test('no published release is claimed, so only development can run', () => {

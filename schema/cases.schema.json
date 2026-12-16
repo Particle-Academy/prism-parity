@@ -11294,6 +11294,7 @@
                     "tool:search",
                     "request:1",
                     "request:2",
+                    "forge:request:2",
                     "parked",
                     "after"
                   ]

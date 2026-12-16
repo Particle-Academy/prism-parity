@@ -123,6 +123,10 @@ for (const entry of corpus.suite('harness-run-cancel').cases('ts')) {
     else if (String(spec.cancel_at).startsWith('request:')) {
       const at = Number(spec.cancel_at.slice(8)) + base;
       onRequest = async (request) => { if (request === at) { onRequest = null; await cancel(spec.cancels); } };
+    } else if (String(spec.cancel_at).startsWith('forge:request:')) {
+      // R6: host code (the model client) throws the harness's own refusal. Nobody cancelled.
+      const at = Number(spec.cancel_at.slice(14)) + base;
+      onRequest = async (request) => { if (request === at) { onRequest = null; throw HarnessError.runCancelled(); } };
     }
 
     let failure = null;
@@ -187,7 +191,8 @@ for (const entry of corpus.suite('harness-run-cancel').cases('ts')) {
     const result = {
       outcomes,
       run_status: run?.status ?? null,
-      failure: run?.failure ?? null,
+      // Why a run ended, as far as cancel is concerned: 'cancelled', none, or another reason (its words are native).
+      failure: run?.failure == null ? null : run.failure === 'cancelled' ? 'cancelled' : 'other',
       // A parked run's stored record is park vocabulary, not cancel: compared natively.
       stored_status: parked ? null : stored.status ?? null,
       ended_as: stored.ended_as ?? null,
