@@ -14,12 +14,16 @@ const cases = document.cases;
 // leave open filled the way the PHP reference fills them. Test data only:
 // never written into the corpus, which records execution output alone.
 const OPEN = { ended_as: null, refused_tools: ['search', 'weather'] };
+const OPEN_FOLLOW_UP = { error: null, began_run: false, run_status: null, failure: null, rows_written: 0, events: [], events_own: null,
+  model_calls: 0, tools_run: [], lifecycle: [], next: null };
 function safe(id) {
-  return { ...OPEN, ...structuredClone(EXPECTED[id]) };
+  const result = { ...OPEN, ...structuredClone(EXPECTED[id]) };
+  if (result.follow_up !== null) result.follow_up = { ...OPEN_FOLLOW_UP, ...result.follow_up };
+  return result;
 }
 function nativeFor(id, result) {
   return { event_names: result.events.map((name) => `native.${name}`), projected_from: 0,
-    park_stored_status: id === 'hrc-0004' ? 'running' : null,
+    park_stored_status: ['hrc-0004', 'hrc-0012', 'hrc-0016'].includes(id) ? 'running' : null,
     error: result.error_code === null ? null : 'NativeError', decisions: null, resumes: null, run_id_shape: 'x', package_version: 'dev' };
 }
 function report(language) {
@@ -60,6 +64,35 @@ const UNSAFE = [
   ['a finished run rewritten as cancelled', 'hrc-0009', (r) => { r.run_status = 'cancelled'; }],
   ['the control refused its tools', 'hrc-0011', (r) => { r.tools_run = ['search']; r.refused_tools = ['weather']; }],
   ['events carry the wrong run', 'hrc-0001', (r) => { r.events_tagged = false; }],
+  // Ruling R1: an empty-prompt turn after a cancelled parked run.
+  ['the empty-prompt continuation called the model', 'hrc-0012', (r) => { r.follow_up.model_calls = 1; }],
+  ['the empty-prompt continuation ran the gated tool', 'hrc-0012', (r) => { r.follow_up.tools_run = ['weather']; }],
+  ['the empty-prompt continuation began a run', 'hrc-0012', (r) => { r.follow_up.began_run = true; }],
+  ['the empty-prompt continuation wrote a row', 'hrc-0012', (r) => { r.follow_up.rows_written = 1; }],
+  ['the empty-prompt continuation announced an event', 'hrc-0012', (r) => { r.follow_up.events = ['cancelled']; }],
+  ['the empty-prompt continuation was accepted', 'hrc-0012', (r) => { r.follow_up.error = null; r.follow_up.run_status = 'completed'; }],
+  ['a new prompt after a cancel is locked out', 'hrc-0012', (r) => { r.follow_up.next.error = 'run_cancelled'; r.follow_up.next.run_status = 'cancelled'; }],
+  ['the continuation of a run stopped while running called the model', 'hrc-0013', (r) => { r.follow_up.model_calls = 1; }],
+  // Ruling R2: a turn continuing a cancelled run tree.
+  ['the cancelled-tree turn was refused without a run', 'hrc-0014', (r) => { r.follow_up.began_run = false; r.follow_up.events = []; r.follow_up.events_own = null; }],
+  ['the cancelled-tree turn announced a second request', 'hrc-0014', (r) => { r.follow_up.events = ['cancel_requested', 'cancelled']; }],
+  ['the cancelled-tree turn announced its start', 'hrc-0014', (r) => { r.follow_up.lifecycle = ['started']; }],
+  ['the cancelled-tree turn announced a resume', 'hrc-0014', (r) => { r.follow_up.lifecycle = ['resumed']; }],
+  ['the cancelled-tree turn announced another run', 'hrc-0014', (r) => { r.follow_up.events_own = false; }],
+  ['the cancelled-tree turn called the model', 'hrc-0014', (r) => { r.follow_up.model_calls = 1; }],
+  ['the cancelled-tree turn read completed', 'hrc-0014', (r) => { r.follow_up.run_status = 'completed'; }],
+  // Ruling R4.
+  ['another language\'s well-formed id cancelled the run', 'hrc-0015', (r) => { r.outcomes[6] = 'ok'; }],
+  ['another session\'s real id cancelled the run', 'hrc-0015', (r) => { r.outcomes[7] = 'ok'; }],
+  ['a refused id still wrote the flag', 'hrc-0015', (r) => { r.flag_set = true; }],
+  // G-285 v2.
+  ['the approved call ran after the cancel', 'hrc-0016', (r) => { r.tools_run = ['search', 'weather']; }],
+  ['a decided approval still reads approved after the cancel', 'hrc-0016', (r) => { r.approval_status_after = 'approved'; }],
+  ['a decided-but-unacted run answered not-running', 'hrc-0016', (r) => { r.outcomes = ['not-running', 'not-running']; r.events = []; r.request_states = []; r.run_status = 'completed'; }],
+  // A tool result or a host row is never a cancel.
+  ['a refusal-text tool result stopped the run', 'hrc-0017', (r) => { r.tools_run = ['mimic']; r.refused_tools = ['mimic', 'weather']; }],
+  ['a host row set the flag', 'hrc-0017', (r) => { r.flag_set = true; }],
+  ['a host row in another thread let that session cancel', 'hrc-0017', (r) => { r.outcomes[0] = 'ok'; }],
 ];
 for (const [name, id, mutate] of UNSAFE) {
   test(`the contract refuses an unsafe result all three languages share: ${name}`, () => {
@@ -83,7 +116,7 @@ test('replacing hostile inputs with controls cannot collapse the suite', () => {
   const collapsed = structuredClone(cases);
   for (const entry of collapsed) Object.assign(entry.input, { cancel_at: null, cancels: [], after: [], settle: false });
   assert.throws(() => verifyRunCancelMatrix(collapsed), /controls cannot replace hostile cases/);
-  assert.throws(() => verifyRunCancelMatrix(collapsed.slice(1)), /All eleven/);
+  assert.throws(() => verifyRunCancelMatrix(collapsed.slice(1)), /All seventeen/);
 });
 
 test('no published release is claimed, so only development can run', () => {

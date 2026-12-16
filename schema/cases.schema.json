@@ -11186,21 +11186,33 @@
           "type": "object",
           "additionalProperties": false,
           "required": [
+            "agent",
             "requires_approval",
             "before",
             "script",
             "cancel_at",
             "cancels",
             "after",
-            "settle"
+            "settle",
+            "decide_first",
+            "host_rows",
+            "then"
           ],
           "properties": {
+            "agent": {
+              "enum": [
+                "chat",
+                "delegating"
+              ],
+              "description": "chat: one agent offered search, weather and mimic. delegating: the chat agent is offered search and the run_op subagent, whose op_runner mode is offered weather behind an approval; the child runs in the turn's run tree."
+            },
             "requires_approval": {
               "type": "array",
               "items": {
                 "enum": [
                   "search",
-                  "weather"
+                  "weather",
+                  "mimic"
                 ]
               }
             },
@@ -11245,7 +11257,9 @@
                         "items": {
                           "enum": [
                             "search",
-                            "weather"
+                            "weather",
+                            "mimic",
+                            "run_op"
                           ]
                         }
                       }
@@ -11304,7 +11318,9 @@
                     "enum": [
                       "current",
                       "previous",
+                      "other_session",
                       "forged",
+                      "foreign",
                       "empty",
                       "truncated",
                       "extended",
@@ -11343,7 +11359,9 @@
                     "enum": [
                       "current",
                       "previous",
+                      "other_session",
                       "forged",
+                      "foreign",
                       "empty",
                       "truncated",
                       "extended",
@@ -11363,6 +11381,60 @@
             },
             "settle": {
               "type": "boolean"
+            },
+            "decide_first": {
+              "oneOf": [
+                {
+                  "const": "approve"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "approve: before the cancel, the parked approval is approved through a path that records the decision and acts on nothing (PHP: a streamDecision dropped after decision_recorded; TS and Python: decide())."
+            },
+            "host_rows": {
+              "type": "boolean",
+              "description": "true: after the run ends, the host records a user row naming the subject run id into another session's thread, and a 'cancel' row into the subject's own thread, both attributed to the subject run, before the after-cancels."
+            },
+            "then": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "scope",
+                    "prompt",
+                    "next"
+                  ],
+                  "description": "A follow-up turn after everything above: `prompt` sent in `scope` (chat, or the run_op child's scope), then, when `next` is a string, a new non-empty prompt in the same scope answered by that scripted text.",
+                  "properties": {
+                    "scope": {
+                      "enum": [
+                        "chat",
+                        "child"
+                      ]
+                    },
+                    "prompt": {
+                      "type": "string"
+                    },
+                    "next": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
             }
           }
         },

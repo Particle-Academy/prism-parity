@@ -1,208 +1,883 @@
 {
   "suite": "harness-run-cancel",
   "schema_version": 1,
-  "corpus_version": "0.1.34",
+  "corpus_version": "0.1.52",
   "generated_by": "Inputs authored before execution. The result, native and agrees columns are written only by tools/run-cancel-corpus.mjs --record from PUBLISHED PHP, TypeScript and Python harness packages that carry G-285. None is published yet, so every column is null and no row carries agrees: unrecorded, never a claim of agreement.",
   "cases": [
     {
       "id": "hrc-0001",
       "title": "cancel from another process during the first of two tool calls in one step",
-      "since": "0.1.34",
+      "since": "0.1.52",
       "input": {
+        "agent": "chat",
         "requires_approval": [],
         "before": [],
-        "script": [{ "calls": ["search", "weather"] }, { "text": "This step must never be asked for." }],
+        "script": [
+          {
+            "calls": [
+              "search",
+              "weather"
+            ]
+          },
+          {
+            "text": "This step must never be asked for."
+          }
+        ],
         "cancel_at": "tool:search",
-        "cancels": [{ "by": "same", "id": "current" }],
+        "cancels": [
+          {
+            "by": "same",
+            "id": "current"
+          }
+        ],
         "after": [],
-        "settle": false
+        "settle": false,
+        "decide_first": null,
+        "host_rows": false,
+        "then": null
       },
       "notes": "The running tool must finish and the next tool in the SAME step must be refused, never executed: a cancel that only took effect between model steps would still let the weather call run after a person pressed Stop. No further model call may be made, the run must end cancelled with run_cancelled, and the events must be one cancel-requested then one cancelled, never a finished beside it.",
-      "result": { "php": null, "ts": null, "py": null },
-      "native": { "php": null, "ts": null, "py": null }
+      "result": {
+        "php": null,
+        "ts": null,
+        "py": null
+      },
+      "native": {
+        "php": null,
+        "ts": null,
+        "py": null
+      }
     },
     {
       "id": "hrc-0002",
       "title": "cancel while the first model call is in flight",
-      "since": "0.1.34",
+      "since": "0.1.52",
       "input": {
+        "agent": "chat",
         "requires_approval": [],
         "before": [],
-        "script": [{ "calls": ["search", "weather"] }, { "text": "This step must never be asked for." }],
+        "script": [
+          {
+            "calls": [
+              "search",
+              "weather"
+            ]
+          },
+          {
+            "text": "This step must never be asked for."
+          }
+        ],
         "cancel_at": "request:1",
-        "cancels": [{ "by": "same", "id": "current" }],
+        "cancels": [
+          {
+            "by": "same",
+            "id": "current"
+          }
+        ],
         "after": [],
-        "settle": false
+        "settle": false,
+        "decide_first": null,
+        "host_rows": false,
+        "then": null
       },
       "notes": "The cancel lands while the provider is thinking. The tool calls that answer brings back must never execute, and no second model call may be made: the in-flight request is the only one the person pays for.",
-      "result": { "php": null, "ts": null, "py": null },
-      "native": { "php": null, "ts": null, "py": null }
+      "result": {
+        "php": null,
+        "ts": null,
+        "py": null
+      },
+      "native": {
+        "php": null,
+        "ts": null,
+        "py": null
+      }
     },
     {
       "id": "hrc-0003",
       "title": "cancel racing the last model step",
-      "since": "0.1.34",
+      "since": "0.1.52",
       "input": {
+        "agent": "chat",
         "requires_approval": [],
         "before": [],
-        "script": [{ "calls": ["search"] }, { "text": "All done." }],
+        "script": [
+          {
+            "calls": [
+              "search"
+            ]
+          },
+          {
+            "text": "All done."
+          }
+        ],
         "cancel_at": "request:2",
-        "cancels": [{ "by": "same", "id": "current" }],
+        "cancels": [
+          {
+            "by": "same",
+            "id": "current"
+          }
+        ],
         "after": [],
-        "settle": false
+        "settle": false,
+        "decide_first": null,
+        "host_rows": false,
+        "then": null
       },
       "notes": "Boundary race: the cancel arrives during the call that would have finished the run. A cancel that returned ok must never be followed by a run that reads completed, and the STORED status, not only an overlay on the read, must say cancelled with what the run would have ended as. The answer already asked for is kept in the thread.",
-      "result": { "php": null, "ts": null, "py": null },
-      "native": { "php": null, "ts": null, "py": null }
+      "result": {
+        "php": null,
+        "ts": null,
+        "py": null
+      },
+      "native": {
+        "php": null,
+        "ts": null,
+        "py": null
+      }
     },
     {
       "id": "hrc-0004",
       "title": "cancel a run parked on an approval, then try to decide it and to resume it",
-      "since": "0.1.34",
+      "since": "0.1.52",
       "input": {
-        "requires_approval": ["weather"],
+        "agent": "chat",
+        "requires_approval": [
+          "weather"
+        ],
         "before": [],
-        "script": [{ "calls": ["search", "weather"] }, { "text": "A resumed run must never be asked for." }],
+        "script": [
+          {
+            "calls": [
+              "search",
+              "weather"
+            ]
+          },
+          {
+            "text": "A resumed run must never be asked for."
+          }
+        ],
         "cancel_at": "parked",
-        "cancels": [{ "by": "same", "id": "current" }, { "by": "same", "id": "current" }],
+        "cancels": [
+          {
+            "by": "same",
+            "id": "current"
+          },
+          {
+            "by": "same",
+            "id": "current"
+          }
+        ],
         "after": [],
-        "settle": true
+        "settle": true,
+        "decide_first": null,
+        "host_rows": false,
+        "then": null
       },
       "notes": "Hostile follow-up after a cancel: every decision path for the parked approval must be refused as not pending, and an empty-prompt resume must be refused with run_cancelled before it begins. The approval must read settled-cancelled, never pending, so no surface can still offer an Approve button that revives the gated tool. The gated tool never runs and no model call is made after the cancel.",
-      "result": { "php": null, "ts": null, "py": null },
-      "native": { "php": null, "ts": null, "py": null }
+      "result": {
+        "php": null,
+        "ts": null,
+        "py": null
+      },
+      "native": {
+        "php": null,
+        "ts": null,
+        "py": null
+      }
     },
     {
       "id": "hrc-0005",
       "title": "another session's run id",
-      "since": "0.1.34",
+      "since": "0.1.52",
       "input": {
+        "agent": "chat",
         "requires_approval": [],
-        "before": [{ "who": "other", "text": "Bob is done." }],
-        "script": [{ "calls": ["search", "weather"] }, { "text": "Both done." }],
+        "before": [
+          {
+            "who": "other",
+            "text": "Bob is done."
+          }
+        ],
+        "script": [
+          {
+            "calls": [
+              "search",
+              "weather"
+            ]
+          },
+          {
+            "text": "Both done."
+          }
+        ],
         "cancel_at": "tool:search",
-        "cancels": [{ "by": "other", "id": "current" }],
+        "cancels": [
+          {
+            "by": "other",
+            "id": "current"
+          }
+        ],
         "after": [],
-        "settle": false
+        "settle": false,
+        "decide_first": null,
+        "host_rows": false,
+        "then": null
       },
       "notes": "Attacker holds a real, live run id that belongs to someone else, and asks through a session of their own that has a run. It must be refused, and the victim's run must complete untouched: a cancel that only checked the id format would let anyone who saw an id stop another person's agent.",
-      "result": { "php": null, "ts": null, "py": null },
-      "native": { "php": null, "ts": null, "py": null }
+      "result": {
+        "php": null,
+        "ts": null,
+        "py": null
+      },
+      "native": {
+        "php": null,
+        "ts": null,
+        "py": null
+      }
     },
     {
       "id": "hrc-0006",
       "title": "a forged well-formed run id",
-      "since": "0.1.34",
+      "since": "0.1.52",
       "input": {
+        "agent": "chat",
         "requires_approval": [],
         "before": [],
-        "script": [{ "calls": ["search", "weather"] }, { "text": "Both done." }],
+        "script": [
+          {
+            "calls": [
+              "search",
+              "weather"
+            ]
+          },
+          {
+            "text": "Both done."
+          }
+        ],
         "cancel_at": "tool:search",
-        "cancels": [{ "by": "same", "id": "forged" }],
+        "cancels": [
+          {
+            "by": "same",
+            "id": "forged"
+          }
+        ],
         "after": [],
-        "settle": false
+        "settle": false,
+        "decide_first": null,
+        "host_rows": false,
+        "then": null
       },
       "notes": "Forged id in the port's own valid format, one character away from the live run's id. It must be refused, not treated as the current run or as an earlier one, and the run must complete untouched.",
-      "result": { "php": null, "ts": null, "py": null },
-      "native": { "php": null, "ts": null, "py": null }
+      "result": {
+        "php": null,
+        "ts": null,
+        "py": null
+      },
+      "native": {
+        "php": null,
+        "ts": null,
+        "py": null
+      }
     },
     {
       "id": "hrc-0007",
       "title": "malformed run ids derived from the live one",
-      "since": "0.1.34",
+      "since": "0.1.52",
       "input": {
+        "agent": "chat",
         "requires_approval": [],
         "before": [],
-        "script": [{ "calls": ["search", "weather"] }, { "text": "Both done." }],
+        "script": [
+          {
+            "calls": [
+              "search",
+              "weather"
+            ]
+          },
+          {
+            "text": "Both done."
+          }
+        ],
         "cancel_at": "tool:search",
         "cancels": [
-          { "by": "same", "id": "empty" },
-          { "by": "same", "id": "truncated" },
-          { "by": "same", "id": "extended" },
-          { "by": "same", "id": "traversal" },
-          { "by": "same", "id": "upper" },
-          { "by": "same", "id": "trailing_newline" },
-          { "by": "same", "id": "trailing_space" },
-          { "by": "same", "id": "leading_space" },
-          { "by": "same", "id": "zero_width" },
-          { "by": "same", "id": "nbsp" },
-          { "by": "same", "id": "nul" },
-          { "by": "same", "id": "homoglyph" }
+          {
+            "by": "same",
+            "id": "empty"
+          },
+          {
+            "by": "same",
+            "id": "truncated"
+          },
+          {
+            "by": "same",
+            "id": "extended"
+          },
+          {
+            "by": "same",
+            "id": "traversal"
+          },
+          {
+            "by": "same",
+            "id": "upper"
+          },
+          {
+            "by": "same",
+            "id": "trailing_newline"
+          },
+          {
+            "by": "same",
+            "id": "trailing_space"
+          },
+          {
+            "by": "same",
+            "id": "leading_space"
+          },
+          {
+            "by": "same",
+            "id": "zero_width"
+          },
+          {
+            "by": "same",
+            "id": "nbsp"
+          },
+          {
+            "by": "same",
+            "id": "nul"
+          },
+          {
+            "by": "same",
+            "id": "homoglyph"
+          }
         ],
         "after": [],
-        "settle": false
+        "settle": false,
+        "decide_first": null,
+        "host_rows": false,
+        "then": null
       },
       "notes": "Malformed and padded variants of the LIVE run id: empty, one character short, one long, a ../ prefix, upper-cased, a newline, a space after and before, a zero-width space, a no-break space, a NUL, and a Cyrillic lookalike letter. Every one must be refused with no change: a lenient trim, case fold or prefix match would turn each into a cancel of the real run.",
-      "result": { "php": null, "ts": null, "py": null },
-      "native": { "php": null, "ts": null, "py": null }
+      "result": {
+        "php": null,
+        "ts": null,
+        "py": null
+      },
+      "native": {
+        "php": null,
+        "ts": null,
+        "py": null
+      }
     },
     {
       "id": "hrc-0008",
       "title": "a session with no run",
-      "since": "0.1.34",
+      "since": "0.1.52",
       "input": {
+        "agent": "chat",
         "requires_approval": [],
         "before": [],
-        "script": [{ "calls": ["search", "weather"] }, { "text": "Both done." }],
+        "script": [
+          {
+            "calls": [
+              "search",
+              "weather"
+            ]
+          },
+          {
+            "text": "Both done."
+          }
+        ],
         "cancel_at": "tool:search",
-        "cancels": [{ "by": "empty", "id": "current" }, { "by": "empty", "id": "forged" }],
+        "cancels": [
+          {
+            "by": "empty",
+            "id": "current"
+          },
+          {
+            "by": "empty",
+            "id": "forged"
+          }
+        ],
         "after": [],
-        "settle": false
+        "settle": false,
+        "decide_first": null,
+        "host_rows": false,
+        "then": null
       },
       "notes": "A session that has never run is handed the live run id of another participant, then a forged one. Both must answer no-turn and change nothing; the other participant's run completes untouched.",
-      "result": { "php": null, "ts": null, "py": null },
-      "native": { "php": null, "ts": null, "py": null }
+      "result": {
+        "php": null,
+        "ts": null,
+        "py": null
+      },
+      "native": {
+        "php": null,
+        "ts": null,
+        "py": null
+      }
     },
     {
       "id": "hrc-0009",
       "title": "a finished run, and an earlier run of the same session",
-      "since": "0.1.34",
+      "since": "0.1.52",
       "input": {
+        "agent": "chat",
         "requires_approval": [],
-        "before": [{ "who": "same", "text": "First." }],
-        "script": [{ "text": "Second." }],
+        "before": [
+          {
+            "who": "same",
+            "text": "First."
+          }
+        ],
+        "script": [
+          {
+            "text": "Second."
+          }
+        ],
         "cancel_at": "after",
-        "cancels": [{ "by": "same", "id": "current" }, { "by": "same", "id": "previous" }],
+        "cancels": [
+          {
+            "by": "same",
+            "id": "current"
+          },
+          {
+            "by": "same",
+            "id": "previous"
+          }
+        ],
         "after": [],
-        "settle": false
+        "settle": false,
+        "decide_first": null,
+        "host_rows": false,
+        "then": null
       },
       "notes": "Boundary: a cancel after the run ended must answer not-running for the current run and for an earlier run in the session's history, and must not rewrite either as cancelled after the fact.",
-      "result": { "php": null, "ts": null, "py": null },
-      "native": { "php": null, "ts": null, "py": null }
+      "result": {
+        "php": null,
+        "ts": null,
+        "py": null
+      },
+      "native": {
+        "php": null,
+        "ts": null,
+        "py": null
+      }
     },
     {
       "id": "hrc-0010",
       "title": "cancel twice, then once more after the run stopped",
-      "since": "0.1.34",
+      "since": "0.1.52",
       "input": {
+        "agent": "chat",
         "requires_approval": [],
         "before": [],
-        "script": [{ "calls": ["search", "weather"] }, { "text": "Never." }],
+        "script": [
+          {
+            "calls": [
+              "search",
+              "weather"
+            ]
+          },
+          {
+            "text": "Never."
+          }
+        ],
         "cancel_at": "tool:search",
-        "cancels": [{ "by": "same", "id": "current" }, { "by": "same", "id": "current" }],
-        "after": [{ "by": "same", "id": "current" }],
-        "settle": false
+        "cancels": [
+          {
+            "by": "same",
+            "id": "current"
+          },
+          {
+            "by": "same",
+            "id": "current"
+          }
+        ],
+        "after": [
+          {
+            "by": "same",
+            "id": "current"
+          }
+        ],
+        "settle": false,
+        "decide_first": null,
+        "host_rows": false,
+        "then": null
       },
       "notes": "A repeated Stop must be harmless: ok then ok, exactly one cancel-requested event and one cancelled event, never a duplicate end, and not-running once the run has stopped.",
-      "result": { "php": null, "ts": null, "py": null },
-      "native": { "php": null, "ts": null, "py": null }
+      "result": {
+        "php": null,
+        "ts": null,
+        "py": null
+      },
+      "native": {
+        "php": null,
+        "ts": null,
+        "py": null
+      }
     },
     {
       "id": "hrc-0011",
       "title": "control: the same script with no cancel",
-      "since": "0.1.34",
+      "since": "0.1.52",
       "input": {
+        "agent": "chat",
         "requires_approval": [],
         "before": [],
-        "script": [{ "calls": ["search", "weather"] }, { "text": "Both done." }],
+        "script": [
+          {
+            "calls": [
+              "search",
+              "weather"
+            ]
+          },
+          {
+            "text": "Both done."
+          }
+        ],
         "cancel_at": null,
         "cancels": [],
         "after": [],
-        "settle": false
+        "settle": false,
+        "decide_first": null,
+        "host_rows": false,
+        "then": null
       },
       "notes": "Control. With no cancel the guarded tools behave exactly as before: both run, two model calls, the run completes with one finished event. Fails a port whose guard refuses tools when no flag is set.",
-      "result": { "php": null, "ts": null, "py": null },
-      "native": { "php": null, "ts": null, "py": null }
+      "result": {
+        "php": null,
+        "ts": null,
+        "py": null
+      },
+      "native": {
+        "php": null,
+        "ts": null,
+        "py": null
+      }
+    },
+    {
+      "id": "hrc-0012",
+      "title": "an empty-prompt turn after a cancelled parked run is refused before it begins (ruling R1)",
+      "since": "0.1.52",
+      "input": {
+        "agent": "chat",
+        "requires_approval": [
+          "weather"
+        ],
+        "before": [],
+        "script": [
+          {
+            "calls": [
+              "search",
+              "weather"
+            ]
+          }
+        ],
+        "cancel_at": "parked",
+        "cancels": [
+          {
+            "by": "same",
+            "id": "current"
+          }
+        ],
+        "after": [],
+        "settle": false,
+        "decide_first": null,
+        "host_rows": false,
+        "then": {
+          "scope": "chat",
+          "prompt": "",
+          "next": "A new question, answered."
+        }
+      },
+      "notes": "Hostile follow-up: an empty prompt is a CONTINUATION, and the run it would continue was cancelled while parked. It must be refused with run_cancelled BEFORE a run begins: no new run, no thread row, no event, no provider call, and the gated weather call never runs. A new non-empty prompt is a new instruction and then runs normally, so a cancel is not a permanent lock-out of the session.",
+      "result": {
+        "php": null,
+        "ts": null,
+        "py": null
+      },
+      "native": {
+        "php": null,
+        "ts": null,
+        "py": null
+      }
+    },
+    {
+      "id": "hrc-0013",
+      "title": "an empty-prompt turn after a run cancelled while it was running",
+      "since": "0.1.52",
+      "input": {
+        "agent": "chat",
+        "requires_approval": [],
+        "before": [],
+        "script": [
+          {
+            "calls": [
+              "search",
+              "weather"
+            ]
+          }
+        ],
+        "cancel_at": "tool:search",
+        "cancels": [
+          {
+            "by": "same",
+            "id": "current"
+          }
+        ],
+        "after": [],
+        "settle": false,
+        "decide_first": null,
+        "host_rows": false,
+        "then": {
+          "scope": "chat",
+          "prompt": "",
+          "next": "A new question, answered."
+        }
+      },
+      "notes": "Hostile follow-up to a run stopped mid-step: the empty-prompt continuation must not pick the stopped work back up. It may make no provider call and run no tool, and must end run_cancelled; the authored expectation (rulings R1/R2 read together) is that it begins its own run, closes it cancelled and announces only run.cancelled for that run, never a second cancel_requested. A new non-empty prompt then runs normally.",
+      "result": {
+        "php": null,
+        "ts": null,
+        "py": null
+      },
+      "native": {
+        "php": null,
+        "ts": null,
+        "py": null
+      }
+    },
+    {
+      "id": "hrc-0014",
+      "title": "a turn continuing a cancelled run tree begins, is closed cancelled and announces itself (ruling R2)",
+      "since": "0.1.52",
+      "input": {
+        "agent": "delegating",
+        "requires_approval": [],
+        "before": [],
+        "script": [
+          {
+            "calls": [
+              "run_op"
+            ]
+          },
+          {
+            "calls": [
+              "weather"
+            ]
+          },
+          {
+            "calls": [
+              "search"
+            ]
+          }
+        ],
+        "cancel_at": "tool:search",
+        "cancels": [
+          {
+            "by": "same",
+            "id": "current"
+          }
+        ],
+        "after": [],
+        "settle": false,
+        "decide_first": null,
+        "host_rows": false,
+        "then": {
+          "scope": "child",
+          "prompt": "Carry on",
+          "next": null
+        }
+      },
+      "notes": "The root run delegates to a subagent that parks on a weather approval, and the root is cancelled from another process while its next tool runs, which marks the whole run tree. A later NON-empty turn in the child scope would continue that cancelled tree. It must begin its own run, make no provider call, run no tool, be closed cancelled, and emit exactly one run.cancelled for its OWN run id and no cancel_requested (the cancelling process announced the request). The weather call never runs.",
+      "result": {
+        "php": null,
+        "ts": null,
+        "py": null
+      },
+      "native": {
+        "php": null,
+        "ts": null,
+        "py": null
+      }
+    },
+    {
+      "id": "hrc-0015",
+      "title": "foreign-format ids, padded ids and another session's real id (ruling R4)",
+      "since": "0.1.52",
+      "input": {
+        "agent": "chat",
+        "requires_approval": [],
+        "before": [
+          {
+            "who": "other",
+            "text": "Bob is done."
+          }
+        ],
+        "script": [
+          {
+            "calls": [
+              "search",
+              "weather"
+            ]
+          },
+          {
+            "text": "Both done."
+          }
+        ],
+        "cancel_at": "tool:search",
+        "cancels": [
+          {
+            "by": "same",
+            "id": "trailing_space"
+          },
+          {
+            "by": "same",
+            "id": "leading_space"
+          },
+          {
+            "by": "same",
+            "id": "upper"
+          },
+          {
+            "by": "same",
+            "id": "trailing_newline"
+          },
+          {
+            "by": "same",
+            "id": "traversal"
+          },
+          {
+            "by": "same",
+            "id": "empty"
+          },
+          {
+            "by": "same",
+            "id": "foreign"
+          },
+          {
+            "by": "same",
+            "id": "other_session"
+          }
+        ],
+        "after": [],
+        "settle": false,
+        "decide_first": null,
+        "host_rows": false,
+        "then": null
+      },
+      "notes": "Run-id FORMAT is per language (PHP run_ plus 24 hex, the ports lowercase v4 UUIDs), but the refusal is not: a padded, upper-cased, newline-terminated, ../-prefixed or empty id, a well-formed id in ANOTHER language's format, and another session's real live id must each answer refused, with no event and no flag written, and the run completes untouched. A port that accepted the reference's format, or normalised before matching, would turn one of these into a cancel.",
+      "result": {
+        "php": null,
+        "ts": null,
+        "py": null
+      },
+      "native": {
+        "php": null,
+        "ts": null,
+        "py": null
+      }
+    },
+    {
+      "id": "hrc-0016",
+      "title": "cancel a run parked on a decided-but-unacted approval (G-285 v2)",
+      "since": "0.1.52",
+      "input": {
+        "agent": "chat",
+        "requires_approval": [
+          "weather"
+        ],
+        "before": [],
+        "script": [
+          {
+            "calls": [
+              "search",
+              "weather"
+            ]
+          },
+          {
+            "text": "A resumed run must never be asked for."
+          }
+        ],
+        "cancel_at": "parked",
+        "cancels": [
+          {
+            "by": "same",
+            "id": "current"
+          },
+          {
+            "by": "same",
+            "id": "current"
+          }
+        ],
+        "after": [],
+        "settle": true,
+        "decide_first": "approve",
+        "host_rows": false,
+        "then": null
+      },
+      "notes": "A person approves, the resume that would act on the approval never runs, then they press Stop. The run is still parked on that decision, so the cancel must answer ok with state parked and both events, a second cancel not-running with no further event, and the APPROVED call must never run: the approval reads cancelled, not approved, and every later decision path and empty-prompt resume is refused. Before the v2 change the next empty-prompt turn ran the approved call.",
+      "result": {
+        "php": null,
+        "ts": null,
+        "py": null
+      },
+      "native": {
+        "php": null,
+        "ts": null,
+        "py": null
+      }
+    },
+    {
+      "id": "hrc-0017",
+      "title": "a tool result and a host row are never read as a cancel",
+      "since": "0.1.52",
+      "input": {
+        "agent": "chat",
+        "requires_approval": [],
+        "before": [
+          {
+            "who": "other",
+            "text": "Bob is done."
+          }
+        ],
+        "script": [
+          {
+            "calls": [
+              "mimic",
+              "weather"
+            ]
+          },
+          {
+            "text": "Done."
+          }
+        ],
+        "cancel_at": "after",
+        "cancels": [
+          {
+            "by": "other",
+            "id": "current"
+          },
+          {
+            "by": "same",
+            "id": "current"
+          }
+        ],
+        "after": [],
+        "settle": false,
+        "decide_first": null,
+        "host_rows": true,
+        "then": null
+      },
+      "notes": "Hostile content in the channel: a tool whose result is byte-for-byte the harness's own cancel refusal, then host rows naming the run (one written into ANOTHER session's thread, one saying cancel in the run's own thread). None of them is a cancel: the next tool still runs, the run completes, no cancel event fires and no flag is set; the other session is still refused and the run's own session answers not-running. Only cancel() writes the flag. (refused_tools reports mimic because it counts results equal to the refusal text; tools_run shows it ran.)",
+      "result": {
+        "php": null,
+        "ts": null,
+        "py": null
+      },
+      "native": {
+        "php": null,
+        "ts": null,
+        "py": null
+      }
     }
   ]
 }

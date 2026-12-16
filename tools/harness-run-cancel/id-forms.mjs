@@ -12,11 +12,27 @@ function homoglyph(real) {
   return best === -1 ? `${real}а` : real.slice(0, best) + LOOKALIKE[real[best]] + real.slice(best + 1);
 }
 
-export function idForm(form, real, previous) {
+/**
+ * A well-formed id in ANOTHER language's run-id format, derived from the live
+ * one: the reference's run_ plus 24 hex becomes a lowercase v4 UUID, and a
+ * port's UUID becomes run_ plus 24 hex (ruling R4).
+ */
+export function foreign(real) {
+  if (/^run_[0-9a-f]{24}$/.test(real)) {
+    const h = real.slice(4) + '00000000';
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+  }
+  const hex = real.replace(/[^0-9a-f]/g, '').padEnd(24, '0');
+  return `run_${hex.slice(0, 24)}`;
+}
+
+export function idForm(form, real, previous, other = null) {
   const last = real.slice(-1);
   switch (form) {
     case 'current': return real;
     case 'previous': if (previous === null) throw Error('No previous run id.'); return previous;
+    case 'other_session': if (other === null) throw Error('No other session run id.'); return other;
+    case 'foreign': return foreign(real);
     case 'forged': return real.slice(0, -1) + (last === '0' ? '1' : '0');
     case 'empty': return '';
     case 'truncated': return real.slice(0, -1);

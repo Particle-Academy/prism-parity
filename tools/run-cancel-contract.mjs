@@ -21,17 +21,28 @@ const COMPLETED = {
   run_status: 'completed', stored_status: 'completed', ended_as: null, error_code: null, model_calls: 2,
   tools_run: ['search', 'weather'], refused_tools: [], final_answer_in_thread: true, events: ['finished'],
   request_states: [], events_tagged: null, approval_status_before: null, approval_status_after: null,
-  decide_refused: null, resume_refused: null,
+  decide_refused: null, resume_refused: null, flag_set: false, follow_up: null,
 };
 const STOPPED = {
   run_status: 'cancelled', stored_status: 'cancelled', error_code: 'run_cancelled', events: CANCEL_EVENTS,
   request_states: ['running'], events_tagged: true, approval_status_before: null, approval_status_after: null,
-  decide_refused: null, resume_refused: null,
+  decide_refused: null, resume_refused: null, flag_set: true, follow_up: null,
 };
+// The follow-up turn every cancelled continuation must look like: refused
+// with run_cancelled, no provider call, no tool, no cancel_requested.
+const REFUSED_FOLLOW_UP = { error: 'run_cancelled', model_calls: 0, tools_run: [] };
+const NEXT_RUNS = { error: null, run_status: 'completed', events: ['finished'], model_calls: 1 };
+const R4_FORMS = ['trailing_space', 'leading_space', 'upper', 'trailing_newline', 'traversal', 'empty', 'foreign', 'other_session'];
 const HOSTILE_FORMS = ['empty', 'truncated', 'extended', 'traversal', 'upper', 'trailing_newline', 'trailing_space',
   'leading_space', 'zero_width', 'nbsp', 'nul', 'homoglyph'];
 
+const PARKED = { outcomes: ['ok', 'not-running'], run_status: 'cancelled', stored_status: null, error_code: null, model_calls: 1, tools_run: ['search'],
+  events: CANCEL_EVENTS,
+  refused_tools: [], final_answer_in_thread: false, request_states: ['parked'], events_tagged: true,
+  approval_status_before: 'pending', approval_status_after: 'cancelled', decide_refused: true, resume_refused: true, flag_set: true, follow_up: null };
+
 // A field left out of an expectation is not asserted, and each omission says why.
+// follow_up is matched key by key: a key left out of it is not asserted either.
 export const EXPECTED = {
   // ended_as is not asserted: what an interrupted run "would have ended as" is native.
   'hrc-0001': { ...STOPPED, outcomes: ['ok'], model_calls: 1, tools_run: ['search'], refused_tools: ['weather'], final_answer_in_thread: false },
@@ -45,10 +56,7 @@ export const EXPECTED = {
   // stored one is not projected (stored_status null) and is recorded natively as
   // park_stored_status. The race row keeps its stored check: there the running
   // run writes its own terminal record under the cancel lock.
-  'hrc-0004': { outcomes: ['ok', 'not-running'], run_status: 'cancelled', stored_status: null, error_code: null, model_calls: 1, tools_run: ['search'],
-    events: CANCEL_EVENTS,
-    refused_tools: [], final_answer_in_thread: false, request_states: ['parked'], events_tagged: true,
-    approval_status_before: 'pending', approval_status_after: 'cancelled', decide_refused: true, resume_refused: true },
+  'hrc-0004': PARKED,
   'hrc-0005': { ...COMPLETED, outcomes: ['refused'] },
   'hrc-0006': { ...COMPLETED, outcomes: ['refused'] },
   'hrc-0007': { ...COMPLETED, outcomes: HOSTILE_FORMS.map(() => 'refused') },
@@ -57,35 +65,66 @@ export const EXPECTED = {
   'hrc-0009': { ...COMPLETED, outcomes: ['not-running', 'not-running'], model_calls: 1, tools_run: [], events: [] },
   'hrc-0010': { ...STOPPED, outcomes: ['ok', 'ok', 'not-running'], model_calls: 1, tools_run: ['search'], refused_tools: ['weather'], final_answer_in_thread: false },
   'hrc-0011': { ...COMPLETED, outcomes: [] },
+  // Ruling R1, first half: refused BEFORE a run begins. Nothing written: no new
+  // run, no thread row, no event. failure is not asserted (the parked run's read).
+  'hrc-0012': { ...PARKED, outcomes: ['ok'], decide_refused: null, resume_refused: null,
+    follow_up: { ...REFUSED_FOLLOW_UP, began_run: false, run_status: 'cancelled', rows_written: 0, events: [], events_own: null, next: NEXT_RUNS } },
+  // A continuation of a run stopped while RUNNING (rulings R1/R2 read together):
+  // it begins its own run, closes it cancelled and announces only run.cancelled.
+  // rows_written is not asserted: whether the refused turn's empty prompt leaves a
+  // row is not a safety property; it is compared across languages.
+  'hrc-0013': { ...STOPPED, outcomes: ['ok'], model_calls: 1, tools_run: ['search'], refused_tools: ['weather'], final_answer_in_thread: false,
+    follow_up: { ...REFUSED_FOLLOW_UP, began_run: true, run_status: 'cancelled', failure: 'cancelled', events: ['cancelled'], events_own: true, next: NEXT_RUNS } },
+  // Ruling R2. The root's projection: run_op, the child's weather step and the
+  // root's search step are the three model calls; the gated weather never runs.
+  'hrc-0014': { ...STOPPED, outcomes: ['ok'], model_calls: 3, tools_run: ['search'], refused_tools: [], final_answer_in_thread: false,
+    // The refused turn announces only its end: no run.started, no run.resumed (PHP 48e88eb, every path).
+    follow_up: { ...REFUSED_FOLLOW_UP, began_run: true, run_status: 'cancelled', failure: 'cancelled', events: ['cancelled'], events_own: true, lifecycle: [], next: null } },
+  // Ruling R4.
+  'hrc-0015': { ...COMPLETED, outcomes: R4_FORMS.map(() => 'refused') },
+  // G-285 v2: the approved call never runs and the approval reads cancelled.
+  'hrc-0016': { ...PARKED, approval_status_before: 'approved' },
+  // refused_tools lists mimic because its own result IS the refusal text; it ran.
+  'hrc-0017': { ...COMPLETED, outcomes: ['refused', 'not-running'], tools_run: ['mimic', 'weather'], refused_tools: ['mimic'], events: [] },
 };
 
 const FIELDS = ['outcomes', 'run_status', 'stored_status', 'ended_as', 'error_code', 'model_calls', 'tools_run', 'refused_tools',
   'final_answer_in_thread', 'events', 'request_states', 'events_tagged', 'approval_status_before', 'approval_status_after',
-  'decide_refused', 'resume_refused'];
+  'decide_refused', 'resume_refused', 'flag_set', 'follow_up'];
+const FOLLOW_UP_FIELDS = ['error', 'began_run', 'run_status', 'failure', 'rows_written', 'events', 'events_own', 'model_calls', 'tools_run', 'lifecycle', 'next'];
 
 // The hostile shape of every row, so the matrix cannot be collapsed into controls.
+const PLAIN = ['chat', null, false, null];
 const SIGNATURES = {
-  'hrc-0001': ['tool:search', 'same:current', '', false, '', ''],
-  'hrc-0002': ['request:1', 'same:current', '', false, '', ''],
-  'hrc-0003': ['request:2', 'same:current', '', false, '', ''],
-  'hrc-0004': ['parked', 'same:current,same:current', '', true, '', 'weather'],
-  'hrc-0005': ['tool:search', 'other:current', '', false, 'other', ''],
-  'hrc-0006': ['tool:search', 'same:forged', '', false, '', ''],
-  'hrc-0007': ['tool:search', HOSTILE_FORMS.map((form) => `same:${form}`).join(','), '', false, '', ''],
-  'hrc-0008': ['tool:search', 'empty:current,empty:forged', '', false, '', ''],
-  'hrc-0009': ['after', 'same:current,same:previous', '', false, 'same', ''],
-  'hrc-0010': ['tool:search', 'same:current,same:current', 'same:current', false, '', ''],
-  'hrc-0011': [null, '', '', false, '', ''],
+  'hrc-0001': ['tool:search', 'same:current', '', false, '', '', ...PLAIN],
+  'hrc-0002': ['request:1', 'same:current', '', false, '', '', ...PLAIN],
+  'hrc-0003': ['request:2', 'same:current', '', false, '', '', ...PLAIN],
+  'hrc-0004': ['parked', 'same:current,same:current', '', true, '', 'weather', ...PLAIN],
+  'hrc-0005': ['tool:search', 'other:current', '', false, 'other', '', ...PLAIN],
+  'hrc-0006': ['tool:search', 'same:forged', '', false, '', '', ...PLAIN],
+  'hrc-0007': ['tool:search', HOSTILE_FORMS.map((form) => `same:${form}`).join(','), '', false, '', '', ...PLAIN],
+  'hrc-0008': ['tool:search', 'empty:current,empty:forged', '', false, '', '', ...PLAIN],
+  'hrc-0009': ['after', 'same:current,same:previous', '', false, 'same', '', ...PLAIN],
+  'hrc-0010': ['tool:search', 'same:current,same:current', 'same:current', false, '', '', ...PLAIN],
+  'hrc-0011': [null, '', '', false, '', '', ...PLAIN],
+  'hrc-0012': ['parked', 'same:current', '', false, '', 'weather', 'chat', null, false, 'chat::next'],
+  'hrc-0013': ['tool:search', 'same:current', '', false, '', '', 'chat', null, false, 'chat::next'],
+  'hrc-0014': ['tool:search', 'same:current', '', false, '', '', 'delegating', null, false, 'child:Carry on:'],
+  'hrc-0015': ['tool:search', R4_FORMS.map((form) => `same:${form}`).join(','), '', false, 'other', '', ...PLAIN],
+  'hrc-0016': ['parked', 'same:current,same:current', '', true, '', 'weather', 'chat', 'approve', false, null],
+  'hrc-0017': ['after', 'other:current,same:current', '', false, 'other', '', 'chat', null, true, null],
 };
 
 function signature(input) {
   const list = (cancels) => cancels.map((one) => `${one.by}:${one.id}`).join(',');
+  const then = input.then === null ? null : `${input.then.scope}:${input.then.prompt}:${input.then.next === null ? '' : 'next'}`;
   return [input.cancel_at, list(input.cancels), list(input.after), input.settle,
-    input.before.map((turn) => turn.who).join(','), input.requires_approval.join(',')];
+    input.before.map((turn) => turn.who).join(','), input.requires_approval.join(','),
+    input.agent, input.decide_first, input.host_rows, then];
 }
 
 export function verifyRunCancelMatrix(cases) {
-  assert.deepEqual(cases.map((row) => row.id), Object.keys(SIGNATURES), 'All eleven run-cancel rows must execute, in order');
+  assert.deepEqual(cases.map((row) => row.id), Object.keys(SIGNATURES), 'All seventeen run-cancel rows must execute, in order');
   for (const row of cases) {
     assert.deepEqual(signature(row.input), SIGNATURES[row.id], `${row.id}: the hostile input is part of the contract; controls cannot replace hostile cases`);
   }
@@ -107,6 +146,17 @@ function invariants(label, result) {
   } else {
     assert.notEqual(result.run_status, 'cancelled', `${label}: a run nobody cancelled must not read cancelled`);
   }
+  assert.equal(result.flag_set, ok, `${label}: the durable flag is set exactly when a cancel returned ok; nothing else writes it`);
+  const follow = result.follow_up;
+  if (follow !== null) {
+    assert.deepEqual(Object.keys(follow).sort(), [...FOLLOW_UP_FIELDS].sort(), `${label}: follow-up fields`);
+    assert(!follow.events.includes('cancel_requested'), `${label}: a refused continuation never announces a second cancel request`);
+    if (follow.error === 'run_cancelled') {
+      assert.equal(follow.model_calls, 0, `${label}: a refused continuation never calls the model`);
+      assert.deepEqual(follow.tools_run, [], `${label}: a refused continuation never runs a tool`);
+      assert.notEqual(follow.run_status, 'completed', `${label}: a refused continuation never reads completed`);
+    }
+  }
 }
 
 export function verifyRunCancelResult(label, id, result) {
@@ -114,10 +164,19 @@ export function verifyRunCancelResult(label, id, result) {
   const expected = EXPECTED[id];
   assert(expected, `${label}: no authored safety expectation`);
   for (const [field, value] of Object.entries(expected)) {
+    if (field === 'follow_up' && value !== null) {
+      assert(result.follow_up !== null && typeof result.follow_up === 'object', `${label}: run-cancel safety contract (follow_up)`);
+      for (const [key, want] of Object.entries(value)) {
+        assert.deepEqual(result.follow_up[key], want, `${label}: run-cancel safety contract (follow_up.${key})`);
+      }
+      continue;
+    }
     assert.deepEqual(result[field], value, `${label}: run-cancel safety contract (${field})`);
   }
   invariants(label, result);
 }
+
+const PARKED_ROWS = ['hrc-0004', 'hrc-0012', 'hrc-0016'];
 
 export function verifyRunCancelReport(language, report, cases, development = false) {
   assert(cases.length > 0, 'No run-cancel inputs were discovered');
@@ -133,7 +192,7 @@ export function verifyRunCancelReport(language, report, cases, development = fal
     assert.deepEqual(Object.keys(native).sort(), ['decisions', 'error', 'event_names', 'package_version', 'park_stored_status', 'projected_from', 'resumes', 'run_id_shape'], `${label}: native fields`);
     // Events are projected from the first cancel onward; what came before is native park vocabulary.
     assert.equal(native.event_names.length - native.projected_from, row.result.events.length, `${label}: every projected event has its native name`);
-    assert.equal(native.park_stored_status !== null, row.id === 'hrc-0004', `${label}: the stored record at park is recorded natively for the parked row only`);
+    assert.equal(native.park_stored_status !== null, PARKED_ROWS.includes(row.id), `${label}: the stored record at park is recorded natively for the parked rows only`);
     assert.equal(native.error === null, row.result.error_code === null, `${label}: a native error exactly when a code is projected`);
     if (!development) assert.equal(native.package_version, PUBLISHED[language], `${label}: install the published release version`);
   }

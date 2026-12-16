@@ -34,6 +34,11 @@ for (const [name, mutate] of [
   ['an invented native field', (row) => { row.native.py.verdict = 'safe'; }],
   ['a skipped run-cancel execution', (row) => { row.skip = { ts: 'unsupported' }; }],
   ['a hand-authored expectation column', (row) => { row.expected = { php: '{}' }; }],
+  ['an unknown agent', (row) => { row.input.agent = 'root'; }],
+  ['an unknown follow-up scope', (row) => { row.input.then = { scope: 'admin', prompt: '', next: null }; }],
+  ['a follow-up missing its next', (row) => { row.input.then = { scope: 'chat', prompt: '' }; }],
+  ['an unknown decision', (row) => { row.input.decide_first = 'deny'; }],
+  ['a missing host_rows flag', (row) => { delete row.input.host_rows; }],
 ]) {
   test(`the schema rejects ${name}`, () => {
     const document = recorded(); mutate(document.cases[0]);

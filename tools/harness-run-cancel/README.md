@@ -1,4 +1,4 @@
-This suite runs eleven scripted runs through each language's real harness runtime and
+This suite runs seventeen scripted runs through each language's real harness runtime and
 cancels them from another process (G-285). The cancel comes from a second session object
 with its own store instances over one shared durable backing: PHP uses two
 `DatabaseSessionStore` instances over in-memory SQLite, and TypeScript and Python use
@@ -31,7 +31,7 @@ that ran in order, the tools refused with `Not run: the run was cancelled.`, and
 script's last answer is in the thread. After those: the events normalised to
 `cancel_requested`, `cancelled`, `finished` and `failed`, the request event's `state`,
 whether every cancel event carries the run's tags, and the approval status before and after.
-The last two say whether every decision path and every empty-prompt resume was refused.
+The last two say whether every decision path and every empty-prompt resume was refused. `flag_set` reads the session's own `cancelRequestedFor` for the run, and must be true exactly when a cancel returned ok. `follow_up` is a later turn (rulings R1 and R2): its error code, whether it began a run, that run's status and failure, the thread rows it wrote, its end events and whether they name its own run, its model calls and tools, the `run.started` / `run.resumed` events it emitted, and, when the row asks, a new non-empty prompt after it. Events are compared for the subject run only: a subagent child's events belong to its own run. Raw ids are never compared.
 Each language's own vocabulary goes in `native`: event names, the error class, per-path
 decision and resume codes, the run id shape and the package version.
 
@@ -45,7 +45,7 @@ store `running` and emit nothing at park.
 **The id forms** (`id-forms.mjs`, mirrored in the PHP runner and `runner.py`) derive each
 hostile id from the live run id at run time: a forged id that is one character off, plus
 empty, truncated, extended, a `../` prefix, upper case, a trailing newline, a space after
-and before, a zero-width space, a no-break space, a NUL and a Cyrillic lookalike. Those bytes
+and before, a zero-width space, a no-break space, a NUL and a Cyrillic lookalike; `foreign` is a well-formed id in ANOTHER language's format (run_ plus 24 hex for the ports, a v4 UUID for PHP) and `other_session` is another session's real run id. Those bytes
 exist only at run time, so the trust rubric's identifier-bytes criterion cannot see them in
 `cases.json`. They are named by form instead, and the contract requires every one to be
 refused.

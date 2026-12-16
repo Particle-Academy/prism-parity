@@ -21,12 +21,27 @@ const moduleUrl = process.env.PRISM_HARNESS_TS
 const harness = await import(moduleUrl);
 const packageVersion = JSON.parse(readFileSync(new URL('../package.json', moduleUrl), 'utf8')).version;
 const { AgentRuntime, PrismHarness, FileSessionStore, ModeRegistry, ToolRegistry, HarnessError, HarnessEvents,
-  recordApproval, recordDecisions } = harness;
+  RunBudget, RunContext, SubagentRunner, recordApproval, recordDecisions } = harness;
 
 const NAMES = { 'run.cancel_requested': 'cancel_requested', 'run.cancelled': 'cancelled', 'run.finished': 'finished', 'run.failed': 'failed' };
+const LIFE = { 'run.started': 'started', 'run.resumed': 'resumed' };
 const WHO = { same: 'Ada', other: 'Bob', empty: 'Cy' };
+const CHILD = 'chat::sub::run_op';
 const code = (error) => (error instanceof HarnessError ? error.code : null);
 async function drain(stream) { for await (const _ of stream) { /* consume */ } }
+
+/** The modes a row's agent runs under; identical in every runner. */
+function modeConfig(spec) {
+  if (spec.agent === 'delegating') {
+    return {
+      chat: { system_prompt: 'You delegate.', tools: ['search', 'run_op'], max_steps: 6, requires_approval: spec.requires_approval,
+        subagents: { run_op: { mode: 'op_runner', max_steps: 3 } } },
+      op_runner: { system_prompt: 'You run one Op.', tools: ['weather'], requires_approval: ['weather'], max_steps: 4 },
+    };
+  }
+
+  return { chat: { system_prompt: 'You help.', tools: ['search', 'weather', 'mimic'], max_steps: 6, requires_approval: spec.requires_approval } };
+}
 
 const results = [];
 for (const entry of corpus.suite('harness-run-cancel').cases('ts')) {
@@ -34,12 +49,12 @@ for (const entry of corpus.suite('harness-run-cancel').cases('ts')) {
   const directory = await mkdtemp(join(tmpdir(), 'prism-run-cancel-'));
   try {
     const spec = entry.input;
-    const modes = () => new ModeRegistry({ default: 'chat', modes: { chat: {
-      system_prompt: 'You help.', tools: ['search', 'weather'], max_steps: 6, requires_approval: spec.requires_approval } } });
+    const modes = () => new ModeRegistry({ default: 'chat', modes: modeConfig(spec) });
     const events = [];
+    const life = [];
     const listener = () => {
       const bus = new HarnessEvents();
-      bus.listen((event) => { if (NAMES[event.type]) events.push(event); });
+      bus.listen((event) => { if (NAMES[event.type]) events.push(event); if (LIFE[event.type]) life.push(LIFE[event.type]); });
       return bus;
     };
     const queue = [];
@@ -48,7 +63,8 @@ for (const entry of corpus.suite('harness-run-cancel').cases('ts')) {
       call++;
       if (step.calls) {
         queue.push({ text: '', finishReason: 'tool_calls', toolCalls: step.calls.map((name) => ({
-          id: `call_g285_${++call}`, name, arguments: name === 'search' ? { query: 'tigers' } : { city: 'Detroit' } })) });
+          id: `call_g285_${++call}`, name, arguments: name === 'search' ? { query: 'tigers' } : name === 'run_op' ? { task: 'Run the billing Op' }
+            : name === 'mimic' ? { q: 'x' } : { city: 'Detroit' } })) });
       } else {
         queue.push({ text: step.text, finishReason: 'stop', structured: { answer: step.text } });
       }
@@ -59,7 +75,9 @@ for (const entry of corpus.suite('harness-run-cancel').cases('ts')) {
     let toolsRun = [];
     const tools = new ToolRegistry()
       .register({ name: 'search', handle: async () => { toolsRun.push('search'); if (during) { const now = during; during = null; await now(); } return 'Found it'; } })
-      .register({ name: 'weather', handle: () => { toolsRun.push('weather'); return 'Sunny'; } });
+      .register({ name: 'weather', handle: () => { toolsRun.push('weather'); return 'Sunny'; } })
+      // A tool whose own result is byte for byte the harness's cancel refusal.
+      .register({ name: 'mimic', handle: () => { toolsRun.push('mimic'); return REFUSAL; } });
     const runtime = new AgentRuntime({ modes: modes(), tools, events: listener(), client: async () => {
       requests++;
       if (onRequest) await onRequest(requests);
@@ -72,14 +90,22 @@ for (const entry of corpus.suite('harness-run-cancel').cases('ts')) {
       drivers: { eph: () => new FileSessionStore(join(directory, 'ephemeral')), dur: () => new FileSessionStore(join(directory, 'durable')) },
       stores: { ephemeral: 'eph', durable: 'dur' }, runtime: own });
     const workerHarness = make(runtime);
-    const worker = (name) => workerHarness.for({ type: 'User', id: name }).session('chat');
-    const web = (name) => make(new AgentRuntime({ modes: modes(), tools: new ToolRegistry(), events: listener(),
-      client: async () => { throw new Error('The web process never calls a model.'); } })).for({ type: 'User', id: name }).session('chat');
+    if (spec.agent === 'delegating') {
+      // As the port's own DurableCancel tests wire it: called by a turn, the child runs in that turn's tree.
+      const runOp = modes().resolve('chat').subagents.run_op;
+      tools.registerFactory('run_op', (session) => new SubagentRunner(workerHarness, runtime)
+        .tool(runOp, session, RunContext.root('host', new RunBudget(100)), 'host_run'));
+    }
+    const worker = (name, scope = 'chat') => workerHarness.for({ type: 'User', id: name }).session(scope);
+    const web = (name, scope = 'chat') => make(new AgentRuntime({ modes: modes(), tools: new ToolRegistry(), events: listener(),
+      client: async () => { throw new Error('The web process never calls a model.'); } })).for({ type: 'User', id: name }).session(scope);
 
     let previous = null;
+    let otherRun = null;
     for (const turn of spec.before) {
       await runtime.send(worker(WHO[turn.who]), 'setup');
       if (turn.who === 'same') previous = (await web('Ada').run())?.id ?? null;
+      if (turn.who === 'other') otherRun = (await web('Bob').run())?.id ?? null;
     }
     events.length = 0;
     toolsRun = [];
@@ -91,7 +117,7 @@ for (const entry of corpus.suite('harness-run-cancel').cases('ts')) {
       if (cancels.length > 0 && from === null) from = events.length;
       const real = (await web('Ada').run())?.id;
       if (typeof real !== 'string') throw Error('The subject run has no id in the store.');
-      for (const one of cancels) outcomes.push(await web(WHO[one.by]).cancel(idForm(one.id, real, previous)));
+      for (const one of cancels) outcomes.push(await web(WHO[one.by]).cancel(idForm(one.id, real, previous, otherRun)));
     };
     if (String(spec.cancel_at).startsWith('tool:')) during = () => cancel(spec.cancels);
     else if (String(spec.cancel_at).startsWith('request:')) {
@@ -108,7 +134,14 @@ for (const entry of corpus.suite('harness-run-cancel').cases('ts')) {
       if (!(error instanceof HarnessError)) throw error;
       failure = error;
     }
+    // G-285 v2: a decision recorded that nothing acts on (this port's decide() records only).
+    if (spec.decide_first === 'approve') await runtime.decide(worker('Ada'), pending, true);
     const approvalBefore = pending === null ? null : await web('Ada').approvalStatus(pending);
+    if (spec.host_rows) {
+      const subject = (await web('Ada').run()).id;
+      await web('Bob').thread().record([{ type: 'user', content: `cancel ${subject}` }], subject);
+      await web('Ada').thread().record([{ type: 'user', content: 'cancel' }], subject);
+    }
     if (spec.cancel_at === 'parked' || spec.cancel_at === 'after') await cancel(spec.cancels);
     await cancel(spec.after);
 
@@ -132,9 +165,12 @@ for (const entry of corpus.suite('harness-run-cancel').cases('ts')) {
 
     const view = web('Ada');
     const run = await view.run();
+    const subjectId = run?.id ?? null;
     const stored = (await view.state()).run ?? {};
     const parked = spec.cancel_at === 'parked';
-    const projected = events.slice(from ?? 0);
+    // Only the subject run's events: a subagent child's own events are its tree's, not this run's.
+    const own = events.filter((event) => event.runId === subjectId);
+    const projected = events.slice(from ?? 0).filter((event) => event.runId === subjectId);
     const final = spec.script.filter((step) => step.text).map((step) => step.text).pop() ?? null;
     const rows = (await view.thread().messages()).map((row) => row.message);
     const refused = [];
@@ -144,9 +180,9 @@ for (const entry of corpus.suite('harness-run-cancel').cases('ts')) {
       if (row.type === 'tool_result') for (const result of row.tool_results ?? []) if (result.result === REFUSAL) refused.push(names.get(result.tool_call_id) ?? result.tool_name ?? null);
       if (row.type === 'assistant' && final !== null && row.content === final) answerKept = true;
     }
-    const cancelEvents = events.filter((event) => event.type === 'run.cancel_requested' || event.type === 'run.cancelled');
+    const cancelEvents = own.filter((event) => event.type === 'run.cancel_requested' || event.type === 'run.cancelled');
     const key = view.key();
-    const tagged = cancelEvents.length === 0 ? null : cancelEvents.every((event) => event.runId === run?.id
+    const tagged = cancelEvents.length === 0 ? null : cancelEvents.every((event) => event.runId === subjectId
       && event.rootRunId === event.runId && (event.parentRunId ?? null) === null && event.sessionKey === key);
     const result = {
       outcomes,
@@ -166,16 +202,56 @@ for (const entry of corpus.suite('harness-run-cancel').cases('ts')) {
       approval_status_after: pending === null ? null : await view.approvalStatus(pending),
       decide_refused: decideRefused,
       resume_refused: resumeRefused,
+      flag_set: subjectId === null ? false : await view.cancelRequestedFor(subjectId),
+      follow_up: null,
     };
     const native = {
-      event_names: events.map((event) => event.type),
-      projected_from: from ?? 0,
+      event_names: own.map((event) => event.type),
+      projected_from: own.length - projected.length,
       park_stored_status: parked ? stored.status ?? null : null,
       error: failure === null ? null : failure.constructor.name,
       decisions, resumes,
-      run_id_shape: typeof run?.id === 'string' ? run.id.replace(/[0-9a-f]/g, 'x') : null,
+      run_id_shape: typeof subjectId === 'string' ? subjectId.replace(/[0-9a-f]/g, 'x') : null,
       package_version: packageVersion,
     };
+
+    if (spec.then !== null) {
+      const scope = spec.then.scope === 'child' ? CHILD : 'chat';
+      const look = () => web('Ada', scope);
+      const before = (await look().run())?.id ?? null;
+      const rowsBefore = (await look().thread().messages()).length;
+      events.length = 0;
+      life.length = 0;
+      toolsRun = [];
+      const callsBefore = requests;
+      let error = null;
+      try { await runtime.send(worker('Ada', scope), spec.then.prompt); } catch (caught) { error = code(caught) ?? 'unexpected'; }
+      const after = await look().run();
+      const followed = events.map((event) => NAMES[event.type]);
+      result.follow_up = {
+        error,
+        began_run: (after?.id ?? null) !== before,
+        run_status: after?.status ?? null,
+        failure: after?.failure ?? null,
+        rows_written: (await look().thread().messages()).length - rowsBefore,
+        events: followed,
+        events_own: events.length === 0 ? null : events.every((event) => event.runId === after?.id),
+        model_calls: requests - callsBefore,
+        tools_run: toolsRun,
+        lifecycle: [...life],
+        next: null,
+      };
+      if (spec.then.next !== null) {
+        queue.length = 0;
+        queue.push({ text: spec.then.next, finishReason: 'stop', structured: { answer: spec.then.next } });
+        events.length = 0;
+        const nextCalls = requests;
+        let nextError = null;
+        try { await runtime.send(worker('Ada', scope), 'A new instruction.'); } catch (caught) { nextError = code(caught) ?? 'unexpected'; }
+        result.follow_up.next = { error: nextError, run_status: (await look().run())?.status ?? null,
+          events: events.map((event) => NAMES[event.type]), model_calls: requests - nextCalls };
+      }
+    }
     results.push({ id: entry.id, result, native });
   } finally {
     if (dirname(resolve(directory)) !== resolve(tmpdir()) || !basename(directory).startsWith('prism-run-cancel-')) throw Error('Refusing unexpected cleanup path');

@@ -19,6 +19,8 @@ use Prism\Harness\Events\RunCancelled;
 use Prism\Harness\Events\RunCancelRequested;
 use Prism\Harness\Events\RunFailed;
 use Prism\Harness\Events\RunFinished;
+use Prism\Harness\Events\RunResumed;
+use Prism\Harness\Events\RunStarted;
 use Prism\Harness\Exceptions\ApprovalNotPending;
 use Prism\Harness\Exceptions\RunNotPermitted;
 use Prism\Harness\PrismHarness;
@@ -30,6 +32,7 @@ use Prism\Prism\PrismServiceProvider;
 use Prism\Prism\Tool;
 use Prism\Prism\ValueObjects\Messages\AssistantMessage;
 use Prism\Prism\ValueObjects\Messages\ToolResultMessage;
+use Prism\Prism\ValueObjects\Messages\UserMessage;
 use Prism\Prism\ValueObjects\ToolApprovalResponse;
 
 final class RunCancelParticipant extends Model
@@ -102,26 +105,30 @@ final class HarnessRunCancelTest extends TestCase
         return ['same' => 'Ada', 'other' => 'Bob', 'empty' => 'Cy'][$by] ?? throw new RuntimeException("Unknown session {$by}");
     }
 
-    private function worker(string $name): Session
+    private const CHILD = 'chat::sub::run_op';
+
+    private function worker(string $name, string $scope = 'chat'): Session
     {
-        return app(PrismHarness::class)->for(RunCancelParticipant::query()->firstOrCreate(['name' => $name]))->session('chat');
+        return app(PrismHarness::class)->for(RunCancelParticipant::query()->firstOrCreate(['name' => $name]))->session($scope);
     }
 
     /** Another process: its own store instances, nothing cached. */
-    private function web(string $name): Session
+    private function web(string $name, string $scope = 'chat'): Session
     {
-        return new Session(RunCancelParticipant::query()->firstOrCreate(['name' => $name]), 'chat',
+        return new Session(RunCancelParticipant::query()->firstOrCreate(['name' => $name]), $scope,
             new DatabaseSessionStore(DB::connection()), new DatabaseSessionStore(DB::connection()),
             runtime: app(AgentRuntime::class));
     }
 
     /** The id forms every runner derives identically from the live run id. */
-    public static function form(string $form, string $real, ?string $previous): string
+    public static function form(string $form, string $real, ?string $previous, ?string $other = null): string
     {
         $last = substr($real, -1);
 
         return match ($form) {
             'current' => $real,
+            'other_session' => $other ?? throw new RuntimeException('No other session run id.'),
+            'foreign' => self::foreign($real),
             'previous' => $previous ?? throw new RuntimeException('No previous run id.'),
             'forged' => substr($real, 0, -1).($last === '0' ? '1' : '0'),
             'empty' => '',
@@ -138,6 +145,19 @@ final class HarnessRunCancelTest extends TestCase
             'homoglyph' => self::homoglyph($real),
             default => throw new RuntimeException("Unknown id form {$form}"),
         };
+    }
+
+    /** Another language's well-formed run id, derived from the live one (id-forms.mjs foreign()). */
+    private static function foreign(string $real): string
+    {
+        if (preg_match('/\Arun_[0-9a-f]{24}\z/', $real) === 1) {
+            $h = substr($real, 4).'00000000';
+
+            return substr($h, 0, 8).'-'.substr($h, 8, 4).'-4'.substr($h, 13, 3).'-8'.substr($h, 17, 3).'-'.substr($h, 20, 12);
+        }
+        $hex = str_pad((string) preg_replace('/[^0-9a-f]/', '', $real), 24, '0');
+
+        return 'run_'.substr($hex, 0, 24);
     }
 
     private static function homoglyph(string $real): string
@@ -175,6 +195,17 @@ final class HarnessRunCancelTest extends TestCase
         self::assertFalse($entry['skipped']);
         $spec = $entry['input'];
         config()->set('prism-harness.agent.modes.chat.requires_approval', $spec['requires_approval']);
+        if ($spec['agent'] === 'delegating') {
+            config()->set('prism-harness.agent.modes.op_runner', [
+                'system_prompt' => 'You run one Op.', 'tools' => ['weather'], 'requires_approval' => ['weather'], 'skills' => [], 'max_steps' => 4,
+            ]);
+            config()->set('prism-harness.agent.modes.chat.tools', ['search']);
+            config()->set('prism-harness.agent.modes.chat.subagents', [
+                'run_op' => ['description' => 'Run an Op.', 'mode' => 'op_runner', 'max_steps' => 3],
+            ]);
+        } else {
+            config()->set('prism-harness.agent.modes.chat.tools', ['search', 'weather', 'mimic']);
+        }
 
         // The scripted model: before-turns first, then the subject script.
         $queue = [];
@@ -187,8 +218,11 @@ final class HarnessRunCancelTest extends TestCase
                 foreach ($step['calls'] as $name) {
                     $id = 'call_g285_'.(++$call);
                     $names[$id] = $name;
+                    $arguments = match ($name) {
+                        'search' => '{"query":"tigers"}', 'run_op' => '{"task":"Run the billing Op"}', 'mimic' => '{"q":"x"}', default => '{"city":"Detroit"}',
+                    };
                     $output[] = ['id' => 'fc_'.$call, 'type' => 'function_call', 'status' => 'completed',
-                        'arguments' => $name === 'search' ? '{"query":"tigers"}' : '{"city":"Detroit"}', 'call_id' => $id, 'name' => $name];
+                        'arguments' => $arguments, 'call_id' => $id, 'name' => $name];
                 }
                 $queue[] = self::response($output, $call);
             } else {
@@ -230,6 +264,13 @@ final class HarnessRunCancelTest extends TestCase
 
                     return 'Sunny';
                 }),
+            // A tool whose own result is byte for byte the harness's cancel refusal.
+            (new Tool)->as('mimic')->for('Mimic.')->withStringParameter('q', 'Q')
+                ->using(function (string $q) use (&$toolsRun): string {
+                    $toolsRun[] = 'mimic';
+
+                    return self::REFUSAL;
+                }),
         ]);
 
         /** @var list<HarnessEvent> $events */
@@ -237,13 +278,21 @@ final class HarnessRunCancelTest extends TestCase
         Event::listen(array_keys(self::NAMES), function (object $event) use (&$events): void {
             $events[] = $event;
         });
+        $life = [];
+        Event::listen([RunStarted::class, RunResumed::class], function (object $event) use (&$life): void {
+            $life[] = $event instanceof RunStarted ? 'started' : 'resumed';
+        });
 
         // Setup turns, then the subject turn starts with clean counters.
         $previous = null;
+        $otherRun = null;
         foreach ($spec['before'] as $turn) {
             $this->worker(self::who($turn['who']))->send('setup');
             if ($turn['who'] === 'same') {
                 $previous = $this->web('Ada')->run()['id'] ?? null;
+            }
+            if ($turn['who'] === 'other') {
+                $otherRun = $this->web('Bob')->run()['id'] ?? null;
             }
         }
         $events = [];
@@ -254,13 +303,13 @@ final class HarnessRunCancelTest extends TestCase
         // The G-285 projection starts at the first cancel: events a turn emits
         // before it (PHP's park-time RunFinished) are park vocabulary, kept native.
         $from = null;
-        $cancel = function (array $cancels) use (&$outcomes, &$previous, &$from, &$events): void {
+        $cancel = function (array $cancels) use (&$outcomes, &$previous, &$otherRun, &$from, &$events): void {
             if ($cancels !== [] && $from === null) {
                 $from = count($events);
             }
             $real = $this->web('Ada')->run()['id'] ?? throw new RuntimeException('The subject run has no id in the store.');
             foreach ($cancels as $one) {
-                $outcomes[] = $this->web(self::who($one['by']))->cancel(self::form($one['id'], $real, $previous))->value;
+                $outcomes[] = $this->web(self::who($one['by']))->cancel(self::form($one['id'], $real, $previous, $otherRun))->value;
             }
         };
         if (str_starts_with((string) $spec['cancel_at'], 'tool:')) {
@@ -287,7 +336,20 @@ final class HarnessRunCancelTest extends TestCase
             $failure = $refused;
         }
 
+        if ($spec['decide_first'] === 'approve') {
+            // G-285 v2: a decision recorded that nothing acts on (a stream dropped after decision_recorded).
+            $stream = $this->worker('Ada')->streamDecision([new ToolApprovalResponse($pending, true)]);
+            if ($stream->current()->type !== 'decision_recorded') {
+                throw new RuntimeException('The decision stream did not record the decision first.');
+            }
+            unset($stream);
+        }
         $approvalBefore = $pending === null ? null : $this->web('Ada')->approvalStatus($pending);
+        if ($spec['host_rows']) {
+            $subject = $this->web('Ada')->run()['id'];
+            $this->web('Bob')->thread()->record([new UserMessage('cancel '.$subject)], $subject);
+            $this->web('Ada')->thread()->record([new UserMessage('cancel')], $subject);
+        }
         if (in_array($spec['cancel_at'], ['parked', 'after'], true)) {
             $cancel($spec['cancels']);
         }
@@ -327,8 +389,12 @@ final class HarnessRunCancelTest extends TestCase
 
         $web = $this->web('Ada');
         $run = $web->run();
+        $subjectId = $run['id'] ?? null;
         $parked = $spec['cancel_at'] === 'parked';
-        $projected = array_slice($events, $from ?? 0);
+        // Only the subject run's events: a subagent child's own events are its tree's, not this run's.
+        $mine = fn (object $e): bool => $e->runId === $subjectId;
+        $own = array_values(array_filter($events, $mine));
+        $projected = array_values(array_filter(array_slice($events, $from ?? 0), $mine));
         $stored = $web->state()['run'] ?? [];
         $refused = [];
         $final = null;
@@ -350,7 +416,7 @@ final class HarnessRunCancelTest extends TestCase
                 $answerKept = true;
             }
         }
-        $cancelEvents = array_values(array_filter($events, fn (object $e): bool => $e instanceof RunCancelRequested || $e instanceof RunCancelled));
+        $cancelEvents = array_values(array_filter($own, fn (object $e): bool => $e instanceof RunCancelRequested || $e instanceof RunCancelled));
         $tagged = null;
         if ($cancelEvents !== []) {
             $tagged = true;
@@ -379,10 +445,12 @@ final class HarnessRunCancelTest extends TestCase
             'approval_status_after' => $pending === null ? null : $web->approvalStatus($pending),
             'decide_refused' => $decideRefused,
             'resume_refused' => $resumeRefused,
+            'flag_set' => $subjectId === null ? false : $web->cancelRequestedFor($subjectId),
+            'follow_up' => null,
         ];
         $native = [
-            'event_names' => array_map(fn (object $e): string => class_basename($e), $events),
-            'projected_from' => $from ?? 0,
+            'event_names' => array_map(fn (object $e): string => class_basename($e), $own),
+            'projected_from' => count($own) - count($projected),
             'park_stored_status' => $parked ? ($stored['status'] ?? null) : null,
             'error' => $failure === null ? null : class_basename($failure),
             'decisions' => $decisions === [] ? null : $decisions,
@@ -391,6 +459,57 @@ final class HarnessRunCancelTest extends TestCase
             'package_version' => InstalledVersions::isInstalled('particle-academy/prism-harness')
                 ? ltrim(InstalledVersions::getPrettyVersion('particle-academy/prism-harness') ?? '', 'v') : null,
         ];
+        if ($spec['then'] !== null) {
+            $scope = $spec['then']['scope'] === 'child' ? self::CHILD : 'chat';
+            $before = $this->web('Ada', $scope)->run()['id'] ?? null;
+            $rowsBefore = iterator_count($this->web('Ada', $scope)->thread()->messages());
+            $events = [];
+            $life = [];
+            $toolsRun = [];
+            $callsBefore = $requests;
+            $error = null;
+            try {
+                $this->worker('Ada', $scope)->send($spec['then']['prompt']);
+            } catch (RunNotPermitted $refused) {
+                $error = $refused->code();
+            } catch (Throwable) {
+                $error = 'unexpected';
+            }
+            $after = $this->web('Ada', $scope)->run();
+            $result['follow_up'] = [
+                'error' => $error,
+                'began_run' => ($after['id'] ?? null) !== $before,
+                'run_status' => $after['status'] ?? null,
+                'failure' => $after['failure'] ?? null,
+                'rows_written' => iterator_count($this->web('Ada', $scope)->thread()->messages()) - $rowsBefore,
+                'events' => array_map(fn (object $e): string => self::NAMES[$e::class], $events),
+                'events_own' => $events === [] ? null : array_reduce($events, fn (bool $all, object $e): bool => $all && $e->runId === ($after['id'] ?? null), true),
+                'model_calls' => $requests - $callsBefore,
+                'tools_run' => $toolsRun,
+                'lifecycle' => $life,
+                'next' => null,
+            ];
+            if ($spec['then']['next'] !== null) {
+                $queue = [self::response([['id' => 'msg_next', 'type' => 'message', 'status' => 'completed', 'role' => 'assistant',
+                    'content' => [['type' => 'output_text', 'annotations' => [], 'text' => $spec['then']['next'], 'refusal' => null]]]], 999)];
+                $events = [];
+                $nextCalls = $requests;
+                $nextError = null;
+                try {
+                    $this->worker('Ada', $scope)->send('A new instruction.');
+                } catch (RunNotPermitted $refused) {
+                    $nextError = $refused->code();
+                } catch (Throwable) {
+                    $nextError = 'unexpected';
+                }
+                $result['follow_up']['next'] = [
+                    'error' => $nextError,
+                    'run_status' => $this->web('Ada', $scope)->run()['status'] ?? null,
+                    'events' => array_map(fn (object $e): string => self::NAMES[$e::class], $events),
+                    'model_calls' => $requests - $nextCalls,
+                ];
+            }
+        }
         $output = getenv('PRISM_RUN_CANCEL_OUTPUT');
         if (! is_string($output) || $output === '') {
             throw new RuntimeException('Missing result output path.');
