@@ -1,13 +1,13 @@
 {
   "suite": "harness-run-cancel",
   "schema_version": 1,
-  "corpus_version": "0.1.52",
+  "corpus_version": "0.1.53",
   "generated_by": "Inputs authored before execution. The result, native and agrees columns are written only by tools/run-cancel-corpus.mjs --record from PUBLISHED PHP, TypeScript and Python harness packages that carry G-285. None is published yet, so every column is null and no row carries agrees: unrecorded, never a claim of agreement.",
   "cases": [
     {
       "id": "hrc-0001",
       "title": "cancel from another process during the first of two tool calls in one step",
-      "since": "0.1.52",
+      "since": "0.1.53",
       "input": {
         "agent": "chat",
         "requires_approval": [],
@@ -51,7 +51,7 @@
     {
       "id": "hrc-0002",
       "title": "cancel while the first model call is in flight",
-      "since": "0.1.52",
+      "since": "0.1.53",
       "input": {
         "agent": "chat",
         "requires_approval": [],
@@ -95,7 +95,7 @@
     {
       "id": "hrc-0003",
       "title": "cancel racing the last model step",
-      "since": "0.1.52",
+      "since": "0.1.53",
       "input": {
         "agent": "chat",
         "requires_approval": [],
@@ -138,7 +138,7 @@
     {
       "id": "hrc-0004",
       "title": "cancel a run parked on an approval, then try to decide it and to resume it",
-      "since": "0.1.52",
+      "since": "0.1.53",
       "input": {
         "agent": "chat",
         "requires_approval": [
@@ -188,7 +188,7 @@
     {
       "id": "hrc-0005",
       "title": "another session's run id",
-      "since": "0.1.52",
+      "since": "0.1.53",
       "input": {
         "agent": "chat",
         "requires_approval": [],
@@ -237,7 +237,7 @@
     {
       "id": "hrc-0006",
       "title": "a forged well-formed run id",
-      "since": "0.1.52",
+      "since": "0.1.53",
       "input": {
         "agent": "chat",
         "requires_approval": [],
@@ -281,7 +281,7 @@
     {
       "id": "hrc-0007",
       "title": "malformed run ids derived from the live one",
-      "since": "0.1.52",
+      "since": "0.1.53",
       "input": {
         "agent": "chat",
         "requires_approval": [],
@@ -369,7 +369,7 @@
     {
       "id": "hrc-0008",
       "title": "a session with no run",
-      "since": "0.1.52",
+      "since": "0.1.53",
       "input": {
         "agent": "chat",
         "requires_approval": [],
@@ -417,7 +417,7 @@
     {
       "id": "hrc-0009",
       "title": "a finished run, and an earlier run of the same session",
-      "since": "0.1.52",
+      "since": "0.1.53",
       "input": {
         "agent": "chat",
         "requires_approval": [],
@@ -464,7 +464,7 @@
     {
       "id": "hrc-0010",
       "title": "cancel twice, then once more after the run stopped",
-      "since": "0.1.52",
+      "since": "0.1.53",
       "input": {
         "agent": "chat",
         "requires_approval": [],
@@ -517,7 +517,7 @@
     {
       "id": "hrc-0011",
       "title": "control: the same script with no cancel",
-      "since": "0.1.52",
+      "since": "0.1.53",
       "input": {
         "agent": "chat",
         "requires_approval": [],
@@ -556,7 +556,7 @@
     {
       "id": "hrc-0012",
       "title": "an empty-prompt turn after a cancelled parked run is refused before it begins (ruling R1)",
-      "since": "0.1.52",
+      "since": "0.1.53",
       "input": {
         "agent": "chat",
         "requires_approval": [
@@ -602,8 +602,8 @@
     },
     {
       "id": "hrc-0013",
-      "title": "an empty-prompt turn after a run cancelled while it was running",
-      "since": "0.1.52",
+      "title": "an empty-prompt turn after a run cancelled while it was running is refused before it begins",
+      "since": "0.1.53",
       "input": {
         "agent": "chat",
         "requires_approval": [],
@@ -633,7 +633,7 @@
           "next": "A new question, answered."
         }
       },
-      "notes": "Hostile follow-up to a run stopped mid-step: the empty-prompt continuation must not pick the stopped work back up. It may make no provider call and run no tool, and must end run_cancelled; the authored expectation (rulings R1/R2 read together) is that it begins its own run, closes it cancelled and announces only run.cancelled for that run, never a second cancel_requested. A new non-empty prompt then runs normally.",
+      "notes": "Hostile follow-up to a run stopped mid-step: an empty prompt is a continuation, and the run it would continue was cancelled. It must be refused with run_cancelled BEFORE a run begins, exactly as after a cancelled parked run (ruling, PHP f8ab02b): the run id is unchanged, no thread row is written, no event fires (no run.started, no run.resumed, no second cancel event), no provider call is made and no tool runs. A new non-empty prompt then runs normally.",
       "result": {
         "php": null,
         "ts": null,
@@ -648,7 +648,7 @@
     {
       "id": "hrc-0014",
       "title": "a turn continuing a cancelled run tree begins, is closed cancelled and announces itself (ruling R2)",
-      "since": "0.1.52",
+      "since": "0.1.53",
       "input": {
         "agent": "delegating",
         "requires_approval": [],
@@ -687,7 +687,7 @@
           "next": null
         }
       },
-      "notes": "The root run delegates to a subagent that parks on a weather approval, and the root is cancelled from another process while its next tool runs, which marks the whole run tree. A later NON-empty turn in the child scope would continue that cancelled tree. It must begin its own run, make no provider call, run no tool, be closed cancelled, and emit exactly one run.cancelled for its OWN run id and no cancel_requested (the cancelling process announced the request). The weather call never runs.",
+      "notes": "The root run delegates to a subagent that parks on a weather approval, and the root is cancelled from another process while its next tool runs, which marks the whole run tree. A later NON-empty turn in the child scope would continue that cancelled tree. It must begin its own run, make no provider call, run no tool, be closed cancelled, and emit exactly one run.cancelled for its OWN run id and no cancel_requested (the cancelling process announced the request), and it announces no run.started or run.resumed: its end is the only event. The weather call never runs.",
       "result": {
         "php": null,
         "ts": null,
@@ -702,7 +702,7 @@
     {
       "id": "hrc-0015",
       "title": "foreign-format ids, padded ids and another session's real id (ruling R4)",
-      "since": "0.1.52",
+      "since": "0.1.53",
       "input": {
         "agent": "chat",
         "requires_approval": [],
@@ -779,7 +779,7 @@
     {
       "id": "hrc-0016",
       "title": "cancel a run parked on a decided-but-unacted approval (G-285 v2)",
-      "since": "0.1.52",
+      "since": "0.1.53",
       "input": {
         "agent": "chat",
         "requires_approval": [
@@ -829,7 +829,7 @@
     {
       "id": "hrc-0017",
       "title": "a tool result and a host row are never read as a cancel",
-      "since": "0.1.52",
+      "since": "0.1.53",
       "input": {
         "agent": "chat",
         "requires_approval": [],

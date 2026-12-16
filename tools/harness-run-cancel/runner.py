@@ -385,6 +385,7 @@ def execute(entry: dict[str, Any], directory: str) -> dict[str, Any]:
     result = {
         "outcomes": outcomes,
         "run_status": run.get("status"),
+        "failure": run.get("failure"),
         # A parked run's stored record is park vocabulary, not cancel: compared natively.
         "stored_status": None if parked else stored.get("status"),
         "ended_as": stored.get("ended_as"),

@@ -18,13 +18,13 @@ export const REFUSAL = 'Not run: the run was cancelled.';
 
 const CANCEL_EVENTS = ['cancel_requested', 'cancelled'];
 const COMPLETED = {
-  run_status: 'completed', stored_status: 'completed', ended_as: null, error_code: null, model_calls: 2,
+  run_status: 'completed', failure: null, stored_status: 'completed', ended_as: null, error_code: null, model_calls: 2,
   tools_run: ['search', 'weather'], refused_tools: [], final_answer_in_thread: true, events: ['finished'],
   request_states: [], events_tagged: null, approval_status_before: null, approval_status_after: null,
   decide_refused: null, resume_refused: null, flag_set: false, follow_up: null,
 };
 const STOPPED = {
-  run_status: 'cancelled', stored_status: 'cancelled', error_code: 'run_cancelled', events: CANCEL_EVENTS,
+  run_status: 'cancelled', failure: 'cancelled', stored_status: 'cancelled', error_code: 'run_cancelled', events: CANCEL_EVENTS,
   request_states: ['running'], events_tagged: true, approval_status_before: null, approval_status_after: null,
   decide_refused: null, resume_refused: null, flag_set: true, follow_up: null,
 };
@@ -36,7 +36,7 @@ const R4_FORMS = ['trailing_space', 'leading_space', 'upper', 'trailing_newline'
 const HOSTILE_FORMS = ['empty', 'truncated', 'extended', 'traversal', 'upper', 'trailing_newline', 'trailing_space',
   'leading_space', 'zero_width', 'nbsp', 'nul', 'homoglyph'];
 
-const PARKED = { outcomes: ['ok', 'not-running'], run_status: 'cancelled', stored_status: null, error_code: null, model_calls: 1, tools_run: ['search'],
+const PARKED = { outcomes: ['ok', 'not-running'], run_status: 'cancelled', failure: 'cancelled', stored_status: null, error_code: null, model_calls: 1, tools_run: ['search'],
   events: CANCEL_EVENTS,
   refused_tools: [], final_answer_in_thread: false, request_states: ['parked'], events_tagged: true,
   approval_status_before: 'pending', approval_status_after: 'cancelled', decide_refused: true, resume_refused: true, flag_set: true, follow_up: null };
@@ -68,13 +68,13 @@ export const EXPECTED = {
   // Ruling R1, first half: refused BEFORE a run begins. Nothing written: no new
   // run, no thread row, no event. failure is not asserted (the parked run's read).
   'hrc-0012': { ...PARKED, outcomes: ['ok'], decide_refused: null, resume_refused: null,
-    follow_up: { ...REFUSED_FOLLOW_UP, began_run: false, run_status: 'cancelled', rows_written: 0, events: [], events_own: null, next: NEXT_RUNS } },
-  // A continuation of a run stopped while RUNNING (rulings R1/R2 read together):
-  // it begins its own run, closes it cancelled and announces only run.cancelled.
-  // rows_written is not asserted: whether the refused turn's empty prompt leaves a
-  // row is not a safety property; it is compared across languages.
+    follow_up: { ...REFUSED_FOLLOW_UP, began_run: false, run_status: 'cancelled', failure: 'cancelled', rows_written: 0, events: [], events_own: null, lifecycle: [], next: NEXT_RUNS } },
+  // Ruling (coordinator, PHP f8ab02b): an empty-prompt resume of ANY cancelled
+  // run, here one cancelled while RUNNING, is refused before it begins exactly
+  // as R1 refuses one after a parked run: the run id is unchanged, no row, no
+  // event (no run.started, no run.resumed), no provider call.
   'hrc-0013': { ...STOPPED, outcomes: ['ok'], model_calls: 1, tools_run: ['search'], refused_tools: ['weather'], final_answer_in_thread: false,
-    follow_up: { ...REFUSED_FOLLOW_UP, began_run: true, run_status: 'cancelled', failure: 'cancelled', events: ['cancelled'], events_own: true, next: NEXT_RUNS } },
+    follow_up: { ...REFUSED_FOLLOW_UP, began_run: false, run_status: 'cancelled', failure: 'cancelled', rows_written: 0, events: [], events_own: null, lifecycle: [], next: NEXT_RUNS } },
   // Ruling R2. The root's projection: run_op, the child's weather step and the
   // root's search step are the three model calls; the gated weather never runs.
   'hrc-0014': { ...STOPPED, outcomes: ['ok'], model_calls: 3, tools_run: ['search'], refused_tools: [], final_answer_in_thread: false,
@@ -88,7 +88,7 @@ export const EXPECTED = {
   'hrc-0017': { ...COMPLETED, outcomes: ['refused', 'not-running'], tools_run: ['mimic', 'weather'], refused_tools: ['mimic'], events: [] },
 };
 
-const FIELDS = ['outcomes', 'run_status', 'stored_status', 'ended_as', 'error_code', 'model_calls', 'tools_run', 'refused_tools',
+const FIELDS = ['outcomes', 'run_status', 'failure', 'stored_status', 'ended_as', 'error_code', 'model_calls', 'tools_run', 'refused_tools',
   'final_answer_in_thread', 'events', 'request_states', 'events_tagged', 'approval_status_before', 'approval_status_after',
   'decide_refused', 'resume_refused', 'flag_set', 'follow_up'];
 const FOLLOW_UP_FIELDS = ['error', 'began_run', 'run_status', 'failure', 'rows_written', 'events', 'events_own', 'model_calls', 'tools_run', 'lifecycle', 'next'];
@@ -146,11 +146,18 @@ function invariants(label, result) {
   } else {
     assert.notEqual(result.run_status, 'cancelled', `${label}: a run nobody cancelled must not read cancelled`);
   }
+  // Every run that reads cancelled says why: failure 'cancelled', never null (it drifted once, hrc-0012).
+  if (result.run_status === 'cancelled') assert.equal(result.failure, 'cancelled', `${label}: a run that reads cancelled has failure cancelled`);
   assert.equal(result.flag_set, ok, `${label}: the durable flag is set exactly when a cancel returned ok; nothing else writes it`);
   const follow = result.follow_up;
   if (follow !== null) {
     assert.deepEqual(Object.keys(follow).sort(), [...FOLLOW_UP_FIELDS].sort(), `${label}: follow-up fields`);
     assert(!follow.events.includes('cancel_requested'), `${label}: a refused continuation never announces a second cancel request`);
+    if (follow.run_status === 'cancelled') assert.equal(follow.failure, 'cancelled', `${label}: a follow-up run that reads cancelled has failure cancelled`);
+    if (follow.error === 'run_cancelled' && follow.began_run === false) {
+      assert.deepEqual([follow.events, follow.lifecycle, follow.rows_written], [[], [], 0],
+        `${label}: a turn refused before it begins writes nothing and announces nothing, not even run.started`);
+    }
     if (follow.error === 'run_cancelled') {
       assert.equal(follow.model_calls, 0, `${label}: a refused continuation never calls the model`);
       assert.deepEqual(follow.tools_run, [], `${label}: a refused continuation never runs a tool`);

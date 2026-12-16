@@ -187,6 +187,7 @@ for (const entry of corpus.suite('harness-run-cancel').cases('ts')) {
     const result = {
       outcomes,
       run_status: run?.status ?? null,
+      failure: run?.failure ?? null,
       // A parked run's stored record is park vocabulary, not cancel: compared natively.
       stored_status: parked ? null : stored.status ?? null,
       ended_as: stored.ended_as ?? null,
