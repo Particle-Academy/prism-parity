@@ -11,31 +11,32 @@ const sending = vectors.vectors.filter(entry => entry.expected.sent);
 const sentIds = sent => sent.flatMap(message => message.role === 'assistant' ? message.tool_calls.flatMap(call => [call.id, ...(call.call_id ? [call.call_id] : [])]) : []);
 
 // A step's results in call order, as the notes state it. A step whose call ids
-// are all different is never reordered. Otherwise each result is placed at the
-// step's only call with its id, or, where the id repeats, at the only call with
-// its id and its tool name; if any result cannot be placed (no name where its id
-// repeats, a name several such calls share, no matching call, or a call already
-// taken), the whole step keeps its stored order. The sort is stable; arguments
-// never decide.
-const inCallOrder = (results, calls, keyOf, nameOf) => {
+// are all different is never reordered. Results and calls are grouped by id and,
+// where the id repeats, by the result's stored tool name; within a group results
+// fill the calls in row order. A result is unplaceable when its id repeats and it
+// has no name, when its id has no call, or when its group holds more results than
+// calls; then the whole step keeps its stored order. The sort is stable, and
+// arguments never place a result.
+const inCallOrder = (results, calls, keyOf, nameOf, resultKeyOf = result => result.id) => {
   const keys = calls.map(keyOf);
   if (new Set(keys).size === keys.length) return results.slice();
-  const taken = new Set();
+  const filled = new Map();
   const placed = [];
   for (const [position, result] of results.entries()) {
-    const same = calls.flatMap((call, index) => (keyOf(call) === result.id ? [index] : []));
-    let index;
-    if (same.length === 1) {
-      [index] = same;
-    } else {
-      if (same.length === 0 || typeof result.name !== 'string') return results.slice();
-      const byName = same.filter(candidate => nameOf(calls[candidate]) === result.name);
-      if (byName.length !== 1) return results.slice();
-      [index] = byName;
+    const key = resultKeyOf(result);
+    const same = calls.flatMap((call, index) => (keyOf(call) === key ? [index] : []));
+    if (same.length === 0) return results.slice();
+    let group = same;
+    let groupKey = JSON.stringify([key]);
+    if (same.length > 1) {
+      if (typeof result.name !== 'string') return results.slice();
+      group = same.filter(index => nameOf(calls[index]) === result.name);
+      groupKey = JSON.stringify([key, result.name]);
     }
-    if (taken.has(index)) return results.slice();
-    taken.add(index);
-    placed.push({ result, index, position });
+    const used = filled.get(groupKey) ?? 0;
+    if (used >= group.length) return results.slice();
+    filled.set(groupKey, used + 1);
+    placed.push({ result, index: group[used], position });
   }
   return placed.sort((a, b) => a.index - b.index || a.position - b.position).map(entry => entry.result);
 };
@@ -116,10 +117,10 @@ test('a renamed id is in the wire alphabet and at most 64 characters', () => {
 });
 
 test('ambiguous pairing and a late result are refused with duplicate_tool_call_id', () => {
-  for (const id of ['fewer-results-than-calls', 'more-results-than-calls', 'late-result', 'results-stored-out-of-call-order-same-name', 'results-mixed-step-keeps-stored-order']) {
+  for (const id of ['fewer-results-than-calls', 'more-results-than-calls', 'late-result', 'results-stored-out-of-call-order-same-name', 'results-arguments-match-no-call']) {
     assert.deepEqual(vectors.vectors.find(entry => entry.id === id).expected, { refused: 'duplicate_tool_call_id' }, id);
   }
-  for (const id of ['no-results-yet', 'text-only-message-between', 'result-for-an-unseen-id', 'results-stored-out-of-call-order-named', 'results-distinct-ids-keep-stored-order']) {
+  for (const id of ['no-results-yet', 'text-only-message-between', 'result-for-an-unseen-id', 'results-stored-out-of-call-order-named', 'results-distinct-ids-keep-stored-order', 'results-mixed-step-placed-in-call-order', 'results-shared-name-fill-in-row-order']) {
     assert.ok(vectors.vectors.find(entry => entry.id === id).expected.sent, `${id} is sent`);
   }
 });
@@ -209,17 +210,28 @@ const core = vectors.core.vectors;
 const coreSent = core.filter(vector => !vector.expected.refused);
 
 // The calls a message answers for, in message order: its tool calls, then each
-// stored item or block that holds no call of the message.
+// stored item or block that holds no call of the message. A call is keyed as its
+// results name it: by call_id on Responses, by id elsewhere. A stored block goes
+// with its call by id and arguments, never by name, and is sent as stored
+// (sent_name).
+const sameArguments = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const callsOf = (vector, message) => {
-  const calls = message.tool_calls.map(call => ({ key: call.id, call_id: call.call_id, id: call.id, name: call.name, arguments: call.arguments }));
+  const responses = vector.provider === 'openai-responses';
+  const calls = message.tool_calls.map(call => {
+    const block = (message.content_blocks ?? []).find(entry => entry.type === 'tool_use' && entry.id === call.id && sameArguments(entry.input, call.arguments));
+    return { key: responses ? (call.call_id ?? call.id) : call.id, call_id: call.call_id, id: call.id, name: call.name, sent_name: block?.name ?? call.name, arguments: call.arguments };
+  });
   for (const item of message.output_items ?? []) {
-    if (item.type === 'function_call' && !message.tool_calls.some(call => call.call_id === item.call_id)) calls.push({ key: item.id, call_id: item.call_id, id: item.id, name: item.name, arguments: JSON.parse(item.arguments) });
+    if (item.type === 'function_call' && !message.tool_calls.some(call => call.call_id === item.call_id)) calls.push({ key: item.call_id, call_id: item.call_id, id: item.id, name: item.name, sent_name: item.name, arguments: JSON.parse(item.arguments) });
   }
   for (const block of message.content_blocks ?? []) {
-    if (block.type === 'tool_use' && !message.tool_calls.some(call => call.id === block.id && JSON.stringify(call.arguments) === JSON.stringify(block.input))) calls.push({ key: block.id, id: block.id, name: block.name, arguments: block.input });
+    if (block.type === 'tool_use' && !message.tool_calls.some(call => call.id === block.id && sameArguments(call.arguments, block.input))) calls.push({ key: block.id, id: block.id, name: block.name, sent_name: block.name, arguments: block.input });
   }
   return calls;
 };
+const resultKey = (vector, result) => (vector.provider === 'openai-responses' ? (result.call_id ?? result.id) : result.id);
+// Arguments absent, or {}, make no claim.
+const claimsArguments = result => Object.hasOwn(result, 'arguments') && !(typeof result.arguments === 'object' && result.arguments !== null && !Array.isArray(result.arguments) && Object.keys(result.arguments).length === 0);
 
 const sentCalls = vector => vector.provider === 'anthropic'
   ? vector.expected.messages.filter(m => m.role === 'assistant').flatMap(m => m.content.filter(block => block.type === 'tool_use').map(block => ({ id: block.id, wire: block.id, name: block.name, arguments: block.input })))
@@ -260,7 +272,7 @@ test('core: every call is sent, stored or appended, and none is dropped', () => 
     const expected = vector.messages.filter(m => m.role === 'assistant').flatMap(m => callsOf(vector, m));
     const sent = sentCalls(vector);
     assert.equal(sent.length, expected.length, `${vector.id}: calls sent`);
-    for (const call of expected) assert.ok(sent.some(entry => entry.name === call.name && JSON.stringify(entry.arguments) === JSON.stringify(call.arguments)), `${vector.id}: ${call.name} ${JSON.stringify(call.arguments)} is sent`);
+    for (const call of expected) assert.ok(sent.some(entry => entry.name === call.sent_name && JSON.stringify(entry.arguments) === JSON.stringify(call.arguments)), `${vector.id}: ${call.sent_name} ${JSON.stringify(call.arguments)} is sent`);
   }
 });
 
@@ -278,17 +290,18 @@ test('core: same-id results go with their calls in message order, each under the
       }
       if (message.role !== 'tool_results') continue;
       const taken = new Map();
-      for (const result of inCallOrder(message.results, calls, call => call.key, call => call.name)) {
+      for (const result of inCallOrder(message.results, calls, call => call.key, call => call.name, entry => resultKey(vector, entry))) {
         const wire = results[position++];
         assert.ok(wire, `${vector.id}: result ${position - 1} is sent`);
         assert.equal(wire.content, result.content, `${vector.id}: result ${position - 1} keeps its content`);
-        const named = calls.filter(call => call.key === result.id);
+        const key = resultKey(vector, result);
+        const named = calls.filter(call => call.key === key);
         if (named.length === 0) {
           assert.equal(wire.wire, result.call_id ?? result.id, `${vector.id}: a result naming no call is sent under its call_id, else its own id`);
           continue;
         }
-        const index = taken.get(result.id) ?? 0;
-        taken.set(result.id, index + 1);
+        const index = taken.get(key) ?? 0;
+        taken.set(key, index + 1);
         const answered = sent.find(entry => entry.wire === wire.wire);
         assert.ok(answered, `${vector.id}: result ${position - 1} names a call the request sends`);
         assert.deepEqual(answered.arguments, named[index].arguments, `${vector.id}: result ${position - 1} goes with the call it answers in message order`);
@@ -349,7 +362,11 @@ test('core: the refused vectors, and the code each is refused with', () => {
     ['core-result-names-call-under-other-call-id', 'unresolved_tool_result'],
     ['core-same-id-results-contradict-their-calls', 'duplicate_tool_call_id'],
     ['core-results-stored-out-of-call-order-same-name', 'duplicate_tool_call_id'],
-    ['core-results-mixed-step-keeps-stored-order', 'duplicate_tool_call_id'],
+    ['core-results-arguments-match-no-call', 'duplicate_tool_call_id'],
+    ['core-anthropic-stored-tool-use-without-id', 'invalid_tool_call_id'],
+    ['core-anthropic-stored-tool-result-without-id', 'invalid_tool_call_id'],
+    ['core-anthropic-appended-call-unusable-arguments', 'malformed_tool_call_arguments'],
+    ['core-responses-appended-call-unusable-arguments', 'malformed_tool_call_arguments'],
     ...emptyId,
   ].sort());
 });
@@ -382,12 +399,13 @@ const contradictions = vector => {
       if (own.length > 0) calls = own;
     } else if (message.role === 'tool_results') {
       const taken = new Map();
-      for (const result of inCallOrder(message.results, calls, call => call.key, call => call.name)) {
-        const named = calls.filter(call => call.key === result.id);
+      for (const result of inCallOrder(message.results, calls, call => call.key, call => call.name, entry => resultKey(vector, entry))) {
+        const key = resultKey(vector, result);
+        const named = calls.filter(call => call.key === key);
         if (named.length === 0) continue;
-        const index = taken.get(result.id) ?? 0;
-        taken.set(result.id, index + 1);
-        if (Object.hasOwn(result, 'arguments') && JSON.stringify(result.arguments) !== JSON.stringify(named[index].arguments)) found += 1;
+        const index = taken.get(key) ?? 0;
+        taken.set(key, index + 1);
+        if (claimsArguments(result) && JSON.stringify(result.arguments) !== JSON.stringify(named[index].arguments)) found += 1;
         if (Object.hasOwn(result, 'name') && result.name !== named[index].name) found += 1;
       }
     }
@@ -432,25 +450,36 @@ test('a step\'s results are put in call order by tool name where the name decide
   assert.ok(contradictions(coreForm(sameName)) > 0, 'in stored order the results contradict their calls');
 });
 
-test('a step is reordered only when every result can be placed, and never when its call ids are all different', () => {
+test('results are placed by id and stored name, filling each group in row order; one unplaceable result keeps the whole step in row order', () => {
   const both = id => [vectors.vectors.find(vector => vector.id === id), core.find(vector => vector.id === `core-${id}`)];
   const stepOf = vector => ({
     calls: vector.messages.find(m => m.role === 'assistant' && m.tool_calls.length > 0).tool_calls,
-    stored: vector.messages.find(m => m.role === 'tool_results').results,
+    stored: vector.messages.flatMap(m => (m.role === 'tool_results' ? m.results : [])),
   });
-  // A partial reorder: move each id's results by name within the places that id
-  // holds, wherever that id alone can be placed. The rule does not do this.
-  const partial = (results, calls) => {
-    const out = results.slice();
-    for (const id of new Set(results.map(result => result.id))) {
-      const names = calls.filter(call => call.id === id).map(call => call.name);
-      if (names.length < 2 || new Set(names).size !== names.length) continue;
-      const places = results.flatMap((result, index) => (result.id === id ? [index] : []));
-      const own = places.map(index => results[index]);
-      if (own.some(result => !names.includes(result.name))) continue;
-      own.sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name)).forEach((result, k) => { out[places[k]] = result; });
+  const sentPairsOf = vector => (vector.expected.sent
+    ? vector.expected.sent.filter(m => m.role === 'tool_results').flatMap(m => m.results.map(result => [result.id, result.content]))
+    : vector.expected.messages.filter(m => m.role === 'user' && Array.isArray(m.content)).flatMap(m => m.content.filter(block => block.type === 'tool_result').map(block => [block.tool_use_id, block.content])));
+  // An earlier reading, kept here only to show the vectors tell it apart: a step
+  // freezes in row order as soon as a repeated id's name is shared by two calls.
+  const sharedNameFreezes = (results, calls) => {
+    const ids = calls.map(call => call.id);
+    if (new Set(ids).size === ids.length) return results.slice();
+    const taken = new Set();
+    const placed = [];
+    for (const [position, result] of results.entries()) {
+      const same = calls.flatMap((call, index) => (call.id === result.id ? [index] : []));
+      let index;
+      if (same.length === 1) [index] = same;
+      else {
+        const byName = same.filter(candidate => calls[candidate].name === result.name);
+        if (byName.length !== 1) return results.slice();
+        [index] = byName;
+      }
+      if (taken.has(index)) return results.slice();
+      taken.add(index);
+      placed.push({ result, index, position });
     }
-    return out;
+    return placed.sort((a, b) => a.index - b.index || a.position - b.position).map(entry => entry.result);
   };
   const contradicts = (results, calls) => {
     const taken = new Map();
@@ -459,37 +488,130 @@ test('a step is reordered only when every result can be placed, and never when i
       const index = taken.get(result.id) ?? 0;
       taken.set(result.id, index + 1);
       const call = same[index];
-      return call !== undefined && (result.name !== call.name || JSON.stringify(result.arguments) !== JSON.stringify(call.arguments));
+      return call !== undefined && ((result.name !== undefined && result.name !== call.name) || (claimsArguments(result) && JSON.stringify(result.arguments) !== JSON.stringify(call.arguments)));
     });
   };
+  const place = (stored, calls) => inCallOrder(stored, calls, call => call.id, call => call.name);
 
-  for (const vector of both('results-mixed-step-keeps-stored-order')) {
+  for (const vector of both('results-shared-name-fill-in-row-order')) {
     const { calls, stored } = stepOf(vector);
-    assert.deepEqual(inCallOrder(stored, calls, call => call.id, call => call.name), stored, `${vector.id}: one result cannot be placed, so the whole step keeps its stored order`);
-    assert.ok(contradicts(stored, calls), `${vector.id}: in stored order the results contradict their calls`);
-    assert.ok(!contradicts(partial(stored, calls), calls), `${vector.id}: a partial reorder would send it, which the rule does not do`);
-    assert.deepEqual(vector.expected, { refused: 'duplicate_tool_call_id' }, `${vector.id}: refused`);
+    assert.ok(calls.filter(call => call.name === 'free').length === 2, `${vector.id}: two calls share the name free`);
+    assert.deepEqual(place(stored, calls).map(result => result.name), calls.map(call => call.name), `${vector.id}: placed into call order`);
+    assert.ok(!contradicts(place(stored, calls), calls), `${vector.id}: placed, nothing contradicts`);
+    assert.ok(contradicts(sharedNameFreezes(stored, calls), calls), `${vector.id}: freezing on a shared name would refuse it`);
+    assert.deepEqual(sentPairsOf(vector), [['b', 'ok 1'], ['b_1', 'denied'], ['b_2', 'ok 2']], `${vector.id}: each result under its own call`);
+  }
+
+  for (const vector of both('results-mixed-step-placed-in-call-order')) {
+    const { calls, stored } = stepOf(vector);
+    assert.deepEqual(place(stored, calls).map(result => result.content), ['ok gated', 'ok plain', 'ok c', 'ok d'], `${vector.id}: every result placed, so the step takes call order`);
+    assert.ok(contradicts(sharedNameFreezes(stored, calls), calls), `${vector.id}: freezing on a shared name would refuse it`);
+    assert.deepEqual(sentPairsOf(vector), [['c1', 'ok gated'], ['c1_1', 'ok plain'], ['c2', 'ok c'], ['c2_1', 'ok d']], `${vector.id}: sent in call order`);
+  }
+
+  for (const id of ['results-arguments-match-no-call', 'results-stored-out-of-call-order-same-name']) {
+    for (const vector of both(id)) {
+      const { calls, stored } = stepOf(vector);
+      assert.deepEqual(place(stored, calls), stored, `${vector.id}: one (id, name) group fills in row order, which is the stored order`);
+      assert.ok(contradicts(place(stored, calls), calls), `${vector.id}: in that order a result contradicts its call`);
+      assert.deepEqual(vector.expected, { refused: 'duplicate_tool_call_id' }, `${vector.id}: refused`);
+    }
   }
 
   for (const vector of both('results-distinct-ids-keep-stored-order')) {
     const { calls, stored } = stepOf(vector);
     assert.equal(new Set(calls.map(call => call.id)).size, calls.length, `${vector.id}: the call ids are all different`);
     assert.notDeepEqual(stored.map(result => result.id), calls.map(call => call.id), `${vector.id}: the results are stored out of call order`);
-    const sentPairs = vector.expected.sent
-      ? vector.expected.sent.find(m => m.role === 'tool_results').results.map(result => [result.id, result.content])
-      : vector.expected.messages.filter(m => m.role === 'user' && Array.isArray(m.content)).flatMap(m => m.content.filter(block => block.type === 'tool_result').map(block => [block.tool_use_id, block.content]));
-    assert.deepEqual(sentPairs, stored.map(result => [result.id, result.content]), `${vector.id}: sent in stored order, each under its own id`);
+    assert.deepEqual(sentPairsOf(vector), stored.map(result => [result.id, result.content]), `${vector.id}: never reordered, sent in stored order`);
   }
 
-  for (const id of ['results-stored-out-of-call-order-named', 'results-stored-out-of-call-order-same-name']) {
-    for (const vector of both(id)) {
-      const { calls, stored } = stepOf(vector);
-      const placed = inCallOrder(stored, calls, call => call.id, call => call.name);
-      if (id.endsWith('named')) {
-        assert.deepEqual(placed.map(result => result.name), calls.map(call => call.name), `${vector.id}: every result placed, so the step takes call order`);
-      } else {
-        assert.deepEqual(placed, stored, `${vector.id}: a shared name cannot place, so the step keeps its stored order`);
-      }
-    }
+  for (const vector of both('results-stored-out-of-call-order-named')) {
+    const { calls, stored } = stepOf(vector);
+    assert.deepEqual(place(stored, calls).map(result => result.name), calls.map(call => call.name), `${vector.id}: placed into call order`);
   }
+
+  // The unplaceable cases, against the placement itself.
+  const calls = [{ id: 'c1', name: 'a' }, { id: 'c1', name: 'b' }, { id: 'c2', name: 'c' }];
+  const rows = [{ id: 'c2', name: 'c' }, { id: 'c1', name: 'b' }, { id: 'c1', name: 'a' }];
+  assert.deepEqual(place(rows, calls).map(row => row.name), ['a', 'b', 'c'], 'all placeable: call order');
+  for (const [why, broken] of [
+    ['no name where the id repeats', [{ id: 'c2', name: 'c' }, { id: 'c1' }, { id: 'c1', name: 'a' }]],
+    ['an id with no call in the step', [{ id: 'c9', name: 'c' }, { id: 'c1', name: 'b' }, { id: 'c1', name: 'a' }]],
+    ['more results than calls in a group', [{ id: 'c2', name: 'c' }, { id: 'c1', name: 'b' }, { id: 'c1', name: 'b' }]],
+    ['a name no call of the id has', [{ id: 'c2', name: 'c' }, { id: 'c1', name: 'z' }, { id: 'c1', name: 'a' }]],
+  ]) assert.deepEqual(place(broken, calls), broken, `unplaceable (${why}): the whole step keeps row order`);
+  assert.deepEqual(place([{ id: 'c2' }, { id: 'c1', name: 'b' }, { id: 'c1', name: 'a' }], calls).map(row => row.id + (row.name ?? '')), ['c1a', 'c1b', 'c2'], 'an id with one call needs no name');
+});
+
+test('core minted ids: each vector is a response with a missing and an empty tool-call id, and a shape every minted id must meet', () => {
+  const { minted } = vectors.core;
+  assert.ok(typeof minted.note === 'string' && minted.note.length > 0, 'the minted section carries its note');
+  const patterns = { 'openai-chat': '^openai_[0-9A-HJKMNP-TV-Z]{26}$', mistral: '^[a-zA-Z0-9]{9}$' };
+  assert.deepEqual(minted.vectors.map(vector => vector.provider).sort(), Object.keys(patterns).sort(), 'Chat Completions and Mistral');
+  for (const vector of minted.vectors) {
+    assert.deepEqual(Object.keys(vector).sort(), ['delivery', 'expected', 'id', 'provider', 'response', 'title'], `${vector.id}: keys`);
+    assert.deepEqual(vector.delivery.slice().sort(), ['complete', 'streamed'], `${vector.id}: both deliveries`);
+    const calls = vector.response.tool_calls;
+    assert.ok(calls.some(entry => !Object.hasOwn(entry, 'id')), `${vector.id}: a call with no id`);
+    assert.ok(calls.some(entry => entry.id === ''), `${vector.id}: a call with an id of ""`);
+    assert.ok(calls.every(entry => typeof entry.function?.name === 'string' && typeof entry.function?.arguments === 'string'), `${vector.id}: calls in the provider's form`);
+    assert.deepEqual(Object.keys(vector.expected), ['shape'], `${vector.id}: a shape, not bytes`);
+    const { shape } = vector.expected;
+    assert.deepEqual(Object.keys(shape).sort(), ['id_pattern', 'replay', 'unique_in_step'], `${vector.id}: shape keys`);
+    assert.equal(shape.id_pattern, patterns[vector.provider], `${vector.id}: the provider's id format`);
+    assert.equal(shape.unique_in_step, true, vector.id);
+    assert.equal(shape.replay, 'sent', vector.id);
+    const pattern = new RegExp(shape.id_pattern);
+    assert.ok(!pattern.test(''), `${vector.id}: the pattern refuses an empty id`);
+  }
+  const ulid = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
+  assert.match(`openai_${ulid}`, new RegExp(patterns['openai-chat']), 'a ULID after the provider prefix');
+  assert.match(`mistral_${ulid}`.slice(-9), new RegExp(patterns.mistral), 'the last nine characters, for Mistral');
+  assert.doesNotMatch(`openai_${'I'.repeat(26)}`, new RegExp(patterns['openai-chat']), 'Crockford base 32 only');
+});
+
+test('core: calls missing from stored content are appended after it, renamed on a collision, refused with unusable arguments', () => {
+  const byId = id => core.find(vector => vector.id === id);
+  const plain = byId('core-anthropic-call-missing-from-blocks-appended');
+  const assistant = vector => vector.expected.messages.find(m => m.role === 'assistant').content;
+  const stored = vector => vector.messages.find(m => m.role === 'assistant').content_blocks;
+  assert.deepEqual(assistant(plain).slice(0, stored(plain).length), stored(plain), 'the stored blocks come first, as stored');
+  assert.deepEqual(assistant(plain).slice(stored(plain).length).map(block => block.id), ['toolu_b'], 'then the appended call, under its own id');
+  const renamed = byId('core-anthropic-call-missing-from-blocks-renamed');
+  assert.deepEqual(assistant(renamed).slice(0, stored(renamed).length), stored(renamed), 'the stored block keeps its id');
+  assert.deepEqual(assistant(renamed).slice(stored(renamed).length).map(block => [block.id, block.input]), [['toolu_x_1', { q: 'y' }]], 'the appended call takes the next free id');
+  for (const id of ['core-anthropic-appended-call-unusable-arguments', 'core-responses-appended-call-unusable-arguments']) {
+    const vector = byId(id);
+    const message = vector.messages.find(m => m.role === 'assistant');
+    const held = call => (message.content_blocks ?? []).some(block => block.id === call.id && sameArguments(block.input, call.arguments)) || (message.output_items ?? []).some(item => item.call_id === call.call_id);
+    assert.ok(message.tool_calls.some(call => typeof call.arguments === 'string' && !held(call)), `${id}: an appended call with unusable arguments`);
+    assert.ok(vector.messages.some(m => m.role === 'tool_results'), `${id}: answered`);
+    assert.deepEqual(vector.expected, { refused: 'malformed_tool_call_arguments' }, id);
+  }
+});
+
+test('core: an empty Responses item id is no item id; a stored block without an id is refused unless it is another type; a block ties by id and arguments, not name', () => {
+  const byId = id => core.find(vector => vector.id === id);
+  const empty = byId('core-responses-empty-item-id-is-no-item-id');
+  const sentCall = empty.expected.items.find(item => item.type === 'function_call');
+  assert.ok(!Object.hasOwn(sentCall, 'id'), 'sent with no id key');
+  assert.equal(sentCall.call_id, 'call_1');
+  for (const [id, type] of [['core-anthropic-stored-tool-use-without-id', 'tool_use'], ['core-anthropic-stored-tool-result-without-id', 'tool_result']]) {
+    const block = byId(id).messages.find(m => m.role === 'assistant').content_blocks[0];
+    assert.equal(block.type, type, id);
+    assert.ok(!Object.hasOwn(block, 'id') && !Object.hasOwn(block, 'tool_use_id'), `${id}: no id key`);
+    assert.deepEqual(byId(id).expected, { refused: 'invalid_tool_call_id' }, id);
+  }
+  const other = byId('core-anthropic-stored-block-without-id-key-other-type');
+  const thinking = other.messages.find(m => m.role === 'assistant').content_blocks.find(block => block.type === 'thinking');
+  assert.ok(!Object.hasOwn(thinking, 'id'), 'another block type, with no id');
+  assert.ok(other.expected.messages.find(m => m.role === 'assistant').content.some(block => JSON.stringify(block) === JSON.stringify(thinking)), 'sent as stored');
+  const tie = byId('core-anthropic-stored-block-ties-by-id-and-arguments');
+  const message = tie.messages.find(m => m.role === 'assistant');
+  assert.notEqual(message.tool_calls[0].name, message.content_blocks[0].name, 'the names differ');
+  assert.deepEqual(tie.expected.messages.find(m => m.role === 'assistant').content, message.content_blocks, 'the block is the call\'s: sent as stored, nothing appended');
+  const byCallId = byId('core-responses-result-pairs-by-call-id');
+  const lastResult = byCallId.messages.at(-1).results[0];
+  assert.ok(!byCallId.messages.some(m => m.role === 'assistant' && m.tool_calls.some(call => call.id === lastResult.id)), 'the result\'s item id names no call');
+  assert.deepEqual(byCallId.expected.items.at(-1), { type: 'function_call_output', call_id: 'call_a_1', output: 'ok 2' }, 'it pairs by call_id, under the renamed call_id');
 });
