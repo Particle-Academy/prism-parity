@@ -1,0 +1,36 @@
+{
+  "format": "harness-unsendable-results-v1",
+  "note": "A run's first model step calls alpha then beta; the mode gates both, so the run parks on two approvals. Both are approved in one decision through the language's public decision path, which resumes the run; then one more turn is sent with the prompt Thanks. alpha returns the text a-ok. beta returns the case's value, b_returns, as the language itself holds a value of that kind; a language with no value of that kind skips the case with its reason. Each language reports: stored, the text each call's stored result holds ({a, b}); sent, for every model request after the first, the text each call's result is sent with ({a, b}); finished, whether the resume's turn ended with the model's reply; ran, how many times each tool ran ({alpha, beta}). Row and wire are compared as text; an internal failure code (an event's kind) is not part of either. expected holds what every language must report; expected_by_language holds each language's own recording where a ruling documents a divergence (null: not yet recorded). Every expected value is a recording: recordings/harness-unsendable-results/<language>-<sha>.json, checked by the tests.",
+  "languages": [
+    "php",
+    "ts",
+    "py"
+  ],
+  "fixed_text": "The tool's result could not be serialised, so it was not recorded.",
+  "cases": [
+    {
+      "id": "sibling-not-utf8-text",
+      "title": "beta returns text that is not UTF-8: alpha keeps a-ok, stored and sent; beta is stored and sent as the fixed text; the run goes on and each tool runs once",
+      "b_returns": "not_utf8_text",
+      "skip": {
+        "ts": "A JavaScript string always has a JSON form (a lone surrogate is escaped)."
+      }
+    },
+    {
+      "id": "sibling-resource",
+      "title": "beta returns a result whose artifact metadata holds a resource: alpha keeps a-ok; beta is the fixed text; the run goes on and each tool runs once",
+      "b_returns": "resource"
+    },
+    {
+      "id": "sibling-self-reference",
+      "title": "beta returns a result holding a value that holds itself: alpha keeps a-ok; beta is the fixed text; the run goes on and each tool runs once",
+      "b_returns": "self_reference"
+    },
+    {
+      "id": "void-result",
+      "title": "beta returns no value (PHP null, TypeScript undefined, Python None): a documented divergence; each language's recorded form is pinned, alpha keeps a-ok and each tool runs once",
+      "b_returns": "void",
+      "divergence": "Ruled a documented divergence: TypeScript and Python send and store a void result as the text null and the call succeeds; PHP core refuses a tool that returns no string, and stores and sends its return-type failure text. alpha is unaffected in every language."
+    }
+  ]
+}
