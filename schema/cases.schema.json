@@ -1647,8 +1647,7 @@
           "required": [
             "prompt",
             "model_steps",
-            "tool_results",
-            "request"
+            "tool_results"
           ],
           "properties": {
             "prompt": {
@@ -1683,9 +1682,55 @@
             "request": {
               "type": "integer",
               "minimum": 2
+            },
+            "approval_required": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true
+            },
+            "observe": {
+              "enum": [
+                "request",
+                "stored_ids"
+              ]
             }
           },
-          "description": "0.10.0: a run driven by a fake model. Its model emits `model_steps` in order, each call is answered with `tool_results[<city argument>]`, and the rows are the messages of the 1-based model request `request`, written as rows, built from the run's own messages rather than from the stored history."
+          "oneOf": [
+            {
+              "required": [
+                "request"
+              ],
+              "not": {
+                "required": [
+                  "observe"
+                ],
+                "properties": {
+                  "observe": {
+                    "const": "stored_ids"
+                  }
+                }
+              }
+            },
+            {
+              "required": [
+                "observe"
+              ],
+              "properties": {
+                "observe": {
+                  "const": "stored_ids"
+                }
+              },
+              "not": {
+                "required": [
+                  "request"
+                ]
+              }
+            }
+          ],
+          "description": "0.10.0: a run driven by a fake model. Its model emits `model_steps` in order, each call is answered with `tool_results[<city argument>]`, and a call to a tool in `approval_required` needs approval, so the run stops at its request. With `request` (observe `request`, the default) the rows are the messages of that 1-based model request, written as rows, built from the run's own messages rather than from the stored history. With observe `stored_ids` the output is {call_ids, approval_tool_call_ids}: the tool call ids of the stored assistant rows and the tool_call_id of each stored approval request, in stored order."
         }
       },
       "required": [

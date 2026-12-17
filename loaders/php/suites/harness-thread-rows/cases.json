@@ -5816,6 +5816,135 @@
       },
       "agrees": true,
       "notes": "G-540. A run whose model emits two calls with id c1 in one step (Paris, then Rome) runs both, and its next model request is built from the run's own messages, not from the stored history. That request, written as rows, must equal the history replay of the same rows (thr-0070 without its trailing user row): the second call is sent as c1_1 and each call is answered with its own result. A wire id is one function of the request's rows, whichever path built them. in_run.tool_results gives each call's result by its city argument; request is the 1-based model request whose messages are recorded."
+    },
+    {
+      "id": "thr-0079",
+      "title": "a later step reuses an id on a tool that needs approval: the stored call and its approval request keep the original id",
+      "since": "0.10.0",
+      "in_run": {
+        "prompt": "Weather in Paris, then book Rome?",
+        "model_steps": [
+          {
+            "tool_calls": [
+              {
+                "id": "w1",
+                "name": "weather",
+                "arguments": {
+                  "city": "Paris"
+                },
+                "result_id": null
+              }
+            ]
+          },
+          {
+            "tool_calls": [
+              {
+                "id": "w1",
+                "name": "book",
+                "arguments": {
+                  "city": "Rome"
+                },
+                "result_id": null
+              }
+            ]
+          }
+        ],
+        "tool_results": {
+          "Paris": "Sunny in Paris"
+        },
+        "approval_required": [
+          "book"
+        ],
+        "observe": "stored_ids"
+      },
+      "rows": {
+        "php": "{\"call_ids\":[\"w1\",\"w1\"],\"approval_tool_call_ids\":[\"w1\"]}",
+        "ts": "{\"call_ids\":[\"w1\",\"w1\"],\"approval_tool_call_ids\":[\"w1\"]}",
+        "py": "{\"call_ids\":[\"w1\",\"w1\"],\"approval_tool_call_ids\":[\"w1\"]}"
+      },
+      "agrees": true,
+      "notes": "G-540. A run whose model calls weather as w1 (it runs), then book as w1 (it needs approval, so the run stops at the request). Output: the call ids of the stored assistant rows and the tool_call_id of each stored approval request, in stored order. Both name w1: the wire id is a property of a request, never of storage, and the decision stays bound to the stored call. Approval ids are generated, so they are not part of the output. in_run.approval_required names the tools that need approval; observe stored_ids records the ids as stored instead of a model request. thr-0080 is the view of the same rows."
+    },
+    {
+      "id": "thr-0080",
+      "title": "the view of thr-0079's stored rows: the reused call and its approval request both name the call's wire id",
+      "since": "0.10.0",
+      "place": [
+        {
+          "type": "user",
+          "content": "Weather in Paris, then book Rome?",
+          "additional_content": [],
+          "additional_attributes": [],
+          "harness": true
+        },
+        {
+          "type": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "w1",
+              "name": "weather",
+              "arguments": {
+                "city": "Paris"
+              },
+              "result_id": null,
+              "reasoning_id": null,
+              "reasoning_summary": null
+            }
+          ],
+          "additional_content": {},
+          "tool_approval_requests": [],
+          "harness": true
+        },
+        {
+          "type": "tool_result",
+          "tool_results": [
+            {
+              "tool_call_id": "w1",
+              "tool_name": "weather",
+              "args": {
+                "city": "Paris"
+              },
+              "result": "Sunny in Paris",
+              "tool_call_result_id": null,
+              "artifacts": []
+            }
+          ],
+          "tool_approval_responses": [],
+          "harness": true
+        },
+        {
+          "type": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "w1",
+              "name": "book",
+              "arguments": {
+                "city": "Rome"
+              },
+              "result_id": null,
+              "reasoning_id": null,
+              "reasoning_summary": null
+            }
+          ],
+          "additional_content": {},
+          "tool_approval_requests": [
+            {
+              "approval_id": "apr_1",
+              "tool_call_id": "w1"
+            }
+          ],
+          "harness": true
+        }
+      ],
+      "rows": {
+        "php": "[{\"type\":\"user\",\"content\":\"Weather in Paris, then book Rome?\",\"additional_content\":[],\"additional_attributes\":[]},{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"w1\",\"name\":\"weather\",\"arguments\":{\"city\":\"Paris\"},\"result_id\":null,\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{},\"tool_approval_requests\":[]},{\"type\":\"tool_result\",\"tool_results\":[{\"tool_call_id\":\"w1\",\"tool_name\":\"weather\",\"args\":{\"city\":\"Paris\"},\"result\":\"Sunny in Paris\",\"tool_call_result_id\":null,\"artifacts\":[]}],\"tool_approval_responses\":[]},{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"w1_1\",\"name\":\"book\",\"arguments\":{\"city\":\"Rome\"},\"result_id\":null,\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{},\"tool_approval_requests\":[{\"approval_id\":\"apr_1\",\"tool_call_id\":\"w1_1\"}]}]",
+        "ts": "[{\"type\":\"user\",\"content\":\"Weather in Paris, then book Rome?\",\"additional_content\":[],\"additional_attributes\":[]},{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"w1\",\"name\":\"weather\",\"arguments\":{\"city\":\"Paris\"},\"result_id\":null,\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{},\"tool_approval_requests\":[]},{\"type\":\"tool_result\",\"tool_results\":[{\"tool_call_id\":\"w1\",\"tool_name\":\"weather\",\"args\":{\"city\":\"Paris\"},\"result\":\"Sunny in Paris\",\"tool_call_result_id\":null,\"artifacts\":[]}],\"tool_approval_responses\":[]},{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"w1_1\",\"name\":\"book\",\"arguments\":{\"city\":\"Rome\"},\"result_id\":null,\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{},\"tool_approval_requests\":[{\"approval_id\":\"apr_1\",\"tool_call_id\":\"w1_1\"}]}]",
+        "py": "[{\"type\":\"user\",\"content\":\"Weather in Paris, then book Rome?\",\"additional_content\":[],\"additional_attributes\":[]},{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"w1\",\"name\":\"weather\",\"arguments\":{\"city\":\"Paris\"},\"result_id\":null,\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{},\"tool_approval_requests\":[]},{\"type\":\"tool_result\",\"tool_results\":[{\"tool_call_id\":\"w1\",\"tool_name\":\"weather\",\"args\":{\"city\":\"Paris\"},\"result\":\"Sunny in Paris\",\"tool_call_result_id\":null,\"artifacts\":[]}],\"tool_approval_responses\":[]},{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"w1_1\",\"name\":\"book\",\"arguments\":{\"city\":\"Rome\"},\"result_id\":null,\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{},\"tool_approval_requests\":[{\"approval_id\":\"apr_1\",\"tool_call_id\":\"w1_1\"}]}]"
+      },
+      "agrees": true,
+      "notes": "G-540. The rows thr-0079 stores (its generated approval id written as apr_1). In the view the second w1 is sent as w1_1 and the approval request names w1_1 with it, so the view is self-consistent with the calls it sends; the stored rows (thr-0079) keep w1."
     }
   ],
   "divergence_note": "thr-0001..thr-0013 agree across PHP, TypeScript and Python. thr-0016 and thr-0017 (0.5.0) pin the replay fold for same-id calls and for a step whose result rows are not consecutive; the ports agree once they fold by id, tool name and arguments, once per segment. thr-0015 (0.4.0) pins how the ended mark is READ on a step whose call ids repeat; it agrees once each port reads every result row of the step, not only the first that carries the call id. thr-0014 (0.3.0) pins the ended mark, which the three languages wrote in three different shapes before it; it agrees once each port records the PHP reference's row. Seven did not on the first run: the reference stored an empty provider state as an empty list, [], where the ports store an empty map, {}, and the reference moved. Agreement here means a run stored by one language has the same rows, and replays as the same messages, in the others. It does not mean the decisions in those rows were authorised. User rows are out of scope here by decision; a draft of thr-0013 that carried them found PHP writing additional_content and additional_attributes as empty LISTS where both ports write neither key, recorded under G-58 rather than pinned in a suite that says it does not cover them."
