@@ -2,13 +2,45 @@ import assert from 'node:assert/strict';
 
 const LABEL = 'UNSENDABLE-RESULTS';
 
-// The expectation a language is judged against: the shared one, or, on a
-// documented divergence, that language's own recording (null: none yet).
-const expectationFor = (entry, language) => entry.expected ?? entry.expected_by_language?.[language] ?? null;
+// The expectation a language is judged against: that language's OWN recorded
+// report (null: none yet). There is no shared column: a value copied from
+// another language's recording is what row provenance forbids.
+export const expectationFor = (entry, language) => entry.expected_by_language?.[language] ?? null;
+
+const applies = (entry, language) => !entry.skip?.[language];
+
+// agrees, recomputed: every language the case applies to has a recorded value,
+// and the values are identical.
+export function agreesFor(spec, entry) {
+  const values = spec.languages.filter(language => applies(entry, language)).map(language => expectationFor(entry, language));
+  return values.every(value => value !== null) && values.every(value => JSON.stringify(value) === JSON.stringify(values[0]));
+}
+
+// The shape of the cases themselves, refused before any report is judged.
+export function caseFailures(spec) {
+  const failures = [];
+  for (const entry of spec.cases) {
+    if ('expected' in entry) failures.push(`${entry.id}: the shared expected column is refused: each language is pinned to its own recording in expected_by_language`);
+    const byLanguage = entry.expected_by_language;
+    if (!byLanguage || typeof byLanguage !== 'object') {
+      failures.push(`${entry.id}: expected_by_language is required`);
+      continue;
+    }
+    for (const language of spec.languages) {
+      if (!(language in byLanguage)) failures.push(`${entry.id}: expected_by_language has no ${language} entry (null when not yet recorded)`);
+      else if (!applies(entry, language) && byLanguage[language] !== null) failures.push(`${entry.id}: ${language} skips this case, so it has no recorded value`);
+    }
+    for (const language of Object.keys(byLanguage)) if (!spec.languages.includes(language)) failures.push(`${entry.id}: expected_by_language names an unknown language ${language}`);
+    if (typeof entry.agrees !== 'boolean') failures.push(`${entry.id}: agrees is required`);
+    else if (entry.agrees !== agreesFor(spec, entry)) failures.push(`${entry.id}: agrees says ${entry.agrees}, but the recorded values say ${agreesFor(spec, entry)}`);
+    if (entry.divergence !== undefined && entry.agrees !== false) failures.push(`${entry.id}: a documented divergence cannot agree`);
+  }
+  return failures;
+}
 
 export function judgeLanguage(spec, language, report) {
   for (const entry of spec.cases) {
-    if (entry.skip?.[language]) continue;
+    if (!applies(entry, language)) continue;
     const where = `${language}/${entry.id}`;
     const expected = expectationFor(entry, language);
     assert.ok(expected !== null, `${where}: no recorded expectation for ${language}`);
@@ -32,6 +64,8 @@ export function judgeLanguage(spec, language, report) {
 
 // Every language is judged; one failing never hides another's verdict.
 export function judgeUnsendableResults(spec, reports) {
+  const shape = caseFailures(spec);
+  if (shape.length > 0) throw new Error(`${LABEL} cases refused: ${shape.join('; ')}`);
   const verdicts = {};
   for (const language of spec.languages) {
     try {
@@ -51,6 +85,6 @@ export function validateUnsendableResults(spec, reports) {
   const verdicts = judgeUnsendableResults(spec, reports);
   const failed = Object.values(verdicts).filter(error => error !== null);
   if (failed.length > 0) throw new Error(`${LABEL} oracle: ${failed.length} of ${spec.languages.length} languages failed\n${verdictLines(verdicts).join('\n')}`);
-  const cases = spec.languages.reduce((count, language) => count + spec.cases.filter(entry => !entry.skip?.[language]).length, 0);
+  const cases = spec.languages.reduce((count, language) => count + spec.cases.filter(entry => applies(entry, language)).length, 0);
   return { languages: spec.languages.length, cases };
 }
