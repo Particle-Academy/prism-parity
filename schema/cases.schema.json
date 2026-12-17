@@ -10840,6 +10840,24 @@
           },
           "description": "Rows with `supersede` or `later` only (0.2.0): the code each round of decisions (`later.rounds`, then `rounds`) was refused with, or null when it was recorded."
         },
+        "decision_refusals": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "0.10.0, present only when non-empty: in order, the code of each batch of decisions the harness refused to record (an approval of a paused step with no offer the harness recorded is refused before it is recorded, `offer_probe_required`)."
+        },
+        "resume_refusals": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "0.10.0, present only when non-empty: in order, the code of each resume the harness refused to start (a resume of a paused step with no offer the harness recorded, a call still undecided, is refused before it writes anything, `offer_probe_required`)."
+        },
         "sent": {
           "type": "boolean",
           "description": "Rows with `supersede` `concurrent_user` or `concurrent_text` only (0.6.0, G-387 round 17): true when every request the fake model received answers every call of every step it carries, exactly once, in that step's own result run."

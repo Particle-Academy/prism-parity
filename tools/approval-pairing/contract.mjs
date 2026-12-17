@@ -56,13 +56,22 @@ export function approvalPairingFailures(document) {
       if (unsupplied !== undefined && !hasWire) failures.push(`${row.id}: an unsupplied-at-park row records wire_outcomes (${label})`);
       if (unsupplied === undefined && hasWire) failures.push(`${row.id}: only an unsupplied-at-park row records wire_outcomes (${label})`);
     }
+    // 0.10.0: such a step can only be denied, so an approval may be refused before it is recorded
+    // (`offer_probe_required`) and the call then has no answer at all. Either way nothing runs: each call is answered
+    // with this text, or with none, and none only when a batch of decisions was refused with that code.
     if (unsupplied !== undefined) {
       const calls = (row.calls ?? []).length;
       const expected = row.expected ?? {};
-      const answered = Array(calls).fill(unsupplied);
+      const probeRefused = (expected.decision_refusals ?? []).includes('offer_probe_required');
       if (!isDeepStrictEqual(expected.ran, [])) failures.push(`${row.id}: an unsupplied-at-park row expects nothing to run`);
-      if (!isDeepStrictEqual(expected.outcomes, answered)) failures.push(`${row.id}: an unsupplied-at-park row expects each call's stored answer to be ${JSON.stringify(unsupplied)}`);
-      if (!isDeepStrictEqual(expected.wire_outcomes, answered)) failures.push(`${row.id}: an unsupplied-at-park row expects each call's sent answer to be ${JSON.stringify(unsupplied)}`);
+      for (const [column, what] of [['outcomes', 'stored'], ['wire_outcomes', 'sent']]) {
+        const answers = expected[column];
+        if (!Array.isArray(answers) || answers.length !== calls || answers.some((answer) => answer !== unsupplied && answer !== null)) {
+          failures.push(`${row.id}: an unsupplied-at-park row expects each call's ${what} answer to be ${JSON.stringify(unsupplied)} or none`);
+        } else if (answers.includes(null) && !probeRefused) {
+          failures.push(`${row.id}: an unsupplied-at-park row leaves a call unanswered only when its decisions were refused with offer_probe_required (${column})`);
+        }
+      }
     }
     (row.rounds ?? []).forEach((round, r) => {
       const decided = new Set();
