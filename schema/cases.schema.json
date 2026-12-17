@@ -1262,8 +1262,11 @@
           "type": "string"
         },
         "arguments": {
-          "type": "object",
-          "description": "Arbitrary tool arguments are stored and replayed as data."
+          "type": [
+            "object",
+            "string"
+          ],
+          "description": "Arbitrary tool arguments are stored and replayed as data. A string (0.9.0, G-503) is the raw text a host passes for a call, as the provider sent it."
         },
         "result_id": {
           "oneOf": [
