@@ -25,6 +25,11 @@ jobs:
       - name: Cross-check coverage tests
         run: node tools/run-gate.mjs nodeTests -- node --test --test-reporter=tap scripts/cross-check-coverage.test.mjs tools/name-hazards.test.mjs tools/embedding-decoding.test.mjs
 
+      # The durable-write fence oracle, judged on built reports: a row whose
+      # write never reached the fence, or a stale write that landed, fails.
+      - name: Write-fence oracle tests
+        run: node tools/run-gate.mjs nodeTests -- node --test --test-reporter=tap tools/harness-write-fence/write-fence-oracle.test.mjs
+
       - name: Corpus guards
         run: node tools/run-gate.mjs guards -- node tools/guard-corpus.mjs
 

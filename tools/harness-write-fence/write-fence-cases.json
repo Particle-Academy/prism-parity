@@ -1,0 +1,43 @@
+{
+  "format": "harness-write-fence-v1",
+  "note": "Durable writes a run makes while it holds the session's lease. Session S, a fake provider. Worker A holds the session lease (token tA) and begins the row's write. After A has decided to write and before its write is fenced, A's lease is lost: 'takeover' (A's lease lapses, worker B takes S with tB and writes its own value to the same durable key, and keeps S) or 'expiry' (A's lease lapses; nobody takes S). Every language reports only what it can observe: whether A's write reached the fence, whether A was refused and with what code, the canonical-JSON digest of the key before A, after B and after A, the events dispatched from the loss on, and the row's own observables. 'control' is the same write with the lease held, and must land. The oracle compares the digests within one language only.",
+  "languages": ["php", "ts", "py"],
+  "lease_lost_code": {"php": "session_lock_lost", "ts": "LEASE_LOST", "py": null},
+  "variants": ["takeover", "expiry"],
+  "canonical_json": "Object keys sorted by code point at every depth, no whitespace, UTF-8; the digest is 'sha256:' + lowercase hex of those bytes. An absent key reads as the JSON null.",
+  "rows": [
+    {"id": "dw-01", "record": "held-tools", "write": ["open"], "note": "A tool of A's run goes pending: the open path records the call, then starts its job. A adds no entry, B's record survives, and A's job never starts.",
+      "announces": {"php": ["RunAwaitingTool"], "ts": null, "py": null},
+      "expected": {"job_started": 0}, "control_expected": {"job_started": 1}},
+    {"id": "dw-02", "record": "held-tools", "write": ["complete", "expire"], "note": "A settles a held call, by completing it or expiring it. A neither settles nor forgets B's record, and none of B's calls is dropped.",
+      "announces": {"php": ["PendingToolSettled"], "ts": null, "py": null},
+      "expected": {}, "control_expected": {}},
+    {"id": "dw-03", "record": "held-tools", "write": ["park"], "note": "A parks its step on the held record. A writes no record over B's turn.",
+      "announces": {"php": ["RunAwaitingTool"], "ts": null, "py": null},
+      "expected": {}, "control_expected": {}},
+    {"id": "dw-04", "record": "run-trees", "write": ["begin"], "note": "A begins a run: the run-tree membership map gains it. A does not rewrite B's membership map, and B's run id stays present.",
+      "announces": {"php": [], "ts": null, "py": null},
+      "expected": {"b_run_present": true}, "control_expected": {}},
+    {"id": "dw-05", "record": "held-cancel", "write": ["cancel-held"], "note": "A cancels the held tools of a run that ended holding: the held-cancel mark. A writes no mark, and B's state is unchanged.",
+      "announces": {"php": ["RunCancelRequested", "HeldToolsCancelled"], "ts": null, "py": null},
+      "expected": {}, "control_expected": {}},
+    {"id": "dw-06", "record": "child-binding", "write": ["bind"], "note": "Parent A starts a child: the child's binding and its thread link. Parent A's lease is lost; the child's binding and thread link (parent_thread_id, root_run_id) stay byte-identical to what parent B left.",
+      "announces": {"php": [], "ts": null, "py": null},
+      "expected": {"thread_link_unchanged": true}, "control_expected": {}},
+    {"id": "dw-07", "record": "task-list", "write": ["task-tool", "release-held"], "note": "Run-side task-list writes: the model's task tool, and the release of held tasks. A does not change B's task list.",
+      "announces": {"php": [], "ts": null, "py": null},
+      "expected": {}, "control_expected": {}},
+    {"id": "dw-10", "record": "shared-budget", "write": ["settle-delegation", "undo-commit", "restore-on-failure"], "note": "Refunds to the plan and run-tree ledgers: the spending run's settle, a later undo of a child commit, and the in-lock restore when a commit fails. A stale refund leaves the ledger bytes equal to B's. A stale DEBIT still lands: over-counting fails safe.",
+      "announces": {"php": [], "ts": null, "py": null},
+      "expected": {}, "control_expected": {},
+      "debit": {"amount": 1, "expected": {"refused": false}}}
+  ],
+  "controls": [
+    {"id": "dw-08", "write": "cancel-flag", "note": "A cancel from a worker holding NO lease, while B holds S, lands: the flag is set and the cancel is announced exactly once.",
+      "announces": {"php": ["RunCancelRequested"], "ts": null, "py": null},
+      "expected": {"refused": false, "flag_set": true, "announced": 1}},
+    {"id": "dw-09", "write": "host-write", "note": "A host write outside any run (releasing tasks, restoring a capability) lands.",
+      "writes": ["release-tasks", "restore-capability"],
+      "expected": {"refused": false, "landed": true}}
+  ]
+}
