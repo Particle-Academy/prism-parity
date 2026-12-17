@@ -9,7 +9,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 
 const bytes = fs.readFileSync(new URL('./stored-content-keys/stored-content-keys.json', import.meta.url));
-const SHA256 = '5430d4b6288adb56917af4ee0795ad153f9cea67bd2da9e13344ab1bd160c0e5';
+const SHA256 = '93945290ea2a19ccb8809354808a4e4608a9dee92f226dcb7d6e4ce17e104205';
 const fixture = JSON.parse(bytes.toString('utf8'));
 
 test('the fixture is the one pinned in every language', () => {
@@ -21,7 +21,7 @@ test('the fixture is ASCII, so no editor or encoder can rewrite a vector', () =>
 });
 
 test('the structural set is spelled once, in order', () => {
-  assert.deepEqual(fixture.structural, ['id', 'call_id', 'type', 'input', 'arguments', 'name', 'tool_use_id', 'content', 'output', 'role']);
+  assert.deepEqual(fixture.structural, ['id', 'call_id', 'type', 'input', 'arguments', 'name', 'tool_use_id', 'content', 'output', 'role', 'cache_control']);
 });
 
 test('every language names the positions it checks', () => {
