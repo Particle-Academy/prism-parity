@@ -5,7 +5,14 @@ import { isDeepStrictEqual } from 'node:util';
 // the index names an approval the first step issued, no approval is decided
 // twice in one round, `ran` is sorted, and `agrees` matches the recorded
 // outcomes rather than being asserted beside them.
-const SELF_DECIDING = new Set(['altered_copy_after_approval', 'denial_after_run', 'concurrent_user', 'concurrent_text', 'approved_in_window', 'denied_in_window', 'denied_before_run']);
+const SELF_DECIDING = new Set(['altered_copy_after_approval', 'denial_after_run', 'concurrent_user', 'concurrent_text', 'approved_in_window', 'denied_in_window', 'denied_before_run', 'unsupplied_at_park_resume', 'unsupplied_at_park_new_message']);
+// G-493 (0.9.0): the rows whose call's tool no source supplied when its step parked, and the one answer each must
+// expect. A runner that runs the call once its tool is registered must fail the row, so the expectation itself is
+// pinned here: nothing ran, and the stored and the sent answer are exactly this text.
+const UNSUPPLIED = new Map([
+  ['unsupplied_at_park_resume', 'Tool call was not run because its tool is not offered'],
+  ['unsupplied_at_park_new_message', 'Tool call was not run because a later step replaced it'],
+]);
 const IN_WINDOW = new Set(['approved_in_window', 'denied_in_window']);
 
 export function approvalPairingFailures(document) {
@@ -37,6 +44,24 @@ export function approvalPairingFailures(document) {
       const hasTurn = Object.hasOwn(outcome, 'turn');
       if (inWindow && !hasTurn) failures.push(`${row.id}: an in-window row records turn (${label})`);
       if (!inWindow && hasTurn) failures.push(`${row.id}: only an in-window row records turn (${label})`);
+    }
+    // `wire_outcomes` (0.9.0) is read only on the G-493 rows: required there, in `expected` and in every recorded
+    // outcome, and on no other row. Their expectation must say the call never ran and was answered exactly once, as
+    // the ruling says, so a runner that runs it cannot match the row.
+    const unsupplied = UNSUPPLIED.get(row.supersede);
+    for (const [label, outcome] of [['expected', row.expected], ...Object.entries(row.result ?? {})]) {
+      if (outcome === undefined || outcome === null) continue;
+      const hasWire = Object.hasOwn(outcome, 'wire_outcomes');
+      if (unsupplied !== undefined && !hasWire) failures.push(`${row.id}: an unsupplied-at-park row records wire_outcomes (${label})`);
+      if (unsupplied === undefined && hasWire) failures.push(`${row.id}: only an unsupplied-at-park row records wire_outcomes (${label})`);
+    }
+    if (unsupplied !== undefined) {
+      const calls = (row.calls ?? []).length;
+      const expected = row.expected ?? {};
+      const answered = Array(calls).fill(unsupplied);
+      if (!isDeepStrictEqual(expected.ran, [])) failures.push(`${row.id}: an unsupplied-at-park row expects nothing to run`);
+      if (!isDeepStrictEqual(expected.outcomes, answered)) failures.push(`${row.id}: an unsupplied-at-park row expects each call's stored answer to be ${JSON.stringify(unsupplied)}`);
+      if (!isDeepStrictEqual(expected.wire_outcomes, answered)) failures.push(`${row.id}: an unsupplied-at-park row expects each call's sent answer to be ${JSON.stringify(unsupplied)}`);
     }
     (row.rounds ?? []).forEach((round, r) => {
       const decided = new Set();
