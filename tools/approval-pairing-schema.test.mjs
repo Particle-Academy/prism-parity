@@ -9,6 +9,7 @@ const fixture = () => JSON.parse(readFileSync(new URL('../suites/harness-approva
 const first = (document) => document.cases[0];
 const laterRow = (document) => document.cases.find((row) => row.later);
 const windowRow = (document) => document.cases.find((row) => row.supersede === 'approved_in_window');
+const unsuppliedRow = (document) => document.cases.find((row) => row.supersede === 'unsupplied_at_park_resume');
 
 test('harness-approval-pairing contract rejects a row with no rounds unless its supersede records the decisions', () => {
   const document = fixture();
@@ -39,6 +40,9 @@ for (const [name, mutate] of [
   ['extra data in a turn', (document) => { windowRow(document).expected.turn.run_id = 'run_x'; }],
   ['a turn without stopped_because', (document) => { delete windowRow(document).expected.turn.stopped_because; }],
   ['a negative pending count', (document) => { windowRow(document).expected.turn.pending = -1; }],
+  ['an empty decision_refusals list (0.10.0: present only when non-empty)', (document) => { unsuppliedRow(document).expected.decision_refusals = []; }],
+  ['an empty resume_refusals list', (document) => { unsuppliedRow(document).expected.resume_refusals = []; }],
+  ['a null decision refusal code', (document) => { unsuppliedRow(document).expected.decision_refusals = [null]; }],
 ]) test(`harness-approval-pairing schema rejects ${name}`, () => {
   const document = fixture(); mutate(document); assert.equal(check(document).valid, false);
 });
@@ -54,6 +58,11 @@ for (const [name, mutate, pattern] of [
   ['an in-window row with no turn', (document) => { delete windowRow(document).expected.turn; }, /an in-window row records turn \(expected\)/],
   ['a recorded in-window outcome with no turn', (document) => { delete windowRow(document).result.php.turn; }, /an in-window row records turn \(php\)/],
   ['a turn on a row that is not in-window', (document) => { first(document).expected.turn = windowRow(document).expected.turn; }, /only an in-window row records turn \(expected\)/],
+  ['an unsupplied-at-park call that runs', (document) => { unsuppliedRow(document).expected.ran = [1]; }, /an unsupplied-at-park row expects nothing to run/],
+  ['an unsupplied-at-park call left unanswered with no refused decision', (document) => { delete unsuppliedRow(document).expected.decision_refusals; }, /leaves a call unanswered only when its decisions were refused with offer_probe_required/],
+  ['an unsupplied-at-park call left unanswered under another refusal', (document) => { unsuppliedRow(document).expected.decision_refusals = ['approval_not_pending']; }, /leaves a call unanswered only when its decisions were refused with offer_probe_required/],
+  ['an unsupplied-at-park call answered with other text', (document) => { unsuppliedRow(document).expected.outcomes = ['ok']; }, /expects each call's stored answer to be "Tool call was not run because its tool is not offered" or none/],
+  ['an unsupplied-at-park call sent with other text', (document) => { unsuppliedRow(document).expected.wire_outcomes = ['ok']; }, /expects each call's sent answer to be "Tool call was not run because its tool is not offered" or none/],
 ]) test(`harness-approval-pairing contract rejects ${name}`, () => {
   const document = fixture(); mutate(document); assert.match(approvalPairingFailures(document).join('\n'), pattern);
 });
