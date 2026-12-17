@@ -188,6 +188,35 @@ for (const [number, order] of spec.boot_orders.entries()) {
   try { await pkg.recordApproval(resumeChild(), parkedIds.at(-1), true); await resumeRuntime.send(resumeChild(), ''); }
   catch (error) { resumeError = error; }
   const childResumeRevoked = { parked_requests: parkedRequests, parked_approvals: parkedIds.length, refused: resumeError !== null, code: resumeError?.code ?? null, requests_after_resume: resumeState.requests - parkedRequests, handlers_after_resume: resumeState.handlers - handlersBefore, run_status: (await resumeChild().run())?.status ?? null, native: resumeError === null ? null : { class: resumeError.constructor.name, message: resumeError.message } };
-  rows.push({ order, agents, collisions, approval, child_authority: childAuthority, child_policy: childPolicy, legacy_child: legacyChild, child_resume_revoked: childResumeRevoked });
+  // One step of a linked child asks for four calls, all approved; one of
+  // them is revoked while it is parked. The host resumes the child, then
+  // resumes it a second time.
+  const stepSpec = spec.child_step_revoked, stepState = { granted: true, requests: 0, handlers: Object.fromEntries(stepSpec.calls.map(name => [name, 0])) };
+  const stepTools = new pkg.ToolRegistry();
+  for (const name of stepSpec.calls) stepTools.register({ name, handle: () => { stepState.handlers[name]++; return 'ran:' + name; } });
+  const stepModes = new pkg.ModeRegistry({ default: 'lead', modes: { lead: { system_prompt: 'Lead.', tools: [] }, 'step-child': { system_prompt: 'Work.', tools: stepSpec.calls, max_steps: 4, requires_approval: stepSpec.calls } } });
+  // The model asks for all four calls in one step, then answers.
+  const stepClient = async () => { stepState.requests++; return stepState.requests === 1 ? { text: '', finishReason: 'tool_calls', costUsd: 0, toolCalls: stepSpec.calls.map(name => ({ id: 'step-' + name, name, arguments: {} })) } : { text: 'done', finishReason: 'stop', costUsd: 0 }; };
+  const stepRuntime = new pkg.AgentRuntime({ tools: stepTools, modes: stepModes, client: stepClient, authorizer: new pkg.ToolAuthorizer({ enabled: true, offer: () => true, call: (_view, tool) => tool.name !== stepSpec.revoked || stepState.granted }) });
+  const stepStore = new pkg.FileSessionStore(join(process.env.PRISM_COEXIST_WORK, `ts-${number}-step`));
+  const stepHarness = new pkg.PrismHarness({ runtime: stepRuntime, drivers: { owned: () => stepStore }, stores: { ephemeral: 'owned', durable: 'owned' } });
+  const stepParent = stepHarness.for({ type: 'step-owner', id: '1' }).session('step-parent');
+  const stepChildSpec = new pkg.Subagent('step_child', 'Step child', 'step-child', new pkg.RunBudget(4));
+  await new pkg.SubagentRunner(stepHarness, stepRuntime).run(stepChildSpec, stepParent, pkg.RunContext.root('step-root', new pkg.RunBudget(10)), 'parent-run', 'go');
+  const stepChild = () => stepHarness.for(stepParent.participant).session(stepChildSpec.scopeUnder(stepParent.scope));
+  const stepParked = (await stepChild().thread().messages()).flatMap(row => (row.message.tool_approval_requests ?? []).map(request => request.approval_id));
+  const stepParkedRequests = stepState.requests, stepBefore = { ...stepState.handlers };
+  stepState.granted = false;
+  const stepResume = async () => { try { const response = await stepRuntime.send(stepChild(), ''); return { error: null, text: response.text }; } catch (error) { return { error, text: null }; } };
+  let stepFirst;
+  try { for (const id of stepParked) await pkg.recordApproval(stepChild(), id, true); stepFirst = await stepResume(); }
+  catch (error) { stepFirst = { error, text: null }; }
+  const stepAfterFirst = { ...stepState.handlers }, stepStatusAfterFirst = (await stepChild().run())?.status ?? null;
+  const stepSecond = await stepResume();
+  const stepAnswers = {};
+  for (const row of await stepChild().thread().messages()) for (const entry of row.message.tool_results ?? []) stepAnswers[entry.tool_name] = entry.result;
+  const stepFailure = outcome => outcome.error === null ? { text: outcome.text } : { class: outcome.error.constructor.name, code: outcome.error.code ?? null, message: outcome.error.message };
+  const childStepRevoked = { parked_requests: stepParkedRequests, parked_approvals: stepParked.length, refused: stepFirst.error !== null, code: stepFirst.error?.code ?? null, handlers: Object.fromEntries(stepSpec.calls.map(name => [name, stepState.handlers[name] - stepBefore[name]])), requests_after_refusal: stepState.requests - stepParkedRequests, second_resume_handlers: stepSpec.calls.reduce((sum, name) => sum + stepState.handlers[name] - stepAfterFirst[name], 0), run_status: (await stepChild().run())?.status ?? null, unrun_answers: Object.fromEntries(stepSpec.calls.slice(stepSpec.calls.indexOf(stepSpec.revoked) + 1).map(name => [name, stepAnswers[name] ?? null])), native: { first: stepFailure(stepFirst), run_status_after_first: stepStatusAfterFirst, second: stepFailure(stepSecond) } };
+  rows.push({ order, agents, collisions, approval, child_authority: childAuthority, child_policy: childPolicy, legacy_child: legacyChild, child_resume_revoked: childResumeRevoked, child_step_revoked: childStepRevoked });
 }
 console.log(JSON.stringify(rows));

@@ -32,6 +32,19 @@
     "tools": ["lookup", "other"], "gated": "lookup",
     "expected": {"parked_requests": 1, "parked_approvals": 1, "refused": true, "code": "call_not_authorized", "requests_after_resume": 0, "handlers_after_resume": 0, "run_status": "failed"}
   },
+  "child_step_revoked": {
+    "note": "One step of a linked child asks for four calls; all are approved, and the second is revoked while parked. A host resumes the child, then resumes it again. The call before the revoked one runs once; the revoked call fails the child; no later call of the step ever runs, each is answered as not run, and no model request follows the refusal.",
+    "calls": ["step_a", "step_b", "step_c", "step_d"], "revoked": "step_b",
+    "expected": {
+      "parked_requests": 1, "parked_approvals": 4, "refused": true, "code": "call_not_authorized",
+      "handlers": {"step_a": 1, "step_b": 0, "step_c": 0, "step_d": 0},
+      "requests_after_refusal": 0, "second_resume_handlers": 0, "run_status": "failed",
+      "unrun_answers": {
+        "step_c": "Not run: an earlier call in this step was refused by the tool authorization policy, and the subagent run ended.",
+        "step_d": "Not run: an earlier call in this step was refused by the tool authorization policy, and the subagent run ended."
+      }
+    }
+  },
   "child_policy_cases": [
     {"phase": "offer_revoked", "offered": [], "handlers": 0, "call_policy_checked": false, "outcome": "completed", "requests": 1},
     {"phase": "call_revoked", "offered": ["lookup"], "handlers": 0, "call_policy_checked": true, "outcome": "failed", "requests": 1},
