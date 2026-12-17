@@ -11,7 +11,6 @@ const BEFORE = digest(1), B = digest(2), LANDED = digest(3);
 // well-formed report can be built for each.
 function filled() {
   const spec = structuredClone(shipped);
-  for (const language of spec.languages) spec.lease_lost_code[language] ??= `${language}_lease_lost`;
   for (const row of [...spec.rows, ...spec.controls]) {
     if (!row.announces) continue;
     for (const language of spec.languages) row.announces[language] ??= structuredClone(row.announces.php);
@@ -24,7 +23,7 @@ function goodReport(spec, language) {
   for (const row of spec.rows) {
     report[row.id] = {};
     for (const write of row.write) {
-      const lost = variant => ({ reached_fence: true, refused: true, code: spec.lease_lost_code[language], native: { class: 'LeaseLost' }, before: BEFORE, b: variant === 'takeover' ? B : null, after: variant === 'takeover' ? B : BEFORE, events: ['RunFailed'], key_writes: { inside: 0, outside: 0 }, extra: structuredClone(row.expected) });
+      const lost = variant => ({ reached_fence: true, refused: true, code: spec.lease_lost_code, native: { class: 'LeaseLost' }, before: BEFORE, b: variant === 'takeover' ? B : null, after: variant === 'takeover' ? B : BEFORE, events: ['RunFailed'], key_writes: { inside: 0, outside: 0 }, extra: structuredClone(row.expected) });
       report[row.id][write] = { takeover: lost('takeover'), expiry: lost('expiry'), control: { reached_fence: true, refused: false, before: BEFORE, after: LANDED, events: [...row.announces[language]], key_writes: { inside: 1, outside: 0 }, extra: structuredClone(row.control_expected) } };
     }
     if (row.debit) report[row.id].debit = { reached_fence: true, refused: false, spent_b: 4, spent_after: 4 + row.debit.amount };
@@ -36,6 +35,7 @@ function goodReport(spec, language) {
       report[control.id] = { refused: false, flag_set: true, events: [...control.announces[language]] };
     }
   }
+  report[spec.refusal_code.id] = { code: spec.lease_lost_code, native: { class: 'LeaseLost' } };
   return report;
 }
 
@@ -54,7 +54,7 @@ function failsWith(mutate, message, language = 'ts') {
 test('a complete report passes in every language, and the proof counts every write', () => {
   const spec = filled();
   assert.deepEqual(verdictLines(judgeWriteFence(spec, reports(spec))), spec.languages.map(language => `${language}: WRITE-FENCE PASS`));
-  assert.deepEqual(validateWriteFence(spec, reports(spec)), { languages: 3, fencedWrites: 72, debits: 3, controls: 9 });
+  assert.deepEqual(validateWriteFence(spec, reports(spec)), { languages: 3, fencedWrites: 72, debits: 3, controls: 9, refusalCodes: 3 });
 });
 
 test('a row whose write never reached the fence fails; it does not pass', () => {
@@ -67,6 +67,14 @@ test('a stale write that lands over B, or over the expired state, fails', () => 
   failsWith(report => { report['dw-01'].open.takeover.after = LANDED; }, /dw-01\/open\/takeover: the key must hold exactly what B left/);
   failsWith(report => { report['dw-05']['cancel-held'].expiry.after = LANDED; }, /dw-05\/cancel-held\/expiry: the key must hold exactly what it held before A began/);
   failsWith(report => { report['dw-04'].begin.takeover.b = BEFORE; report['dw-04'].begin.takeover.after = BEFORE; }, /B's write must change the key/);
+});
+
+test('every language emits the one lease-lost code, exactly', () => {
+  failsWith(report => { report['dw-00'].code = 'LEASE_LOST'; }, /ts\/dw-00\/refusal-code: a lost lease must be refused with exactly session_lock_lost; got LEASE_LOST/);
+  failsWith(report => { report['dw-00'].code = 'SESSION_LOCK_LOST'; }, /py\/dw-00\/refusal-code: a lost lease must be refused with exactly session_lock_lost; got SESSION_LOCK_LOST/, 'py');
+  failsWith(report => { delete report['dw-00']; }, /php\/dw-00\/refusal-code: no report/, 'php');
+  failsWith(report => { report['dw-04'].begin.takeover.code = 'LEASE_LOST'; }, /ts\/dw-04\/begin\/takeover: the refusal must be the lease-lost refusal \(session_lock_lost\); got LEASE_LOST/);
+  assert.equal(shipped.lease_lost_code, 'session_lock_lost', 'one code for every language');
 });
 
 test('A must be refused, with its language\'s lease-lost refusal', () => {
