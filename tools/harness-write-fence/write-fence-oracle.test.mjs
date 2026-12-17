@@ -112,6 +112,9 @@ test('a row\'s own observables are checked: a started job, a lost run id, a move
 test('a row observable a language cannot have is not observed there, and is still required where it exists', () => {
   const dw06 = shipped.rows.find(row => row.id === 'dw-06');
   assert.deepEqual(dw06.expected_by_language?.ts, {}, 'TypeScript keeps no thread link, so dw-06 observes none there');
+  assert.deepEqual(dw06.expected_by_language?.py, {}, 'Python keeps no thread link, so dw-06 observes none there');
+  assert.equal(dw06.expected_by_language?.php, undefined, 'PHP keeps the thread link, so dw-06 still observes it there');
+  failsWith(report => { report['dw-06'].bind.expiry.extra = { thread_link_unchanged: true }; }, /py\/dw-06\/bind\/expiry: got/, 'py');
   assert.equal(typeof dw06.expected_by_language_note, 'string', 'say why a language observes less');
   failsWith(report => { report['dw-06'].bind.takeover.extra = { thread_link_unchanged: false }; }, /ts\/dw-06\/bind\/takeover: got/);
   failsWith(report => { report['dw-06'].bind.takeover.extra = {}; }, /php\/dw-06\/bind\/takeover: got/, 'php');
@@ -129,7 +132,7 @@ test('a stale debit lands and counts; a refused or uncounted one fails', () => {
 });
 
 test('a cancel with no lease lands once, and a host write lands', () => {
-  failsWith(report => { report['dw-08'].events.push('RunCancelRequested'); }, /dw-08\/cancel-flag: got/);
+  failsWith(report => { report['dw-08'].events.push(report['dw-08'].events[0]); }, /dw-08\/cancel-flag: got/);
   failsWith(report => { report['dw-08'].flag_set = false; }, /dw-08\/cancel-flag: got/);
   failsWith(report => { report['dw-09']['restore-capability'].after = BEFORE; }, /dw-09\/restore-capability: a write outside any run must land/);
   failsWith(report => { report['dw-09']['release-tasks'].refused = true; }, /dw-09\/release-tasks: a write outside any run must land/);

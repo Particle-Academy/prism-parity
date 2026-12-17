@@ -38,7 +38,9 @@ function judgeFenced(spec, language, row, write, at, report) {
     judgeKeyWrites(seen, where, false);
     const announced = (seen.events ?? []).filter(name => announces.includes(name));
     assert.deepEqual(announced, [], `${where}: no event may announce A's write; dispatched ${announced.join(', ')}`);
-    assert.deepEqual(seen.extra ?? {}, row.expected, `${where}: got ${JSON.stringify(seen.extra)}`);
+    // A language that cannot have an observable (see expected_by_language_note)
+    // is not asked for it; every other language still is.
+    assert.deepEqual(seen.extra ?? {}, row.expected_by_language?.[language] ?? row.expected, `${where}: got ${JSON.stringify(seen.extra)}`);
   }
   const control = report?.control;
   const where = `${at}/control`;
