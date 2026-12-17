@@ -199,7 +199,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Particle-Academy/prism-harness-ts
-          ref: 303786083307aaecfff36abd1e7d208abc93084c
+          ref: 0fbae487d1aec5fadc51831f5b01f75b8578a600
           path: .thread-rows/ts
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -312,7 +312,7 @@ jobs:
           HARNESS_THREAD_ROWS_RECORD: ${{ runner.temp }}/thread-rows-ts.json
         run: npx vitest run test/thread-rows-corpus.test.ts -t "records this port"
       - name: The TypeScript recording matches its artifact
-        run: node tools/run-gate.mjs recording -- node tools/verify-recording.mjs recordings/harness-thread-rows/ts-303786083307aaecfff36abd1e7d208abc93084c.json "$RUNNER_TEMP/thread-rows-ts.json" --checkout .thread-rows/ts
+        run: node tools/run-gate.mjs recording -- node tools/verify-recording.mjs recordings/harness-thread-rows/ts-0fbae487d1aec5fadc51831f5b01f75b8578a600.json "$RUNNER_TEMP/thread-rows-ts.json" --checkout .thread-rows/ts
       - name: The Python recording reproduces
         env:
           PRISM_HARNESS_PY: ${{ github.workspace }}/.thread-rows/py
