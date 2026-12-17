@@ -23,7 +23,7 @@ function goodReport(spec, language) {
   for (const row of spec.rows) {
     report[row.id] = {};
     for (const write of row.write) {
-      const lost = variant => ({ reached_fence: true, refused: true, code: spec.lease_lost_code, native: { class: 'LeaseLost' }, before: BEFORE, b: variant === 'takeover' ? B : null, after: variant === 'takeover' ? B : BEFORE, events: ['RunFailed'], key_writes: { inside: 0, outside: 0 }, extra: structuredClone(row.expected) });
+      const lost = variant => ({ reached_fence: true, refused: true, code: spec.lease_lost_code, native: { class: 'LeaseLost' }, before: BEFORE, b: variant === 'takeover' ? B : null, after: variant === 'takeover' ? B : BEFORE, events: ['RunFailed'], key_writes: { inside: 0, outside: 0 }, extra: structuredClone(row.expected_by_language?.[language] ?? row.expected) });
       report[row.id][write] = { takeover: lost('takeover'), expiry: lost('expiry'), control: { reached_fence: true, refused: false, before: BEFORE, after: LANDED, events: [...row.announces[language]], key_writes: { inside: 1, outside: 0 }, extra: structuredClone(row.control_expected) } };
     }
     if (row.debit) report[row.id].debit = { reached_fence: true, refused: false, spent_b: 4, spent_after: 4 + row.debit.amount };
@@ -107,6 +107,20 @@ test('a row\'s own observables are checked: a started job, a lost run id, a move
   failsWith(report => { report['dw-01'].open.takeover.extra.job_started = 1; }, /dw-01\/open\/takeover: got/);
   failsWith(report => { report['dw-04'].begin.expiry.extra.b_run_present = false; }, /dw-04\/begin\/expiry: got/);
   failsWith(report => { report['dw-06'].bind.takeover.extra.thread_link_unchanged = false; }, /dw-06\/bind\/takeover: got/);
+});
+
+test('a row observable a language cannot have is not observed there, and is still required where it exists', () => {
+  const dw06 = shipped.rows.find(row => row.id === 'dw-06');
+  assert.deepEqual(dw06.expected_by_language?.ts, {}, 'TypeScript keeps no thread link, so dw-06 observes none there');
+  assert.equal(typeof dw06.expected_by_language_note, 'string', 'say why a language observes less');
+  failsWith(report => { report['dw-06'].bind.takeover.extra = { thread_link_unchanged: false }; }, /ts\/dw-06\/bind\/takeover: got/);
+  failsWith(report => { report['dw-06'].bind.takeover.extra = {}; }, /php\/dw-06\/bind\/takeover: got/, 'php');
+});
+
+test('the TypeScript events that announce each write it has are recorded', () => {
+  const announces = id => [...shipped.rows, ...shipped.controls].find(row => row.id === id).announces.ts;
+  for (const id of ['dw-04', 'dw-06', 'dw-07', 'dw-10']) assert.deepEqual(announces(id), [], id);
+  assert.deepEqual(announces('dw-08'), ['run.cancel_requested']);
 });
 
 test('a stale debit lands and counts; a refused or uncounted one fails', () => {
