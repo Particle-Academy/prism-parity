@@ -119,3 +119,41 @@ test('an approval request is stored under its call\'s original id and viewed und
   assert.notEqual(step.tool_calls[0].id, stored.call_ids.at(-1), 'the view renames the reused call');
   assert.deepEqual(step.tool_approval_requests.map(request => request.tool_call_id), [step.tool_calls[0].id], 'view: the request names the call it sends');
 });
+
+test('Responses items: no call_id or item id is sent twice, and each output names one earlier call', () => {
+  const sending = vectors.responses.vectors.filter(vector => vector.expected.items);
+  assert.ok(sending.length >= 4, 'the Responses vectors that are sent');
+  for (const vector of sending) {
+    const { items } = vector.expected;
+    assert.equal(items.length, vector.items.length, `${vector.id}: every item is sent`);
+    const callIds = [];
+    const itemIds = [];
+    const answered = new Set();
+    items.forEach((item, index) => {
+      const before = vector.items[index];
+      if (item.type === 'function_call') {
+        callIds.push(item.call_id);
+        if (item.id !== undefined && item.id !== item.call_id) itemIds.push(item.id);
+        if (before.id !== undefined && before.id === before.call_id) assert.equal(item.id, item.call_id, `${vector.id}: item ${index} kept its item id equal to its call_id`);
+        assert.equal(item.arguments, before.arguments, `${vector.id}: item ${index} keeps its arguments`);
+      } else if (item.type === 'function_call_output') {
+        assert.ok(callIds.includes(item.call_id), `${vector.id}: output ${index} names a call sent before it`);
+        assert.ok(!answered.has(item.call_id), `${vector.id}: output ${index} answers a call already answered`);
+        answered.add(item.call_id);
+        assert.equal(item.output, before.output, `${vector.id}: output ${index} keeps its own output`);
+      } else {
+        assert.deepEqual(item, before, `${vector.id}: item ${index} is not a call and is sent unchanged`);
+      }
+    });
+    assert.equal(new Set(callIds).size, callIds.length, `${vector.id}: call ids ${callIds.join(', ')}`);
+    assert.equal(new Set([...itemIds, ...callIds]).size, itemIds.length + callIds.length, `${vector.id}: item ids collide with call ids`);
+  }
+});
+
+test('Responses items: only an output ends a turn, and a late output is refused', () => {
+  const byId = Object.fromEntries(vectors.responses.vectors.map(vector => [vector.id, vector]));
+  const pairs = vector => vector.expected.items.filter(item => item.type === 'function_call_output').map(item => item.output + '=' + item.call_id);
+  assert.deepEqual(pairs(byId['responses-message-between-calls']), pairs(byId['responses-calls-back-to-back']), 'a message between calls pairs as back to back');
+  assert.ok(byId['responses-message-between-calls'].items.some(item => item.type === 'message'), 'the vector holds a message between its calls');
+  assert.deepEqual(byId['responses-output-ends-the-turn'].expected, { refused: 'duplicate_tool_call_id' });
+});
