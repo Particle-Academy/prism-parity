@@ -1434,7 +1434,7 @@
     }
   },
   "core": {
-    "note": "Core only, not the harness view: the request body core builds from messages, stored provider items replayed (output_items for OpenAI Responses, content_blocks for Anthropic). A user message is role and content. A tool call has id, name, arguments, call_id for a Responses call, and reasoning_id when it has one; a result names its call by id, carries call_id when it has one, arguments are the arguments it was run with, and content is its text. expected.items is the Responses input list sent, expected.messages the Anthropic messages sent, expected.refused the typed refusal. The rule and the USED set are as above, and: calls that share an id pair with their results in the order of the MESSAGE, whatever order the body groups them in, never by arguments or name, and a result whose name or arguments contradict the call it pairs with in that order is refused with duplicate_tool_call_id; a stored item or block goes with its own call, never the call at its position; a stored item or block with no call on its message is renamed as a call is; a server_tool_use id joins USED and is renamed as a call is, its result block's tool_use_id with it; a stored item keeps the id the provider gave it, and an appended call takes the next free id; a call missing from the stored items is appended; a result naming a call of its message under another call_id is refused with unresolved_tool_result, and a result with no id with invalid_tool_call_id; a result naming no call is sent under its call_id, else its own id; an item id equal to its call_id stays equal.",
+    "note": "Core only, not the harness view: the request body core builds from messages, stored provider items replayed (output_items for OpenAI Responses, content_blocks for Anthropic). A user message is role and content. provider is openai-responses, openai-chat, mistral or anthropic. A tool call has id, name, arguments, call_id for a Responses call, and reasoning_id when it has one; a result names its call by id, carries call_id when it has one, arguments are the arguments it was run with (absent when the result carries none), and content is its text. expected.items is the Responses input list sent, expected.messages the Anthropic messages sent, expected.refused the typed refusal. The rule and the USED set are as above, and: calls that share an id pair with their results in the order of the MESSAGE, whatever order the body groups them in, never by arguments or name, and a result whose name or arguments contradict the call it pairs with in that order is refused with duplicate_tool_call_id, and an absent value contradicts nothing; a stored item or block goes with its own call, never the call at its position; a stored item or block with no call on its message is renamed as a call is; a server_tool_use id joins USED and is renamed as a call is, its result block's tool_use_id with it; a stored item keeps the id the provider gave it, and an appended call takes the next free id; a call missing from the stored items is appended; a result naming a call of its message under another call_id is refused with unresolved_tool_result, and a call or result with no id with invalid_tool_call_id, an empty id being no id, before anything is sent; a result naming no call is sent under its call_id, else its own id; an item id equal to its call_id stays equal.",
     "vectors": [
       {
         "id": "core-same-call-id-in-message-order",
@@ -2705,6 +2705,504 @@
               "type": "function_call_output",
               "call_id": "c1",
               "output": "ok a"
+            }
+          ]
+        }
+      },
+      {
+        "id": "core-empty-id-once-openai-responses",
+        "title": "an OpenAI Responses request with one call and its result under the empty id: an empty id is no id, refused before anything is sent",
+        "provider": "openai-responses",
+        "messages": [
+          {
+            "role": "user",
+            "content": "go"
+          },
+          {
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "id": "",
+                "name": "probe",
+                "arguments": {
+                  "q": "a"
+                },
+                "call_id": ""
+              }
+            ]
+          },
+          {
+            "role": "tool_results",
+            "results": [
+              {
+                "id": "",
+                "call_id": "",
+                "arguments": {
+                  "q": "a"
+                },
+                "content": "ok a"
+              }
+            ]
+          }
+        ],
+        "expected": {
+          "refused": "invalid_tool_call_id"
+        }
+      },
+      {
+        "id": "core-empty-id-repeated-openai-responses",
+        "title": "an OpenAI Responses request where two steps each call under the empty id: an empty id is no id, refused before anything is sent",
+        "provider": "openai-responses",
+        "messages": [
+          {
+            "role": "user",
+            "content": "go"
+          },
+          {
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "id": "",
+                "name": "probe",
+                "arguments": {
+                  "q": "a"
+                },
+                "call_id": ""
+              }
+            ]
+          },
+          {
+            "role": "tool_results",
+            "results": [
+              {
+                "id": "",
+                "call_id": "",
+                "arguments": {
+                  "q": "a"
+                },
+                "content": "ok a"
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "id": "",
+                "name": "probe",
+                "arguments": {
+                  "q": "b"
+                },
+                "call_id": ""
+              }
+            ]
+          },
+          {
+            "role": "tool_results",
+            "results": [
+              {
+                "id": "",
+                "call_id": "",
+                "arguments": {
+                  "q": "b"
+                },
+                "content": "ok b"
+              }
+            ]
+          }
+        ],
+        "expected": {
+          "refused": "invalid_tool_call_id"
+        }
+      },
+      {
+        "id": "core-empty-id-once-openai-chat",
+        "title": "an OpenAI Chat Completions request with one call and its result under the empty id: an empty id is no id, refused before anything is sent",
+        "provider": "openai-chat",
+        "messages": [
+          {
+            "role": "user",
+            "content": "go"
+          },
+          {
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "id": "",
+                "name": "probe",
+                "arguments": {
+                  "q": "a"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool_results",
+            "results": [
+              {
+                "id": "",
+                "arguments": {
+                  "q": "a"
+                },
+                "content": "ok a"
+              }
+            ]
+          }
+        ],
+        "expected": {
+          "refused": "invalid_tool_call_id"
+        }
+      },
+      {
+        "id": "core-empty-id-repeated-openai-chat",
+        "title": "an OpenAI Chat Completions request where two steps each call under the empty id: an empty id is no id, refused before anything is sent",
+        "provider": "openai-chat",
+        "messages": [
+          {
+            "role": "user",
+            "content": "go"
+          },
+          {
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "id": "",
+                "name": "probe",
+                "arguments": {
+                  "q": "a"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool_results",
+            "results": [
+              {
+                "id": "",
+                "arguments": {
+                  "q": "a"
+                },
+                "content": "ok a"
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "id": "",
+                "name": "probe",
+                "arguments": {
+                  "q": "b"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool_results",
+            "results": [
+              {
+                "id": "",
+                "arguments": {
+                  "q": "b"
+                },
+                "content": "ok b"
+              }
+            ]
+          }
+        ],
+        "expected": {
+          "refused": "invalid_tool_call_id"
+        }
+      },
+      {
+        "id": "core-empty-id-once-mistral",
+        "title": "a Mistral request with one call and its result under the empty id: an empty id is no id, refused before anything is sent",
+        "provider": "mistral",
+        "messages": [
+          {
+            "role": "user",
+            "content": "go"
+          },
+          {
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "id": "",
+                "name": "probe",
+                "arguments": {
+                  "q": "a"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool_results",
+            "results": [
+              {
+                "id": "",
+                "arguments": {
+                  "q": "a"
+                },
+                "content": "ok a"
+              }
+            ]
+          }
+        ],
+        "expected": {
+          "refused": "invalid_tool_call_id"
+        }
+      },
+      {
+        "id": "core-empty-id-repeated-mistral",
+        "title": "a Mistral request where two steps each call under the empty id: an empty id is no id, refused before anything is sent",
+        "provider": "mistral",
+        "messages": [
+          {
+            "role": "user",
+            "content": "go"
+          },
+          {
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "id": "",
+                "name": "probe",
+                "arguments": {
+                  "q": "a"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool_results",
+            "results": [
+              {
+                "id": "",
+                "arguments": {
+                  "q": "a"
+                },
+                "content": "ok a"
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "id": "",
+                "name": "probe",
+                "arguments": {
+                  "q": "b"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool_results",
+            "results": [
+              {
+                "id": "",
+                "arguments": {
+                  "q": "b"
+                },
+                "content": "ok b"
+              }
+            ]
+          }
+        ],
+        "expected": {
+          "refused": "invalid_tool_call_id"
+        }
+      },
+      {
+        "id": "core-empty-id-once-anthropic",
+        "title": "an Anthropic request with one call and its result under the empty id: an empty id is no id, refused before anything is sent",
+        "provider": "anthropic",
+        "messages": [
+          {
+            "role": "user",
+            "content": "go"
+          },
+          {
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "id": "",
+                "name": "probe",
+                "arguments": {
+                  "q": "a"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool_results",
+            "results": [
+              {
+                "id": "",
+                "arguments": {
+                  "q": "a"
+                },
+                "content": "ok a"
+              }
+            ]
+          }
+        ],
+        "expected": {
+          "refused": "invalid_tool_call_id"
+        }
+      },
+      {
+        "id": "core-empty-id-repeated-anthropic",
+        "title": "an Anthropic request where two steps each call under the empty id: an empty id is no id, refused before anything is sent",
+        "provider": "anthropic",
+        "messages": [
+          {
+            "role": "user",
+            "content": "go"
+          },
+          {
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "id": "",
+                "name": "probe",
+                "arguments": {
+                  "q": "a"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool_results",
+            "results": [
+              {
+                "id": "",
+                "arguments": {
+                  "q": "a"
+                },
+                "content": "ok a"
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "id": "",
+                "name": "probe",
+                "arguments": {
+                  "q": "b"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool_results",
+            "results": [
+              {
+                "id": "",
+                "arguments": {
+                  "q": "b"
+                },
+                "content": "ok b"
+              }
+            ]
+          }
+        ],
+        "expected": {
+          "refused": "invalid_tool_call_id"
+        }
+      },
+      {
+        "id": "core-same-id-results-without-arguments",
+        "title": "two calls share an id and their results carry no arguments: nothing contradicts, so they pair in message order and are sent",
+        "provider": "anthropic",
+        "messages": [
+          {
+            "role": "user",
+            "content": "go"
+          },
+          {
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "id": "c1",
+                "name": "probe",
+                "arguments": {
+                  "q": "a"
+                }
+              },
+              {
+                "id": "c1",
+                "name": "probe",
+                "arguments": {
+                  "q": "b"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool_results",
+            "results": [
+              {
+                "id": "c1",
+                "content": "ok a"
+              },
+              {
+                "id": "c1",
+                "content": "ok b"
+              }
+            ]
+          }
+        ],
+        "expected": {
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "go"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "c1",
+                  "name": "probe",
+                  "input": {
+                    "q": "a"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "c1_1",
+                  "name": "probe",
+                  "input": {
+                    "q": "b"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "c1",
+                  "content": "ok a"
+                },
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "c1_1",
+                  "content": "ok b"
+                }
+              ]
             }
           ]
         }

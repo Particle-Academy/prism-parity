@@ -200,10 +200,11 @@ const sentResults = vector => vector.provider === 'anthropic'
 test('core: every vector names its provider and carries the body of that provider or a refusal', () => {
   assert.ok(core.length >= 13, 'the core vectors');
   for (const vector of core) {
-    assert.ok(['openai-responses', 'anthropic'].includes(vector.provider), vector.id);
+    assert.ok(['openai-responses', 'openai-chat', 'mistral', 'anthropic'].includes(vector.provider), vector.id);
     const keys = Object.keys(vector.expected);
     assert.equal(keys.length, 1, vector.id);
-    assert.ok(keys[0] === 'refused' || keys[0] === (vector.provider === 'anthropic' ? 'messages' : 'items'), `${vector.id}: ${keys[0]}`);
+    const body = { 'openai-responses': 'items', anthropic: 'messages' }[vector.provider];
+    assert.ok(keys[0] === 'refused' || keys[0] === body, `${vector.id}: ${keys[0]}`);
   }
 });
 
@@ -311,15 +312,33 @@ test('core: an item id equal to its call_id stays equal', () => {
 });
 
 test('core: the refused vectors, and the code each is refused with', () => {
-  assert.deepEqual(core.filter(vector => vector.expected.refused).map(vector => [vector.id, vector.expected.refused]), [
+  const emptyId = ['openai-responses', 'openai-chat', 'mistral', 'anthropic'].flatMap(provider => ['once', 'repeated'].map(shape => [`core-empty-id-${shape}-${provider}`, 'invalid_tool_call_id']));
+  assert.deepEqual(core.filter(vector => vector.expected.refused).map(vector => [vector.id, vector.expected.refused]).sort(), [
     ['core-result-names-call-under-other-call-id', 'unresolved_tool_result'],
     ['core-same-id-results-contradict-their-calls', 'duplicate_tool_call_id'],
-  ]);
+    ...emptyId,
+  ].sort());
+});
+
+test('core: an empty id is no id, refused with invalid_tool_call_id on every provider, once or repeated', () => {
+  for (const provider of ['openai-responses', 'openai-chat', 'mistral', 'anthropic']) {
+    for (const shape of ['once', 'repeated']) {
+      const vector = core.find(entry => entry.id === `core-empty-id-${shape}-${provider}`);
+      assert.ok(vector, `${provider} ${shape}`);
+      assert.equal(vector.provider, provider);
+      const calls = vector.messages.filter(m => m.role === 'assistant').flatMap(m => m.tool_calls);
+      assert.equal(calls.length, shape === 'once' ? 1 : 2, `${vector.id}: calls`);
+      assert.ok(calls.every(call => call.id === ''), `${vector.id}: every call is under the empty id`);
+      assert.ok(vector.messages.filter(m => m.role === 'tool_results').flatMap(m => m.results).every(result => result.id === ''), `${vector.id}: every result names the empty id`);
+      assert.deepEqual(vector.expected, { refused: 'invalid_tool_call_id' });
+    }
+  }
 });
 
 // Pairing is by message order alone: a sent vector's results each carry the
 // arguments of the call they pair with in that order, and the refused one has a
-// result whose arguments contradict it.
+// result whose arguments contradict it. A result with no arguments claims
+// nothing, so it contradicts nothing.
 const contradictions = vector => {
   let calls = [];
   let found = 0;
@@ -334,7 +353,7 @@ const contradictions = vector => {
         if (named.length === 0) continue;
         const index = taken.get(result.id) ?? 0;
         taken.set(result.id, index + 1);
-        if (JSON.stringify(result.arguments) !== JSON.stringify(named[index].arguments)) found += 1;
+        if (Object.hasOwn(result, 'arguments') && JSON.stringify(result.arguments) !== JSON.stringify(named[index].arguments)) found += 1;
       }
     }
   }
@@ -346,4 +365,8 @@ test('core: same-id results pair in message order only; arguments that contradic
   const refused = core.find(vector => vector.id === 'core-same-id-results-contradict-their-calls');
   assert.ok(contradictions(refused) > 0, 'the refused vector has results whose arguments name the other call');
   assert.deepEqual(refused.expected, { refused: 'duplicate_tool_call_id' });
+  const bare = core.find(vector => vector.id === 'core-same-id-results-without-arguments');
+  const results = bare.messages.filter(m => m.role === 'tool_results').flatMap(m => m.results);
+  assert.ok(results.length >= 2 && results.every(result => !Object.hasOwn(result, 'arguments')), 'the bare vector\'s results carry no arguments key');
+  assert.ok(bare.expected.messages, 'same-id results with no arguments are sent');
 });
