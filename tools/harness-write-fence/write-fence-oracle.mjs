@@ -31,6 +31,7 @@ function judgeFenced(spec, language, row, write, at, report) {
       assert.ok(DIGEST.test(seen.b), `${where}: B's digest must be reported`);
       assert.notEqual(seen.b, seen.before, `${where}: B's write must change the key, or the row cannot tell B's bytes from A's`);
       assert.equal(seen.after, seen.b, `${where}: the key must hold exactly what B left`);
+      if (row.takeover_expected) assert.deepEqual(seen.takeover_extra ?? null, row.takeover_expected, `${where}: run_b must be left as it was and complete; got ${JSON.stringify(seen.takeover_extra ?? null)}`);
     } else {
       assert.equal(seen.b, null, `${where}: nobody takes the session in the expiry variant`);
       assert.equal(seen.after, seen.before, `${where}: the key must hold exactly what it held before A began`);

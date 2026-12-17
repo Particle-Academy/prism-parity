@@ -36,7 +36,11 @@
     {"id": "dw-10", "record": "shared-budget", "write": ["settle-delegation", "undo-commit", "restore-on-failure"], "note": "Refunds to the plan and run-tree ledgers: the spending run's settle, a later undo of a child commit, and the in-lock restore when a commit fails. A stale refund leaves the ledger bytes equal to B's. A stale DEBIT still lands: over-counting fails safe.",
       "announces": {"php": [], "ts": [], "py": null},
       "expected": {}, "control_expected": {},
-      "debit": {"amount": 1, "expected": {"refused": false}}}
+      "debit": {"amount": 1, "expected": {"refused": false}}},
+    {"id": "dw-13", "record": "run-state", "write": ["begin-run"], "note": "A run start: the session's run slot and run history, and the run's tree record. takeover: before A's run-start write, another worker retakes the session and begins run_b; A's write lands nothing, run_b's slot and history are as run_b left them (the key equals B's), and run_b's completeRun then succeeds. expiry: A's lease lapsed and nobody retook it; A's write lands nothing. extra.run_tree_entries_added counts the run-tree entries A's write added; takeover_extra reports run_b after A's attempt.",
+      "announces": {"php": [], "ts": null, "py": null},
+      "expected": {"run_tree_entries_added": 0}, "control_expected": {"run_tree_entries_added": 1},
+      "takeover_expected": {"b_slot_unchanged": true, "b_history_unchanged": true, "b_completes": true}}
   ],
   "controls": [
     {"id": "dw-08", "write": "cancel-flag", "note": "A cancel from a worker holding NO lease, while B holds S, lands: the flag is set and the cancel is announced exactly once.",
