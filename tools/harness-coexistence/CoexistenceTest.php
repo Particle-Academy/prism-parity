@@ -128,21 +128,31 @@ final class CoexistenceTest extends TestCase
             catch (Throwable $error) { $native = ['class' => $error::class, 'code' => property_exists($error, 'errorCode') ? $error->errorCode : null, 'message' => $error->getMessage()]; }
             $collisions[] = ['id' => $test['id'], 'refused' => $native !== null, 'handlers' => $handlers - $before, 'native' => $native];
         }
-        // The same synthetic OpenAI wire: the model asks for the gated tool, then
-        // answers. These replies are consumed in order; an extra request fails.
+        // The same synthetic OpenAI wire: the model asks for the gated tool when the
+        // newest input is the user's request, and otherwise just answers. Replies
+        // follow what each request carries, not how many requests came before.
         $approvalSpec = $spec['approval'];
         foreach ([$approvalSpec['source'], $approvalSpec['foreign']] as $agent) $modes->forAgent($agent)->register($approvalSpec['mode'], ['tools' => [$approvalSpec['tool']], 'requires_approval' => [$approvalSpec['tool']]], $agent);
-        $approvalReplies = [true, false, false, true, false];
-        $wire = function () use (&$approvalReplies, $approvalSpec, $callTool, $sayText): array {
-            if ($approvalReplies === []) throw new LogicException('An unexpected model request in the approval control.');
-            return array_shift($approvalReplies) ? $callTool('approval-call', $approvalSpec['tool']) : $sayText('done');
+        $wire = function (array $body) use ($approvalSpec, $callTool, $sayText): array {
+            $last = end($body['input']);
+            $asked = is_array($last) && ($last['role'] ?? null) === 'user' && in_array('request approval', array_column($last['content'] ?? [], 'text'), true);
+            return $asked ? $callTool('approval-call', $approvalSpec['tool']) : $sayText('done');
         };
         $approvalSession = function (string $agent, string $scope) use ($harness, $participant, $approvalSpec) { return $harness->forAgent($agent)->for($participant)->session($scope)->usingProvider('openai')->usingModel('synthetic-model')->usingMode($approvalSpec['mode']); };
         $source = $approvalSession($approvalSpec['source'], $approvalSpec['scope']);
         $foreign = $approvalSession($approvalSpec['foreign'], $approvalSpec['scope']);
         $pending = $source->send('request approval'); $id = $pending->pendingApprovals()[0]->approvalId;
         $beforeForeign = $handlers;
-        $foreign->approve($id);
+        // Another agent's session may not answer this approval. A harness that ships
+        // ApprovalNotPending (from 0.26.9) refuses an id that is not pending in the
+        // deciding session; an older one records the decision where its owner never
+        // sees it. The shipped exception type says which outcome is required, and
+        // anything else fails. The unreleased commit that added the type before the
+        // refusal fails here rather than passing on a guess.
+        $refusesForeignDecision = class_exists(\Prism\Harness\Exceptions\ApprovalNotPending::class);
+        $foreignRefused = false;
+        try { $foreign->approve($id); } catch (\Prism\Harness\Exceptions\ApprovalNotPending) { $foreignRefused = true; }
+        if ($foreignRefused !== $refusesForeignDecision) throw new LogicException('A foreign approval decision was '.($foreignRefused ? 'refused' : 'recorded').', expected it '.($refusesForeignDecision ? 'refused' : 'recorded').'.');
         $decisionVisible = $source->thread()->storedMessages()->get()->contains(function ($row) use ($id): bool { foreach ($row->payload['tool_approval_responses'] ?? [] as $value) if ($value['approval_id'] === $id && $value['approved'] === true) return true; return false; });
         $requestVisible = $foreign->thread()->storedMessages()->get()->contains(function ($row) use ($id): bool { foreach ($row->payload['tool_approval_requests'] ?? [] as $value) if ($value['approval_id'] === $id) return true; return false; });
         $foreignHandlers = $handlers - $beforeForeign;
