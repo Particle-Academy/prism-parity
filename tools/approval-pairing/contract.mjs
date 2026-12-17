@@ -5,13 +5,14 @@ import { isDeepStrictEqual } from 'node:util';
 // the index names an approval the first step issued, no approval is decided
 // twice in one round, `ran` is sorted, and `agrees` matches the recorded
 // outcomes rather than being asserted beside them.
-const SELF_DECIDING = new Set(['altered_copy_after_approval', 'denial_after_run', 'concurrent_user', 'concurrent_text', 'approved_in_window', 'denied_in_window', 'denied_before_run', 'unsupplied_at_park_resume', 'unsupplied_at_park_new_message']);
+const SELF_DECIDING = new Set(['altered_copy_after_approval', 'denial_after_run', 'concurrent_user', 'concurrent_text', 'approved_in_window', 'denied_in_window', 'denied_before_run', 'unsupplied_at_park_resume', 'unsupplied_at_park_new_message', 'unsupplied_after_copy_resume']);
 // G-493 (0.9.0): the rows whose call's tool no source supplied when its step parked, and the one answer each must
 // expect. A runner that runs the call once its tool is registered must fail the row, so the expectation itself is
 // pinned here: nothing ran, and the stored and the sent answer are exactly this text.
 const UNSUPPLIED = new Map([
   ['unsupplied_at_park_resume', 'Tool call was not run because its tool is not offered'],
   ['unsupplied_at_park_new_message', 'Tool call was not run because a later step replaced it'],
+  ['unsupplied_after_copy_resume', 'Tool call was not run because its tool is not offered'],
 ]);
 const IN_WINDOW = new Set(['approved_in_window', 'denied_in_window']);
 
