@@ -31,8 +31,12 @@ for (const [number, order] of spec.boot_orders.entries()) {
       if (nextApproval) { nextApproval = false; return { text: '', finishReason: 'tool_calls', toolCalls: [{ id: 'approval-call', name: spec.approval.tool, arguments: {} }] }; }
       return { text: 'done', finishReason: 'stop' };
     }
-    const result = await request.tools.find(tool => tool.name === spec.positive_tool).handle({});
-    return { text: result, finishReason: 'stop' };
+    // A client describes tools and never runs them: ask for the positive tool,
+    // let the runtime run it, then answer with the result it sends back.
+    const last = request.messages.at(-1);
+    const answered = last?.type === 'tool_result' ? (last.tool_results ?? []).find(entry => entry.tool_call_id === 'positive-call') : undefined;
+    if (answered !== undefined) return { text: answered.result, finishReason: 'stop' };
+    return { text: '', finishReason: 'tool_calls', toolCalls: [{ id: 'positive-call', name: spec.positive_tool, arguments: {} }] };
   } });
   const harness = new pkg.PrismHarness({ runtime, participantAdapters: adapters, drivers: { owned: () => store }, stores: { ephemeral: 'owned', durable: 'owned' } });
   const agents = [];
@@ -45,7 +49,10 @@ for (const [number, order] of spec.boot_orders.entries()) {
     const afterFiles = fs.existsSync(directory) ? fs.readdirSync(directory).map(name => [name, fs.readFileSync(join(directory, name), 'hex')]) : [];
     const inspectionSafe = { writes: JSON.stringify(beforeFiles) === JSON.stringify(afterFiles) ? 0 : 1, requests: requests - beforeRequests, handlers: handlers - beforeHandlers };
     calls.length = 0;
-    const response = await runtime.send(session, 'go'), offerCalls = [...calls], actual = offered.at(-1);
+    const beforeOffers = offered.length;
+    const response = await runtime.send(session, 'go'), offerCalls = [...calls], sendOffers = offered.slice(beforeOffers), actual = sendOffers[0];
+    // The tool call and its answer are two requests; both must offer the same tools.
+    if (sendOffers.length !== 2 || sendOffers.some(names => JSON.stringify(names) !== JSON.stringify(actual))) throw Error(`${agent}: the tool round trip changed the offer: ${JSON.stringify(sendOffers)}`);
     const foreign = spec.agents.find(candidate => candidate !== agent), errors = [];
     const hostileRequests = requests, hostileHandlers = handlers;
     for (const template of spec.hostile_requests) {

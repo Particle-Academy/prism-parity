@@ -50,8 +50,13 @@ for number, order in enumerate(spec["boot_orders"]):
                 counters["next_approval"] = False
                 return LlmResponse(text="", finish_reason="tool_calls", tool_calls=[LlmToolCall("approval-call", spec["approval"]["tool"], {})])
             return LlmResponse(text="done", finish_reason="stop")
-        tool = next(tool for tool in request.tools if tool.name == spec["positive_tool"])
-        return LlmResponse(text=tool.handle({}), finish_reason="stop")
+        # A client describes tools and never runs them: ask for the positive
+        # tool, let the runtime run it, then answer with the result it sends back.
+        last = request.messages[-1] if request.messages else {}
+        answered = next((entry for entry in last.get("tool_results", []) if entry.get("tool_call_id") == "positive-call"), None) if last.get("type") == "tool_result" else None
+        if answered is not None:
+            return LlmResponse(text=answered["result"], finish_reason="stop")
+        return LlmResponse(text="", finish_reason="tool_calls", tool_calls=[LlmToolCall("positive-call", spec["positive_tool"], {})])
 
     runtime = AgentRuntime(client=client, tools=tools, modes=modes)
     harness = PrismHarness(runtime=runtime, participant_adapters=adapters, drivers={"owned": lambda: store}, stores={"ephemeral": "owned", "durable": "owned"})
@@ -67,8 +72,13 @@ for number, order in enumerate(spec["boot_orders"]):
         inspection_calls = calls.copy()
         inspection_safe = {"writes": int(before_files != snapshot()), "requests": counters["requests"] - before_requests, "handlers": counters["handlers"] - before_handlers}
         calls.clear()
+        before_offers = len(offered)
         response = runtime.send(session, "go")
-        offer_calls, actual = calls.copy(), offered[-1]
+        send_offers = offered[before_offers:]
+        offer_calls, actual = calls.copy(), send_offers[0]
+        # The tool call and its answer are two requests; both must offer the same tools.
+        if len(send_offers) != 2 or any(names != actual for names in send_offers):
+            raise AssertionError(f"{agent}: the tool round trip changed the offer: {send_offers}")
         foreign = next(candidate for candidate in spec["agents"] if candidate != agent)
         hostile_requests, hostile_handlers, errors = counters["requests"], counters["handlers"], []
         for template in spec["hostile_requests"]:
