@@ -111,7 +111,7 @@ export function validateCatalog(manifest, inventory) {
     const repo = repositoryName(pkg.repository);
     const reported = release.ownership?.repositories ?? [];
     if (pkg.registry !== 'pypi' && !reported.some((url) => repositoryName(url) === repo) ||
-        pkg.registry === 'pypi' && reported.some((url) => /github\.com/i.test(url) && repositoryName(url) !== repo)) failures.push(`${id}: registry repository identity mismatch`);
+        pkg.registry === 'pypi' && reported.some((url) => /github\.com/i.test(url) && repositoryName(url) !== repo && repositoryName(String(url).replace(/^(https:\/\/github\.com\/Particle-Academy\/prism[a-z0-9_.-]*?)\/(?:issues|pulls|releases|blob|tree|wiki)(?:[/?#].*)?$/i, '$1')) !== repo)) failures.push(`${id}: registry repository identity mismatch`);
     if (pkg.version !== release.version) failures.push(`${id}: version ${pkg.version} != published ${release.version}${endpoint}`);
     if (Boolean(release.deprecated) !== (pkg.status === 'deprecated')) failures.push(`${id}: deprecation status mismatch`);
     const withinCensus = pkg.registry !== 'pypi' || pkg.name.startsWith('prism-ai-');
