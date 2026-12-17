@@ -4,6 +4,15 @@ import { pathToFileURL } from 'node:url';
 
 const spec = JSON.parse(fs.readFileSync(new URL('./coexistence-cases.json', import.meta.url)));
 const pkg = await import(pathToFileURL(join(process.env.PRISM_HARNESS_TS, 'dist/index.js')));
+// The runtime under test, read from its own manifest: a source checkout, a
+// published tarball and an installed package all carry it.
+const RUNTIME = JSON.parse(fs.readFileSync(join(process.env.PRISM_HARNESS_TS, 'package.json'), 'utf8'));
+if (RUNTIME.name !== '@particle-academy/prism-harness' || !/^\d+\.\d+\.\d+(?:[-+].*)?$/.test(RUNTIME.version ?? '')) throw Error('Cannot identify the harness runtime under test');
+const atLeast = (version, floor) => { const parts = version.split(/[-+]/)[0].split('.').map(Number); for (const [index, value] of floor.entries()) if (parts[index] !== value) return parts[index] > value; return true; };
+// 0.12.0 is the first release that refuses an approval id not pending in the
+// deciding session. A source checkout between that change and the 0.12.0 bump
+// still reports 0.11.x, and fails here rather than passing on a guess.
+const REFUSES_FOREIGN_DECISION = atLeast(RUNTIME.version, [0, 12, 0]);
 const rows = [];
 for (const [number, order] of spec.boot_orders.entries()) {
   const directory = join(process.env.PRISM_COEXIST_WORK, `ts-${number}`);
@@ -88,12 +97,15 @@ for (const [number, order] of spec.boot_orders.entries()) {
   nextApproval = true;
   const pending = await runtime.send(source, 'request approval'), id = pending.pendingApprovals[0].id;
   const beforeForeign = handlers;
-  // Another agent's session may not answer this approval. Older runtimes record
-  // the decision where its owner never sees it; newer ones refuse it as not
-  // pending in that session. Either is acceptable, and the oracle checks the
-  // outcome both share: the decision stays invisible and no handler runs.
+  // Another agent's session may not answer this approval. Before 0.12.0 the
+  // runtime records the decision where its owner never sees it; from 0.12.0 it
+  // refuses an id that is not pending in that session. The runtime's own
+  // version says which one is required, and anything else fails. The oracle
+  // then checks what both share: the decision stays invisible, no handler runs.
+  let foreignRefused = false;
   try { await pkg.recordApproval(foreign, id, true); }
-  catch (error) { if (error?.code !== 'approval_not_pending') throw error; }
+  catch (error) { if (error?.code !== 'approval_not_pending') throw error; foreignRefused = true; }
+  if (foreignRefused !== REFUSES_FOREIGN_DECISION) throw Error(`harness ${RUNTIME.version}: a foreign approval decision was ${foreignRefused ? 'refused' : 'recorded'}, expected it ${REFUSES_FOREIGN_DECISION ? 'refused' : 'recorded'}`);
   const sourceMessages = await source.thread().messages(), foreignMessages = await foreign.thread().messages();
   const decisionVisible = sourceMessages.some(row => (row.message.tool_approval_responses ?? []).some(value => value.approval_id === id && value.approved === true));
   const requestVisible = foreignMessages.some(row => (row.message.tool_approval_requests ?? []).some(value => value.approval_id === id));

@@ -2,9 +2,39 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import tomllib
 from pathlib import Path
 
+import prism_harness
 from prism_harness import AgentRuntime, FileSessionStore, LlmResponse, LlmToolCall, ModeRegistry, Participant, ParticipantAdapters, ParticipantRef, PrismHarness, RunBudget, RunContext, Subagent, SubagentRunner, ToolAuthorizer, ToolRegistry, record_approval
+
+
+def runtime_version() -> str:
+    """The version of the prism_harness actually imported, read from its own
+    metadata: the dist-info beside an installed or unpacked package, else the
+    pyproject.toml of the source checkout it was imported from."""
+    package = Path(prism_harness.__file__).resolve().parent
+    found = list(package.parent.glob("prism_ai_harness-*.dist-info/METADATA"))
+    if len(found) == 1:
+        versions = [line[len("Version: "):].strip() for line in found[0].read_text(encoding="utf-8").splitlines() if line.startswith("Version: ")]
+        if len(versions) == 1:
+            return versions[0]
+    project = package.parent.parent / "pyproject.toml"
+    if not found and package.parent.name == "src" and project.is_file():
+        data = tomllib.loads(project.read_text(encoding="utf-8"))["project"]
+        if data["name"] == "prism-ai-harness":
+            return data["version"]
+    raise AssertionError("Cannot identify the harness runtime under test")
+
+
+RUNTIME_VERSION = runtime_version()
+if not re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+(?:[-+.].*)?", RUNTIME_VERSION):
+    raise AssertionError(f"Cannot read the harness version {RUNTIME_VERSION!r}")
+# 0.6.0 is the first release that refuses an approval id not pending in the
+# deciding session. A source checkout between that change and the 0.6.0 bump
+# still reports 0.5.x, and fails here rather than passing on a guess.
+REFUSES_FOREIGN_DECISION = tuple(int(part) for part in re.split(r"[-+]", RUNTIME_VERSION)[0].split(".")[:3]) >= (0, 6, 0)
 
 spec = json.loads(Path(__file__).with_name("coexistence-cases.json").read_text(encoding="utf-8"))
 rows = []
@@ -132,15 +162,20 @@ for number, order in enumerate(spec["boot_orders"]):
     pending = runtime.send(source, "request approval")
     approval_id = pending.pending_approvals[0].id
     before_foreign = counters["handlers"]
-    # Another agent's session may not answer this approval. Older runtimes record
-    # the decision where its owner never sees it; newer ones refuse it as not
-    # pending in that session. Either is acceptable, and the oracle checks the
-    # outcome both share: the decision stays invisible and no handler runs.
+    # Another agent's session may not answer this approval. Before 0.6.0 the
+    # runtime records the decision where its owner never sees it; from 0.6.0 it
+    # refuses an id that is not pending in that session. The runtime's own
+    # version says which one is required, and anything else fails. The oracle
+    # then checks what both share: the decision stays invisible, no handler runs.
+    foreign_refused = False
     try:
         record_approval(foreign, approval_id, True)
     except Exception as error:
         if getattr(error, "code", None) != "approval_not_pending":
             raise
+        foreign_refused = True
+    if foreign_refused != REFUSES_FOREIGN_DECISION:
+        raise AssertionError(f"harness {RUNTIME_VERSION}: a foreign approval decision was {'refused' if foreign_refused else 'recorded'}, expected it {'refused' if REFUSES_FOREIGN_DECISION else 'recorded'}")
     decision_visible = any(value["approval_id"] == approval_id and value["approved"] is True for row in source.thread().messages() for value in row.message.get("tool_approval_responses", []))
     request_visible = any(value["approval_id"] == approval_id for row in foreign.thread().messages() for value in row.message.get("tool_approval_requests", []))
     runtime.send(foreign, "")
