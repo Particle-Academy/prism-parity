@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { test } from 'node:test';
 import { validateCoexistence } from './coexistence-oracle.mjs';
@@ -56,6 +57,20 @@ test('a missing language report is a failing verdict, and the others are still j
   const lines = verdicts(failure({ php: phpGood, ts: tsGood }));
   assert.deepEqual(lines.slice(0, 2), ['php: ORACLE PASS', 'ts: ORACLE PASS']);
   assert(lines[2].startsWith('py: ORACLE FAIL'), lines[2]);
+});
+
+// The fixtures are only evidence for the case contract they were recorded
+// against. The sidecar names that contract's sha256 and each fixture's, line
+// endings normalised; a changed cases file or fixture fails here until the
+// fixtures are re-recorded with the runners and stamped again.
+test('the fixtures were recorded against the current case contract', () => {
+  const digest = text => 'sha256:' + createHash('sha256').update(text.replaceAll('\r\n', '\n')).digest('hex');
+  const read = name => fs.readFileSync(new URL(name, import.meta.url), 'utf8');
+  const stamp = JSON.parse(read('./fixtures/oracle-fixtures.json'));
+  assert.equal(stamp.cases, digest(read('./coexistence-cases.json')), 'coexistence-cases.json changed since the oracle fixtures were recorded: re-record them with the runners, then run node tools/harness-coexistence/stamp-oracle-fixtures.mjs');
+  const names = fs.readdirSync(new URL('./fixtures/', import.meta.url)).filter(name => /^oracle-.*\.jsonl?$/.test(name) && name !== 'oracle-fixtures.json').sort();
+  assert.deepEqual(Object.keys(stamp.fixtures).sort(), names, 'every oracle fixture is stamped, and only those');
+  for (const name of names) assert.equal(stamp.fixtures[name], digest(read('./fixtures/' + name)), name + ' changed since it was stamped');
 });
 
 test('the recorded heads that fail closed pass in every language', () => {
