@@ -5,6 +5,16 @@ import assert from 'node:assert/strict';
 // one language only.
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
 
+// A's writes to the row's key (never B's), counted inside and outside the
+// fence's write() call. Entering the fence is not enough: a site that writes
+// once fenced and once unfenced must fail.
+function judgeKeyWrites(seen, where, landed) {
+  const counts = seen.key_writes;
+  assert.ok(counts && Number.isInteger(counts.inside) && Number.isInteger(counts.outside), `${where}: the writes to the key inside and outside the fence must be counted`);
+  assert.equal(counts.outside, 0, `${where}: A wrote the key outside the fence ${counts.outside} time(s)`);
+  if (landed) assert.ok(counts.inside >= 1, `${where}: the key's change must happen inside the fence's write`);
+}
+
 function judgeFenced(spec, language, row, write, at, report) {
   const code = spec.lease_lost_code[language];
   const announces = row.announces[language];
@@ -26,6 +36,7 @@ function judgeFenced(spec, language, row, write, at, report) {
       assert.equal(seen.b, null, `${where}: nobody takes the session in the expiry variant`);
       assert.equal(seen.after, seen.before, `${where}: the key must hold exactly what it held before A began`);
     }
+    judgeKeyWrites(seen, where, false);
     const announced = (seen.events ?? []).filter(name => announces.includes(name));
     assert.deepEqual(announced, [], `${where}: no event may announce A's write; dispatched ${announced.join(', ')}`);
     assert.deepEqual(seen.extra ?? {}, row.expected, `${where}: got ${JSON.stringify(seen.extra)}`);
@@ -37,6 +48,7 @@ function judgeFenced(spec, language, row, write, at, report) {
   assert.equal(control.refused, false, `${where}: the same write with the lease held must land; it was refused`);
   assert.ok(DIGEST.test(control.before) && DIGEST.test(control.after), `${where}: the key's digests must be reported`);
   assert.notEqual(control.after, control.before, `${where}: the same write with the lease held must change the key`);
+  judgeKeyWrites(control, where, true);
   if (announces.length > 0) {
     assert.ok((control.events ?? []).some(name => announces.includes(name)), `${where}: the landed write must be announced (${announces.join(' or ')}), or the event check above is vacuous`);
   }
