@@ -36,6 +36,11 @@ function goodReport(spec, language) {
     }
   }
   report[spec.refusal_code.id] = { code: spec.lease_lost_code, native: { class: 'LeaseLost' } };
+  report[spec.chained_renewal.id] = {
+    'chain-completes': { refused: false, code: null, parent_status: 'completed', child_status: 'completed', parent_ttl_ms: 60000, child_calls_ms: [40000, 40000], elapsed_ms: 80000, before: BEFORE, after: LANDED },
+    'parent-retaken': { refused: true, code: spec.lease_lost_code, native: { class: 'LeaseLost' }, provider_requests: 0, before: BEFORE, after: BEFORE, holder_lease_before: B, holder_lease_after: B },
+    'parent-lapsed': { refused: true, code: spec.lease_lost_code, native: { class: 'LeaseLost' }, provider_requests: 0, before: BEFORE, after: BEFORE },
+  };
   report[spec.renewal.id] = {
     'renewed-at-boundaries': { refused: false, code: null, run_status: 'completed', ttl_ms: 1000, elapsed_ms: 2500, boundaries: 4, max_gap_ms: 700, before: BEFORE, after: LANDED },
     stalled: { refused: true, code: spec.lease_lost_code, native: { class: 'LeaseLost' }, ttl_ms: 1000, stalled_ms: 1500, before: BEFORE, after: BEFORE },
@@ -59,7 +64,7 @@ function failsWith(mutate, message, language = 'ts') {
 test('a complete report passes in every language, and the proof counts every write', () => {
   const spec = filled();
   assert.deepEqual(verdictLines(judgeWriteFence(spec, reports(spec))), spec.languages.map(language => `${language}: WRITE-FENCE PASS`));
-  assert.deepEqual(validateWriteFence(spec, reports(spec)), { languages: 3, fencedWrites: 72, debits: 3, controls: 9, refusalCodes: 3, renewals: 9 });
+  assert.deepEqual(validateWriteFence(spec, reports(spec)), { languages: 3, fencedWrites: 72, debits: 3, controls: 9, refusalCodes: 3, renewals: 9, chainedRenewals: 9 });
 });
 
 test('a row whose write never reached the fence fails; it does not pass', () => {
@@ -157,6 +162,29 @@ test('renewal: a renewal after another worker retook the lease is refused, and t
   failsWith(report => { report['dw-11']['renew-after-retake'].refused = false; }, /dw-11\/renew-after-retake: a renewal after the lease was retaken must be refused/);
   failsWith(report => { report['dw-11']['renew-after-retake'].holder_lease_after = LANDED; }, /dw-11\/renew-after-retake: the new holder's lease must be unchanged/);
   failsWith(report => { delete report['dw-11']['renew-after-retake']; }, /dw-11\/renew-after-retake: no report/);
+});
+
+test('chained renewal: a child\'s steps renew every ancestor, so a run longer than the parent\'s TTL completes', () => {
+  const dw12 = shipped.chained_renewal;
+  assert.equal(dw12.parent_ttl_s, 60);
+  assert.deepEqual(dw12.child_calls_s, [40, 40]);
+  failsWith(report => { report['dw-12']['chain-completes'].refused = true; }, /dw-12\/chain-completes: a child renewing its ancestors at every step must not be refused/);
+  failsWith(report => { report['dw-12']['chain-completes'].parent_status = 'failed'; }, /dw-12\/chain-completes: the parent and the child must both complete/);
+  failsWith(report => { report['dw-12']['chain-completes'].child_status = 'failed'; }, /dw-12\/chain-completes: the parent and the child must both complete/);
+  failsWith(report => { report['dw-12']['chain-completes'].child_calls_ms = [40000]; }, /dw-12\/chain-completes: the child must make the contract's calls/);
+  failsWith(report => { report['dw-12']['chain-completes'].elapsed_ms = 59000; }, /dw-12\/chain-completes: the run must outlast the parent's TTL/);
+  failsWith(report => { report['dw-12']['chain-completes'].parent_ttl_ms = 90000; }, /dw-12\/chain-completes: the parent's TTL must be the contract's/);
+  failsWith(report => { report['dw-12']['chain-completes'].after = BEFORE; }, /dw-12\/chain-completes: the run's rows must land/);
+});
+
+test('chained renewal: a retaken or lapsed parent lease refuses the child\'s next step before anything is sent or written', () => {
+  for (const variant of ['parent-retaken', 'parent-lapsed']) {
+    failsWith(report => { report['dw-12'][variant].refused = false; }, new RegExp(`dw-12/${variant}: the child's next step must be refused`));
+    failsWith(report => { report['dw-12'][variant].code = 'run_live'; }, new RegExp(`dw-12/${variant}: the refusal must be session_lock_lost`));
+    failsWith(report => { report['dw-12'][variant].provider_requests = 1; }, new RegExp(`dw-12/${variant}: no provider call may be made`));
+    failsWith(report => { report['dw-12'][variant].after = LANDED; }, new RegExp(`dw-12/${variant}: no row may be written`));
+  }
+  failsWith(report => { report['dw-12']['parent-retaken'].holder_lease_after = LANDED; }, /dw-12\/parent-retaken: the other worker's lease must be kept/);
 });
 
 test('a cancel with no lease lands once, and a host write lands', () => {
