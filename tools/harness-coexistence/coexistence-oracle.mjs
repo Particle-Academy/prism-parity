@@ -1,14 +1,48 @@
 import assert from 'node:assert/strict';
 
+const LANGUAGES = ['php', 'ts', 'py'];
+
 // Expectations come from the fixture contract, never from another port's answer.
-export function validateCoexistence(spec, reports) {
+// Every language is judged on its own: a failure in one never hides another's
+// verdict. Each value is null for a pass, or the first assertion that failed.
+export function judgeCoexistence(spec, reports) {
   assert.equal(spec.format, 'harness-coexistence-v1');
   assert.equal(spec.agents.length, 3);
   assert.equal(spec.boot_orders.length, 6);
   assert.equal(new Set(spec.boot_orders.map(JSON.stringify)).size, 6);
+  return Object.fromEntries(LANGUAGES.map(language => {
+    try {
+      judgeLanguage(spec, language, reports[language]);
+      return [language, null];
+    } catch (error) {
+      return [language, error];
+    }
+  }));
+}
+
+/** One line per language: `<language>: ORACLE PASS`, or ORACLE FAIL and the first failed assertion. */
+export function verdictLines(judged) {
+  return LANGUAGES.map(language => judged[language] === null ? `${language}: ORACLE PASS` : `${language}: ORACLE FAIL ${String(judged[language]?.message ?? judged[language]).split('\n')[0]}`);
+}
+
+// Throws when ANY language fails, naming every language's verdict, then each
+// failure in full.
+export function validateCoexistence(spec, reports) {
+  const judged = judgeCoexistence(spec, reports);
+  const failed = LANGUAGES.filter(language => judged[language] !== null);
+  if (failed.length > 0) {
+    const verdicts = verdictLines(judged);
+    const error = new Error([`Coexistence oracle: ${failed.length} of ${LANGUAGES.length} languages failed`, ...verdicts, '', ...failed.map(language => `${language}: ${judged[language]?.message ?? judged[language]}`)].join('\n'));
+    error.verdicts = verdicts;
+    throw error;
+  }
+  return { languages: 3, bootOrdersPerLanguage: 6, agentsPerOrder: 3, positiveHandlers: 54, hostileRequestsRefused: 162, foreignRegistriesRefused: 54, collisionsRefused: 90, boundActorHandoffs: 54, approvalBoundaries: 18, childAuthorityRefusals: 18, childPolicyCases: 54, legacyExtraActorDivergences: 18, legacyChildPositiveControls: 18, childResumeRevocations: 18, childStepRevocations: 36, skipped: 0 };
+}
+
+function judgeLanguage(spec, language, rows) {
   const sorted = values => [...values].sort((a, b) => a.name.localeCompare(b.name));
-  for (const language of ['php', 'ts', 'py']) {
-    const rows = reports[language];
+  {
+    assert(Array.isArray(rows), `${language}: no report`);
     assert.equal(rows.length, 6, `${language}: no missing or skipped boot orders`);
     for (const [index, row] of rows.entries()) {
       const at = `${language}/order${index}`;
@@ -100,5 +134,4 @@ export function validateCoexistence(spec, reports) {
       }
     }
   }
-  return { languages: 3, bootOrdersPerLanguage: 6, agentsPerOrder: 3, positiveHandlers: 54, hostileRequestsRefused: 162, foreignRegistriesRefused: 54, collisionsRefused: 90, boundActorHandoffs: 54, approvalBoundaries: 18, childAuthorityRefusals: 18, childPolicyCases: 54, legacyExtraActorDivergences: 18, legacyChildPositiveControls: 18, childResumeRevocations: 18, childStepRevocations: 36, skipped: 0 };
 }

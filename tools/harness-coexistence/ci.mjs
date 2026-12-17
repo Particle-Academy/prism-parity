@@ -43,6 +43,8 @@ for(const[name,script,args]of[
  const selected={...env,PRISM_COEXIST_WORK:directory,PRISM_COEXIST_OUTPUT:join(directory,'php.jsonl'),PRISM_COEXIST_REPORT:join(directory,'native.json'),PRISM_INDEX_WORK:directory,PRISM_INDEX_OUTPUT:join(directory,'index-php.jsonl'),PRISM_PUBLISHED_LOCK_WORK:directory};
  const log=join(work,name+'.log'),fd=fs.openSync(log,'wx');
  const result=spawnSync(process.execPath,[join(here,script),...args],{cwd:here,env:selected,stdio:['ignore',fd,fd],timeout:name==='production-mutants'?600000:300000,windowsHide:true,shell:false});fs.closeSync(fd);
+ // Each language's oracle verdict, so a failure in one never hides another's.
+ for(const line of new Set(fs.readFileSync(log,'utf8').split(/\r?\n/)))if(/^(php|ts|py): ORACLE (PASS|FAIL)/.test(line))console.log(name+' '+line);
  let verdictError=null;
  if(!result.error&&result.status===0)try{requireEvidence(name,fs.readFileSync(log,'utf8'));}catch(error){verdictError=error.message;}
  const row={name,exit:result.status,error:result.error?.code??null,verdictError,log,sha256:createHash('sha256').update(fs.readFileSync(log)).digest('hex')};rows.push(row);console.log(JSON.stringify(row));

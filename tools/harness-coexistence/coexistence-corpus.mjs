@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { validateCoexistence } from './coexistence-oracle.mjs';
+import { judgeCoexistence, validateCoexistence, verdictLines } from './coexistence-oracle.mjs';
 
 const directory = dirname(fileURLToPath(import.meta.url));
 const spec = JSON.parse(fs.readFileSync(join(directory, 'coexistence-cases.json')));
@@ -30,5 +30,7 @@ for (const [language, [command, args]] of Object.entries(commands)) {
     : JSON.parse(child.stdout);
 }
 if (env.PRISM_COEXIST_REPORT) fs.writeFileSync(env.PRISM_COEXIST_REPORT, JSON.stringify({ reports, native }), { flag: 'wx' });
+// Every language's verdict first, whether or not another language failed.
+for (const line of verdictLines(judgeCoexistence(spec, reports))) console.log(line);
 const proof = validateCoexistence(spec, reports);
 console.log(JSON.stringify({ scope: 'source development; excludes attribution/erase/task-ceilings and is not published acceptance', proof, reports, native }));
