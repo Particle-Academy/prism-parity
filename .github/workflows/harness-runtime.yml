@@ -162,7 +162,7 @@ jobs:
       - name: Install Python fixture dependencies
         run: python -m pip install "./.harness-runtimes/py[dev]"
       - name: Evidence reader rejects silence and reduced proof
-        run: node tools/run-gate.mjs nodeTests -- node --test tools/harness-coexistence/evidence-rules.test.mjs
+        run: node tools/run-gate.mjs nodeTests -- node --test tools/harness-coexistence/evidence-rules.test.mjs tools/harness-coexistence/legacy-report.test.mjs
       - name: Exact-ref cross-port authority, mutants, workers and published-old-worker evidence
         run: node tools/harness-coexistence/hosted.mjs
       - name: Tool-list reference entry points retain the recorded mode ceiling
