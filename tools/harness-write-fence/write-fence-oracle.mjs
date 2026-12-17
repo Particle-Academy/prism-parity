@@ -16,7 +16,7 @@ function judgeKeyWrites(seen, where, landed) {
 }
 
 function judgeFenced(spec, language, row, write, at, report) {
-  const code = spec.lease_lost_code[language];
+  const code = spec.lease_lost_code;
   const announces = row.announces[language];
   assert.ok(Array.isArray(announces), `${at}: the events that announce this write are not recorded for ${language}`);
   for (const variant of spec.variants) {
@@ -26,7 +26,6 @@ function judgeFenced(spec, language, row, write, at, report) {
     assert.equal(seen.reached_fence, true, `${where}: A's write never reached the fence, so this row proves nothing`);
     assert.ok(DIGEST.test(seen.before) && DIGEST.test(seen.after), `${where}: the key's digests before and after A must be reported`);
     assert.equal(seen.refused, true, `${where}: a write whose lease was lost must be refused`);
-    assert.ok(typeof code === 'string', `${where}: no lease-lost code is recorded for ${language}`);
     assert.equal(seen.code, code, `${where}: the refusal must be the lease-lost refusal (${code}); got ${seen.code}`);
     if (variant === 'takeover') {
       assert.ok(DIGEST.test(seen.b), `${where}: B's digest must be reported`);
@@ -57,6 +56,12 @@ function judgeFenced(spec, language, row, write, at, report) {
 
 export function judgeLanguage(spec, language, report) {
   assert.ok(report && typeof report === 'object', `${language}: no report`);
+  const codeRow = spec.refusal_code;
+  const codeAt = `${language}/${codeRow.id}/${codeRow.write}`;
+  const emitted = report[codeRow.id];
+  assert.ok(emitted && typeof emitted === 'object', `${codeAt}: no report`);
+  assert.equal(emitted.code, codeRow.expected.code, `${codeAt}: a lost lease must be refused with exactly ${codeRow.expected.code}; got ${emitted.code}`);
+  assert.equal(typeof emitted.native?.class, 'string', `${codeAt}: retain the native refusal`);
   for (const row of spec.rows) {
     for (const write of row.write) judgeFenced(spec, language, row, write, `${language}/${row.id}/${write}`, report[row.id]?.[write]);
     if (row.debit) {
@@ -115,7 +120,7 @@ export function validateWriteFence(spec, reports) {
     error.verdicts = verdicts;
     throw error;
   }
-  return { languages: spec.languages.length, fencedWrites: spec.rows.reduce((sum, row) => sum + row.write.length, 0) * spec.variants.length * spec.languages.length, debits: spec.rows.filter(row => row.debit).length * spec.languages.length, controls: spec.controls.reduce((sum, control) => sum + (control.writes ?? [control.write]).length, 0) * spec.languages.length };
+  return { languages: spec.languages.length, fencedWrites: spec.rows.reduce((sum, row) => sum + row.write.length, 0) * spec.variants.length * spec.languages.length, debits: spec.rows.filter(row => row.debit).length * spec.languages.length, controls: spec.controls.reduce((sum, control) => sum + (control.writes ?? [control.write]).length, 0) * spec.languages.length, refusalCodes: spec.languages.length };
 }
 
 // Canonical JSON for every language's digests: object keys sorted by code
