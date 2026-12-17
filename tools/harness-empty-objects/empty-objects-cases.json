@@ -1,0 +1,36 @@
+{
+  "format": "harness-empty-objects-v1",
+  "note": "An assistant row whose additional_content keeps provider items holding an EMPTY JSON object: a server tool use with input {} (a tool that takes no arguments), and an object a cache-mark strip leaves with no keys. Each language writes the row through its own durable session store and reads it back; the report is the read-back additional_content as compact JSON text. An empty object is an object: a provider requires a tool use's input to be one, and the strip promises an object left with no keys is still an object. A language whose store decodes rows into a type that cannot tell {} from [] must restore the object before the row is read. Expected text is written from that rule; it is not any language's output.",
+  "languages": ["php", "ts", "py"],
+  "cases": [
+    {
+      "id": "provider-call-input-empty",
+      "title": "a server tool use kept in provider_tool_calls with input {} reads back with input {}",
+      "stored": {"additional_content": {"provider_tool_calls": [{"type": "server_tool_use", "id": "srv_1", "name": "web_search", "input": {}}]}},
+      "empty_objects": ["$.provider_tool_calls[0].input"],
+      "expected": "{\"provider_tool_calls\":[{\"type\":\"server_tool_use\",\"id\":\"srv_1\",\"name\":\"web_search\",\"input\":{}}]}"
+    },
+    {
+      "id": "stripped-meta-left-empty",
+      "title": "an object the cache-mark strip leaves with no keys reads back as {}",
+      "stored": {"additional_content": {"provider_tool_calls": [{"type": "web_search_tool_result", "tool_use_id": "srv_1", "content": [{"type": "web_search_result", "url": "u", "meta": {"cache_control": {"type": "ephemeral"}}}]}]}},
+      "empty_objects": ["$.provider_tool_calls[0].content[0].meta"],
+      "expected": "{\"provider_tool_calls\":[{\"type\":\"web_search_tool_result\",\"tool_use_id\":\"srv_1\",\"content\":[{\"type\":\"web_search_result\",\"url\":\"u\",\"meta\":{}}]}]}"
+    },
+    {
+      "id": "content-block-input-empty",
+      "title": "a server tool use replayed in content_blocks with input {} reads back with input {}",
+      "stored": {"additional_content": {"content_blocks": [{"type": "server_tool_use", "id": "srv_2", "name": "web_fetch", "input": {}}, {"type": "text", "text": "done"}]}},
+      "empty_objects": ["$.content_blocks[0].input"],
+      "expected": "{\"content_blocks\":[{\"type\":\"server_tool_use\",\"id\":\"srv_2\",\"name\":\"web_fetch\",\"input\":{}},{\"type\":\"text\",\"text\":\"done\"}]}"
+    },
+    {
+      "id": "empty-list-stays-a-list",
+      "title": "the control: an empty LIST beside an empty object reads back as a list",
+      "stored": {"additional_content": {"provider_tool_calls": [{"type": "server_tool_use", "id": "srv_3", "name": "web_search", "input": {"domains": []}}]}},
+      "empty_objects": [],
+      "empty_lists": ["$.provider_tool_calls[0].input.domains"],
+      "expected": "{\"provider_tool_calls\":[{\"type\":\"server_tool_use\",\"id\":\"srv_3\",\"name\":\"web_search\",\"input\":{\"domains\":[]}}]}"
+    }
+  ]
+}
