@@ -6,6 +6,7 @@
   "lease_lost_code_note": "All three languages refuse a lost lease with this one code.",
   "refusal_code": {"id": "dw-00", "write": "refusal-code", "note": "The refusal code itself: each language reports the code its lease-lost refusal carries, and it must be exactly the one code.", "expected": {"code": "session_lock_lost"}},
   "variants": ["takeover", "expiry"],
+  "expiry_note": "A lapsed lease refuses the run's own writes in every language, whether or not another worker has taken the session since.",
   "canonical_json": "Object keys sorted by code point at every depth, no whitespace, UTF-8; the digest is 'sha256:' + lowercase hex of those bytes. An absent key reads as the JSON null.",
   "rows": [
     {"id": "dw-01", "record": "held-tools", "write": ["open"], "note": "A tool of A's run goes pending: the open path records the call, then starts its job. A adds no entry, B's record survives, and A's job never starts.",
