@@ -24,6 +24,10 @@ export const gates = {
   // Every value of a ledgered suite came from a committed run artifact, or says
   // it did not (tools/row-provenance.mjs, rubric criterion 9).
   provenance: { verdict: /^Row provenance passed: [1-9]\d* suite\(s\), [1-9]\d* row\(s\), [1-9]\d* value\(s\) recorded\.$/m },
+  // A committed run artifact re-recorded from the build it names (tools/verify-recording.mjs).
+  recording: { verdict: /^Recording reproduced: (?:php|ts|py) [0-9a-f]{40}, [1-9]\d* rows identical\.$/m },
+  // Each port's vendored copy of a suite is the suite (tools/vendored-copies.mjs).
+  vendoredCopy: { verdict: /^Vendored copies current: [a-z0-9-]+ in [1-9]\d* port\(s\)\.$/m },
   nodeTests: { verdict: /^# pass [1-9]\d*$/m },
   phpTests: { verdict: /^[1-9]\d* passed, 0 failed$/m },
   pythonTests: { verdict: /(?:^|\s)[1-9]\d* passed(?:,| in |\s*={2,})/m },

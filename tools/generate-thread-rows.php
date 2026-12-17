@@ -219,6 +219,12 @@ function rows(array $case): array
         // Rows as stored, each with its `type` and, for a row the harness
         // wrote, `harness: true`; positions are 1-based (0.5.1, G-387 round
         // 15): placed as the replay places them, then folded.
+        // 0.10.0: what the runtime SENDS, Thread::requestView() (placed,
+        // folded, and every call under a wire id no earlier message of the
+        // request used). A build without it is read as before: placed, folded.
+        if (method_exists(Thread::class, 'requestView')) {
+            return array_map(row(...), Thread::requestView(storedRows($case['place'])));
+        }
         $messages = array_map(static fn (array $row): Message => MessageMapper::fromArray($row['type'], $row['payload']),
             Thread::placedRows(storedRows($case['place'])));
 
