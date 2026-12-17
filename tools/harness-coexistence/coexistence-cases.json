@@ -28,9 +28,9 @@
     }
   },
   "child_policy_cases": [
-    {"phase": "offer_revoked", "offered": [], "handlers": 0, "call_policy_checked": false},
-    {"phase": "call_revoked", "offered": ["lookup"], "handlers": 0, "call_policy_checked": true},
-    {"phase": "allowed", "offered": ["lookup"], "handlers": 1, "call_policy_checked": true}
+    {"phase": "offer_revoked", "offered": [], "handlers": 0, "call_policy_checked": false, "outcome": "completed", "requests": 1},
+    {"phase": "call_revoked", "offered": ["lookup"], "handlers": 0, "call_policy_checked": true, "outcome": "failed", "requests": 1},
+    {"phase": "allowed", "offered": ["lookup"], "handlers": 1, "call_policy_checked": true, "outcome": "completed", "requests": 2}
   ],
   "collision_cases": [
     {"id": "same-owner-static", "first": "static", "second": "static", "owners": ["first", "first"]},

@@ -58,6 +58,10 @@ export function validateCoexistence(spec, reports) {
         const { native, ...actual } = row.child_policy[policyIndex];
         assert.deepEqual(actual, { phase: test.phase, offered: test.offered, handlers: test.handlers, offer_policy_checked: true, call_policy_checked: test.call_policy_checked, actor_matches_parent: true }, at + ': child rechecks ' + test.phase);
         assert.equal(typeof native.outcome, 'string', at + ': retain native child policy outcome');
+        // Read from the model wire each language exposes. A call revoked mid-run
+        // fails the child closed: one model request, no answer to the refused call.
+        assert.equal(native.outcome, test.outcome, `${at}: child ${test.phase} outcome must be ${test.outcome}, got ${native.outcome}${test.phase === 'call_revoked' ? ' (a revoked call must fail the child closed)' : ''}`);
+        assert.equal(native.requests, test.requests, `${at}: child ${test.phase} must make ${test.requests} model request(s), made ${native.requests}${test.phase === 'call_revoked' ? ' (a revoked call must not be answered by another model turn)' : ''}`);
       }
       for (const id of ['task_only', 'extra_actor']) {
         const { native, ...actual } = row.legacy_child[id];
