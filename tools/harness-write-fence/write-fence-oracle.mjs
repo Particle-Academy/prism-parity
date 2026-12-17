@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict';
+
+// Judges what each language OBSERVED: the stored digests, the refusal and the
+// events. It never restates the fence's rule, and it compares digests within
+// one language only.
+const DIGEST = /^sha256:[0-9a-f]{64}$/;
+
+function judgeFenced(spec, language, row, write, at, report) {
+  const code = spec.lease_lost_code[language];
+  const announces = row.announces[language];
+  assert.ok(Array.isArray(announces), `${at}: the events that announce this write are not recorded for ${language}`);
+  for (const variant of spec.variants) {
+    const where = `${at}/${variant}`;
+    const seen = report?.[variant];
+    assert.ok(seen && typeof seen === 'object', `${where}: no report`);
+    assert.equal(seen.reached_fence, true, `${where}: A's write never reached the fence, so this row proves nothing`);
+    assert.ok(DIGEST.test(seen.before) && DIGEST.test(seen.after), `${where}: the key's digests before and after A must be reported`);
+    assert.equal(seen.refused, true, `${where}: a write whose lease was lost must be refused`);
+    assert.ok(typeof code === 'string', `${where}: no lease-lost code is recorded for ${language}`);
+    assert.equal(seen.code, code, `${where}: the refusal must be the lease-lost refusal (${code}); got ${seen.code}`);
+    if (variant === 'takeover') {
+      assert.ok(DIGEST.test(seen.b), `${where}: B's digest must be reported`);
+      assert.notEqual(seen.b, seen.before, `${where}: B's write must change the key, or the row cannot tell B's bytes from A's`);
+      assert.equal(seen.after, seen.b, `${where}: the key must hold exactly what B left`);
+    } else {
+      assert.equal(seen.b, null, `${where}: nobody takes the session in the expiry variant`);
+      assert.equal(seen.after, seen.before, `${where}: the key must hold exactly what it held before A began`);
+    }
+    const announced = (seen.events ?? []).filter(name => announces.includes(name));
+    assert.deepEqual(announced, [], `${where}: no event may announce A's write; dispatched ${announced.join(', ')}`);
+    assert.deepEqual(seen.extra ?? {}, row.expected, `${where}: got ${JSON.stringify(seen.extra)}`);
+  }
+  const control = report?.control;
+  const where = `${at}/control`;
+  assert.ok(control && typeof control === 'object', `${where}: no report`);
+  assert.equal(control.reached_fence, true, `${where}: the control write never reached the fence`);
+  assert.equal(control.refused, false, `${where}: the same write with the lease held must land; it was refused`);
+  assert.ok(DIGEST.test(control.before) && DIGEST.test(control.after), `${where}: the key's digests must be reported`);
+  assert.notEqual(control.after, control.before, `${where}: the same write with the lease held must change the key`);
+  if (announces.length > 0) {
+    assert.ok((control.events ?? []).some(name => announces.includes(name)), `${where}: the landed write must be announced (${announces.join(' or ')}), or the event check above is vacuous`);
+  }
+  assert.deepEqual(control.extra ?? {}, row.control_expected, `${where}: got ${JSON.stringify(control.extra)}`);
+}
+
+export function judgeLanguage(spec, language, report) {
+  assert.ok(report && typeof report === 'object', `${language}: no report`);
+  for (const row of spec.rows) {
+    for (const write of row.write) judgeFenced(spec, language, row, write, `${language}/${row.id}/${write}`, report[row.id]?.[write]);
+    if (row.debit) {
+      const where = `${language}/${row.id}/debit`;
+      const debit = report[row.id]?.debit;
+      assert.ok(debit && typeof debit === 'object', `${where}: no report`);
+      assert.equal(debit.reached_fence, true, `${where}: the stale debit never reached the ledger write`);
+      assert.equal(debit.refused, row.debit.expected.refused, `${where}: a stale debit lands, because over-counting fails safe`);
+      assert.ok(Number.isInteger(debit.spent_b) && Number.isInteger(debit.spent_after), `${where}: the ledger's spent counts must be reported`);
+      assert.equal(debit.spent_after - debit.spent_b, row.debit.amount, `${where}: the stale debit must add ${row.debit.amount} to what B left; went ${debit.spent_b} -> ${debit.spent_after}`);
+    }
+  }
+  for (const control of spec.controls) {
+    const writes = control.writes ?? [control.write];
+    for (const write of writes) {
+      const where = `${language}/${control.id}/${write}`;
+      const seen = control.writes ? report[control.id]?.[write] : report[control.id];
+      assert.ok(seen && typeof seen === 'object', `${where}: no report`);
+      const { native, ...observed } = seen;
+      if (control.announces) {
+        const announces = control.announces[language];
+        assert.ok(Array.isArray(announces), `${where}: the events that announce this write are not recorded for ${language}`);
+        const announced = (seen.events ?? []).filter(name => announces.includes(name)).length;
+        assert.deepEqual({ refused: seen.refused, flag_set: seen.flag_set, announced }, control.expected, `${where}: got ${JSON.stringify(observed)}`);
+      } else {
+        assert.ok(DIGEST.test(seen.before) && DIGEST.test(seen.after), `${where}: the key's digests must be reported`);
+        assert.deepEqual({ refused: seen.refused, landed: seen.after !== seen.before }, control.expected, `${where}: a write outside any run must land; got ${JSON.stringify(observed)}`);
+      }
+    }
+  }
+}
+
+// Every language is judged; one failing never hides another's verdict.
+export function judgeWriteFence(spec, reports) {
+  const verdicts = {};
+  for (const language of spec.languages) {
+    try {
+      judgeLanguage(spec, language, reports[language]);
+      verdicts[language] = null;
+    } catch (error) {
+      verdicts[language] = error;
+    }
+  }
+  return verdicts;
+}
+
+export function verdictLines(verdicts) {
+  return Object.entries(verdicts).map(([language, error]) => error === null ? `${language}: WRITE-FENCE PASS` : `${language}: WRITE-FENCE FAIL ${String(error.message).split('\n')[0]}`);
+}
+
+export function validateWriteFence(spec, reports) {
+  const verdicts = judgeWriteFence(spec, reports);
+  const failed = Object.values(verdicts).filter(error => error !== null);
+  if (failed.length > 0) {
+    const error = new Error(`Write-fence oracle: ${failed.length} of ${spec.languages.length} languages failed\n${verdictLines(verdicts).join('\n')}\n\n${failed.map(entry => entry.message).join('\n\n')}`);
+    error.verdicts = verdicts;
+    throw error;
+  }
+  return { languages: spec.languages.length, fencedWrites: spec.rows.reduce((sum, row) => sum + row.write.length, 0) * spec.variants.length * spec.languages.length, debits: spec.rows.filter(row => row.debit).length * spec.languages.length, controls: spec.controls.reduce((sum, control) => sum + (control.writes ?? [control.write]).length, 0) * spec.languages.length };
+}
+
+// Canonical JSON for every language's digests: object keys sorted by code
+// point at every depth, no whitespace.
+export function canonicalJson(value) {
+  if (value === undefined) return 'null';
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value !== null && typeof value === 'object') {
+    return `{${Object.keys(value).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).map(key => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
