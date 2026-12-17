@@ -23,7 +23,7 @@ function goodReport(spec, language) {
   for (const row of spec.rows) {
     report[row.id] = {};
     for (const write of row.write) {
-      const lost = variant => ({ reached_fence: true, refused: true, code: spec.lease_lost_code, native: { class: 'LeaseLost' }, before: BEFORE, b: variant === 'takeover' ? B : null, after: variant === 'takeover' ? B : BEFORE, events: ['RunFailed'], key_writes: { inside: 0, outside: 0 }, extra: structuredClone(row.expected_by_language?.[language] ?? row.expected) });
+      const lost = variant => ({ reached_fence: true, refused: true, code: spec.lease_lost_code, native: { class: 'LeaseLost' }, before: BEFORE, b: variant === 'takeover' ? B : null, after: variant === 'takeover' ? B : BEFORE, events: ['RunFailed'], key_writes: { inside: 0, outside: 0 }, extra: structuredClone(row.expected_by_language?.[language] ?? row.expected), ...(variant === 'takeover' && row.takeover_expected ? { takeover_extra: structuredClone(row.takeover_expected) } : {}) });
       report[row.id][write] = { takeover: lost('takeover'), expiry: lost('expiry'), control: { reached_fence: true, refused: false, before: BEFORE, after: LANDED, events: [...row.announces[language]], key_writes: { inside: 1, outside: 0 }, extra: structuredClone(row.control_expected) } };
     }
     if (row.debit) report[row.id].debit = { reached_fence: true, refused: false, spent_b: 4, spent_after: 4 + row.debit.amount };
@@ -64,7 +64,21 @@ function failsWith(mutate, message, language = 'ts') {
 test('a complete report passes in every language, and the proof counts every write', () => {
   const spec = filled();
   assert.deepEqual(verdictLines(judgeWriteFence(spec, reports(spec))), spec.languages.map(language => `${language}: WRITE-FENCE PASS`));
-  assert.deepEqual(validateWriteFence(spec, reports(spec)), { languages: 3, fencedWrites: 72, debits: 3, controls: 9, refusalCodes: 3, renewals: 9, chainedRenewals: 9 });
+  assert.deepEqual(validateWriteFence(spec, reports(spec)), { languages: 3, fencedWrites: 78, debits: 3, controls: 9, refusalCodes: 3, renewals: 9, chainedRenewals: 9 });
+});
+
+test('a stale run start writes nothing: after a retake run_b keeps its slot and history and completes; after a lapse the state is as before', () => {
+  const spec = filled();
+  const row = spec.rows.find(entry => entry.id === 'dw-13');
+  assert.deepEqual(row.write, ['begin-run']);
+  assert.deepEqual(row.takeover_expected, { b_slot_unchanged: true, b_history_unchanged: true, b_completes: true });
+  assert.deepEqual(row.expected, { run_tree_entries_added: 0 });
+  assert.deepEqual(row.control_expected, { run_tree_entries_added: 1 });
+  failsWith(report => { report['dw-13']['begin-run'].takeover.takeover_extra.b_completes = false; }, /ts\/dw-13\/begin-run\/takeover: run_b must be left as it was and complete; got/);
+  failsWith(report => { report['dw-13']['begin-run'].takeover.takeover_extra.b_history_unchanged = false; }, /dw-13\/begin-run\/takeover: run_b must be left as it was and complete/);
+  failsWith(report => { delete report['dw-13']['begin-run'].takeover.takeover_extra; }, /dw-13\/begin-run\/takeover: run_b must be left as it was and complete/);
+  failsWith(report => { report['dw-13']['begin-run'].expiry.after = LANDED; }, /dw-13\/begin-run\/expiry: the key must hold exactly what it held before A began/);
+  failsWith(report => { report['dw-13']['begin-run'].expiry.extra.run_tree_entries_added = 1; }, /dw-13\/begin-run\/expiry: got/);
 });
 
 test('a row whose write never reached the fence fails; it does not pass', () => {
