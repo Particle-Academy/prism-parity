@@ -466,6 +466,126 @@
             "expect": {
                 "body_json": "{\"model\":\"claude-sonnet-5-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Owned replay fixture\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"Owned thought\",\"signature\":\"synthetic-owned-opaque-α+/=\"},{\"type\":\"tool_use\",\"id\":\"call_owned_replay\",\"name\":\"lookup\",\"input\":{}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"call_owned_replay\",\"content\":\"owned result\"}]}],\"max_tokens\":64}"
             }
+        },
+        {
+            "id": "rpl-0009",
+            "title": "Anthropic replays a stored tool call whose arguments are an empty list with an object input",
+            "since": "0.1.53",
+            "notes": "Anthropic requires tool_use input to be an object. An empty list means no arguments and is sent as {}.",
+            "builder": [
+                {
+                    "call": "using",
+                    "args": [
+                        "anthropic",
+                        "claude-sonnet-5-5"
+                    ]
+                },
+                {
+                    "call": "withMaxTokens",
+                    "args": [
+                        64
+                    ]
+                },
+                {
+                    "call": "withMessages",
+                    "args": [
+                        [
+                            {
+                                "$": "UserMessage",
+                                "content": "Stored call fixture"
+                            },
+                            {
+                                "$": "AssistantMessage",
+                                "content": "",
+                                "toolCalls": [
+                                    {
+                                        "$": "ToolCall",
+                                        "id": "call_stored_args",
+                                        "name": "lookup",
+                                        "arguments": []
+                                    }
+                                ]
+                            },
+                            {
+                                "$": "ToolResultMessage",
+                                "toolResults": [
+                                    {
+                                        "$": "ToolResult",
+                                        "toolCallId": "call_stored_args",
+                                        "toolName": "lookup",
+                                        "args": {},
+                                        "result": "stored result"
+                                    }
+                                ]
+                            }
+                        ]
+                    ]
+                }
+            ],
+            "expect": {
+                "body_json": "{\"model\":\"claude-sonnet-5-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Stored call fixture\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"call_stored_args\",\"name\":\"lookup\",\"input\":{}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"call_stored_args\",\"content\":\"stored result\"}]}],\"max_tokens\":64}"
+            }
+        },
+        {
+            "id": "rpl-0010",
+            "title": "Anthropic replays a stored tool call whose arguments are a non-empty list with an empty object input",
+            "since": "0.1.53",
+            "notes": "Control for rpl-0009. A non-empty list is not an argument object, so the answered call's arguments are unusable and are replaced by none: input {}.",
+            "builder": [
+                {
+                    "call": "using",
+                    "args": [
+                        "anthropic",
+                        "claude-sonnet-5-5"
+                    ]
+                },
+                {
+                    "call": "withMaxTokens",
+                    "args": [
+                        64
+                    ]
+                },
+                {
+                    "call": "withMessages",
+                    "args": [
+                        [
+                            {
+                                "$": "UserMessage",
+                                "content": "Stored call fixture"
+                            },
+                            {
+                                "$": "AssistantMessage",
+                                "content": "",
+                                "toolCalls": [
+                                    {
+                                        "$": "ToolCall",
+                                        "id": "call_stored_args",
+                                        "name": "lookup",
+                                        "arguments": [
+                                            1
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "$": "ToolResultMessage",
+                                "toolResults": [
+                                    {
+                                        "$": "ToolResult",
+                                        "toolCallId": "call_stored_args",
+                                        "toolName": "lookup",
+                                        "args": {},
+                                        "result": "stored result"
+                                    }
+                                ]
+                            }
+                        ]
+                    ]
+                }
+            ],
+            "expect": {
+                "body_json": "{\"model\":\"claude-sonnet-5-5\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Stored call fixture\"}]},{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"call_stored_args\",\"name\":\"lookup\",\"input\":{}}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"call_stored_args\",\"content\":\"stored result\"}]}],\"max_tokens\":64}"
+            }
         }
     ]
 }
