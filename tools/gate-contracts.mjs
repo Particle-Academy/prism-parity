@@ -21,6 +21,9 @@ export const gates = {
   // corpus-wide floor and not a per-suite one — scrubbing only the three suites
   // that claim a hazard leaves three rows elsewhere and passes.
   rubric: { verdict: /^Trust rubric passed: [1-9]\d* security corpus\/corpora, [1-9]\d* adversarial row\(s\), [1-9]\d* identifier value\(s\) wearing a hazard\.$/m },
+  // Every value of a ledgered suite came from a committed run artifact, or says
+  // it did not (tools/row-provenance.mjs, rubric criterion 9).
+  provenance: { verdict: /^Row provenance passed: [1-9]\d* suite\(s\), [1-9]\d* row\(s\), [1-9]\d* value\(s\) recorded\.$/m },
   nodeTests: { verdict: /^# pass [1-9]\d*$/m },
   phpTests: { verdict: /^[1-9]\d* passed, 0 failed$/m },
   pythonTests: { verdict: /(?:^|\s)[1-9]\d* passed(?:,| in |\s*={2,})/m },
