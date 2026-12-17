@@ -36,7 +36,7 @@ export function validateCoexistence(spec, reports) {
     error.verdicts = verdicts;
     throw error;
   }
-  return { languages: 3, bootOrdersPerLanguage: 6, agentsPerOrder: 3, positiveHandlers: 54, hostileRequestsRefused: 162, foreignRegistriesRefused: 54, collisionsRefused: 90, boundActorHandoffs: 54, approvalBoundaries: 18, childAuthorityRefusals: 18, childPolicyCases: 54, legacyExtraActorDivergences: 18, legacyChildPositiveControls: 18, childResumeRevocations: 18, childStepRevocations: 36, childAnswerWriteFailures: 18, topResolverFailures: 18, skipped: 0 };
+  return { languages: 3, bootOrdersPerLanguage: 6, agentsPerOrder: 3, positiveHandlers: 54, hostileRequestsRefused: 162, foreignRegistriesRefused: 54, collisionsRefused: 90, boundActorHandoffs: 54, approvalBoundaries: 18, childAuthorityRefusals: 18, childPolicyCases: 54, legacyExtraActorDivergences: 18, legacyChildPositiveControls: 18, childResumeRevocations: 18, childStepRevocations: 36, childAnswerWriteFailures: 18, topResolverFailures: 18, childRecordLosses: 36, skipped: 0 };
 }
 
 function judgeLanguage(spec, language, rows) {
@@ -151,6 +151,25 @@ function judgeLanguage(spec, language, rows) {
       assert.deepEqual(topRan, [], `${topAt}: a later send must not run a call approved into a top-level run that ended failed; ran: ${topRan.join(', ')}`);
       assert.deepEqual(top, topWanted, `${topAt}: only the calls before the failure ran, and the rest read that their run ended failed; got ${JSON.stringify(top)}`);
       assert.equal(typeof topNative?.first?.class, 'string', topAt + ': retain the native failure');
+      const lostSpec = spec.child_step_record_lost;
+      const lostWanted = lostSpec.expected;
+      for (const variant of lostSpec.variants) {
+        const { native: lostNative, ...lost } = row.child_step_record_lost?.[variant] ?? {};
+        const lostAt = `${at}/record-lost/${variant}`;
+        for (const phase of ['refusal', 'after']) {
+          const ran = ['charlie', 'delta'].filter(name => lost[phase]?.handlers?.[name] !== 0);
+          assert.deepEqual(ran, [], `${lostAt}: no call approved into a run whose record is lost may run; in the ${phase} phase ran: ${ran.join(', ')}`);
+        }
+        assert.deepEqual(lost.refusal, lostWanted.refusal, `${lostAt}: the refusal must fail a new run (${lostWanted.refusal.code}) after alpha alone ran; got ${JSON.stringify(lost.refusal)}`);
+        if (variant === 'begin') {
+          assert.equal(lost.begin_refused, lostWanted.begin_refused, `${lostAt}: a run begun under the id of the run that asked the approvals, after its record is lost, must be refused`);
+        } else {
+          assert.equal(lost.begin_refused, undefined, `${lostAt}: the send variant begins no run of its own`);
+        }
+        assert.deepEqual(lost.after, lostWanted.after, `${lostAt}: the next send completes as its own run with one model request, and the calls approved into the lost run read that it cannot be accounted for; got ${JSON.stringify(lost.after)}`);
+        assert.deepEqual(lost.interrupted_answers, lostWanted.interrupted_answers, `${lostAt}: the calls that had started read as interrupted; got ${JSON.stringify(lost.interrupted_answers)}`);
+        assert.equal(typeof lostNative?.first?.class, 'string', lostAt + ': retain the native refusal');
+      }
       for (const id of ['task_only', 'extra_actor']) {
         const { native, ...actual } = row.legacy_child[id];
         const expected = id === 'task_only' ? { refused: false, requests: 1, child_started: true, actor_matches_parent: true } : spec.legacy_child.expected[language];
