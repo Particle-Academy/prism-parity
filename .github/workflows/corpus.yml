@@ -30,6 +30,12 @@ jobs:
       - name: Write-fence oracle tests
         run: node tools/run-gate.mjs nodeTests -- node --test --test-reporter=tap tools/harness-write-fence/write-fence-oracle.test.mjs
 
+      # The mode provider-tools oracle, judged on built reports: a request
+      # carrying a tool the mode did not declare, or a refusal message that
+      # echoes a name other than capped and escaped, fails.
+      - name: Provider-tools oracle tests
+        run: node tools/run-gate.mjs nodeTests -- node --test --test-reporter=tap tools/harness-provider-tools/provider-tools-oracle.test.mjs
+
       - name: Corpus guards
         run: node tools/run-gate.mjs guards -- node tools/guard-corpus.mjs
 
