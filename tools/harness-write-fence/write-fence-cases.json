@@ -5,6 +5,7 @@
   "lease_lost_code": "session_lock_lost",
   "lease_lost_code_note": "All three languages refuse a lost lease with this one code.",
   "refusal_code": {"id": "dw-00", "write": "refusal-code", "note": "The refusal code itself: each language reports the code its lease-lost refusal carries, and it must be exactly the one code.", "expected": {"code": "session_lock_lost"}},
+  "renewal": {"id": "dw-11", "note": "The run renews its lease at every model-step and tool-call boundary, and only while it still owns an unexpired lease; there is no heartbeat inside a call. On an injected clock: 'renewed-at-boundaries' is a multi-step turn longer than one TTL in total whose boundaries are each less than a TTL apart, and it completes with its rows stored; 'stalled' passes the TTL with no boundary, and its next own write is refused with the key unchanged; 'renew-after-retake' renews after another worker retook the lease, and is refused with the new holder's lease record unchanged.", "variants": ["renewed-at-boundaries", "stalled", "renew-after-retake"]},
   "variants": ["takeover", "expiry"],
   "expiry_note": "A lapsed lease refuses the run's own writes in every language, whether or not another worker has taken the session since.",
   "canonical_json": "Object keys sorted by code point at every depth, no whitespace, UTF-8; the digest is 'sha256:' + lowercase hex of those bytes. An absent key reads as the JSON null.",

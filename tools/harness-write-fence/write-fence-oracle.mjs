@@ -56,6 +56,40 @@ function judgeFenced(spec, language, row, write, at, report) {
   assert.deepEqual(control.extra ?? {}, row.control_expected, `${where}: got ${JSON.stringify(control.extra)}`);
 }
 
+// Renewal, on an injected clock: judged on the stored bytes, the run's status
+// and the error code, with the clock readings the runner observed.
+function judgeRenewal(spec, language, report) {
+  const code = spec.lease_lost_code;
+  const variant = name => {
+    const where = `${language}/${spec.renewal.id}/${name}`;
+    const seen = report?.[name];
+    assert.ok(seen && typeof seen === 'object', `${where}: no report`);
+    return [seen, where];
+  };
+  const [renewed, renewedAt] = variant('renewed-at-boundaries');
+  assert.equal(renewed.refused, false, `${renewedAt}: a turn renewed at every boundary must not be refused; got ${renewed.code}`);
+  assert.equal(renewed.run_status, 'completed', `${renewedAt}: a turn renewed at every boundary must complete; got ${renewed.run_status}`);
+  assert.ok(Number.isInteger(renewed.ttl_ms) && renewed.ttl_ms > 0, `${renewedAt}: the TTL must be reported`);
+  assert.ok(Number.isInteger(renewed.boundaries) && renewed.boundaries >= 2, `${renewedAt}: the turn must cross at least two boundaries; crossed ${renewed.boundaries}`);
+  assert.ok(renewed.elapsed_ms > renewed.ttl_ms, `${renewedAt}: the turn must outlast one TTL in total, or renewal is not exercised; ${renewed.elapsed_ms}ms against ${renewed.ttl_ms}ms`);
+  assert.ok(renewed.max_gap_ms < renewed.ttl_ms, `${renewedAt}: no gap between boundaries may reach the TTL; the longest was ${renewed.max_gap_ms}ms`);
+  assert.ok(DIGEST.test(renewed.before) && DIGEST.test(renewed.after), `${renewedAt}: the key's digests must be reported`);
+  assert.notEqual(renewed.after, renewed.before, `${renewedAt}: the turn's rows must land`);
+
+  const [stalled, stalledAt] = variant('stalled');
+  assert.equal(stalled.refused, true, `${stalledAt}: a run stalled past the TTL must be refused on its next own write`);
+  assert.equal(stalled.code, code, `${stalledAt}: the refusal must be ${code}; got ${stalled.code}`);
+  assert.ok(Number.isInteger(stalled.ttl_ms) && stalled.stalled_ms > stalled.ttl_ms, `${stalledAt}: the stall must pass the TTL; ${stalled.stalled_ms}ms against ${stalled.ttl_ms}ms`);
+  assert.ok(DIGEST.test(stalled.before) && DIGEST.test(stalled.after), `${stalledAt}: the key's digests must be reported`);
+  assert.equal(stalled.after, stalled.before, `${stalledAt}: the key must hold exactly what it held before the stalled write`);
+
+  const [retake, retakeAt] = variant('renew-after-retake');
+  assert.equal(retake.refused, true, `${retakeAt}: a renewal after the lease was retaken must be refused`);
+  assert.equal(retake.code, code, `${retakeAt}: the refusal must be ${code}; got ${retake.code}`);
+  assert.ok(DIGEST.test(retake.holder_lease_before) && DIGEST.test(retake.holder_lease_after), `${retakeAt}: the new holder's lease digests must be reported`);
+  assert.equal(retake.holder_lease_after, retake.holder_lease_before, `${retakeAt}: the new holder's lease must be unchanged`);
+}
+
 export function judgeLanguage(spec, language, report) {
   assert.ok(report && typeof report === 'object', `${language}: no report`);
   const codeRow = spec.refusal_code;
@@ -64,6 +98,7 @@ export function judgeLanguage(spec, language, report) {
   assert.ok(emitted && typeof emitted === 'object', `${codeAt}: no report`);
   assert.equal(emitted.code, codeRow.expected.code, `${codeAt}: a lost lease must be refused with exactly ${codeRow.expected.code}; got ${emitted.code}`);
   assert.equal(typeof emitted.native?.class, 'string', `${codeAt}: retain the native refusal`);
+  judgeRenewal(spec, language, report[spec.renewal.id]);
   for (const row of spec.rows) {
     for (const write of row.write) judgeFenced(spec, language, row, write, `${language}/${row.id}/${write}`, report[row.id]?.[write]);
     if (row.debit) {
@@ -122,7 +157,7 @@ export function validateWriteFence(spec, reports) {
     error.verdicts = verdicts;
     throw error;
   }
-  return { languages: spec.languages.length, fencedWrites: spec.rows.reduce((sum, row) => sum + row.write.length, 0) * spec.variants.length * spec.languages.length, debits: spec.rows.filter(row => row.debit).length * spec.languages.length, controls: spec.controls.reduce((sum, control) => sum + (control.writes ?? [control.write]).length, 0) * spec.languages.length, refusalCodes: spec.languages.length };
+  return { languages: spec.languages.length, fencedWrites: spec.rows.reduce((sum, row) => sum + row.write.length, 0) * spec.variants.length * spec.languages.length, debits: spec.rows.filter(row => row.debit).length * spec.languages.length, controls: spec.controls.reduce((sum, control) => sum + (control.writes ?? [control.write]).length, 0) * spec.languages.length, refusalCodes: spec.languages.length, renewals: spec.renewal.variants.length * spec.languages.length };
 }
 
 // Canonical JSON for every language's digests: object keys sorted by code
