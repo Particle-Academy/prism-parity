@@ -44,6 +44,12 @@ jobs:
       - name: Unsendable-results oracle tests
         run: node tools/run-gate.mjs nodeTests -- node --test --test-reporter=tap tools/harness-unsendable-results/unsendable-results-oracle.test.mjs
 
+      # The skill-held oracle: a tool a mode's skill holds back runs only when a
+      # skill the executing runtime declares for it was read in the parking run;
+      # each language is pinned to its own committed recording.
+      - name: Skill-held oracle tests
+        run: node tools/run-gate.mjs nodeTests -- node --test --test-reporter=tap tools/harness-skill-held/skill-held-oracle.test.mjs
+
       - name: Corpus guards
         run: node tools/run-gate.mjs guards -- node tools/guard-corpus.mjs
 
