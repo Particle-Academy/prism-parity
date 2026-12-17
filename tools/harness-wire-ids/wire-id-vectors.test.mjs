@@ -171,3 +171,145 @@ test('a Responses request core builds sends each turn as role and content, one i
     assert.ok(!Object.hasOwn(items.find(item => item.role === 'assistant'), 'type'), `${vector.id}: a built assistant turn carries no type key`);
   }
 });
+
+// The core section: the request body core builds, stored provider items replayed.
+const core = vectors.core.vectors;
+const coreSent = core.filter(vector => !vector.expected.refused);
+
+// The calls a message answers for, in message order: its tool calls, then each
+// stored item or block that holds no call of the message.
+const callsOf = (vector, message) => {
+  const calls = message.tool_calls.map(call => ({ key: call.id, call_id: call.call_id, id: call.id, name: call.name, arguments: call.arguments }));
+  for (const item of message.output_items ?? []) {
+    if (item.type === 'function_call' && !message.tool_calls.some(call => call.call_id === item.call_id)) calls.push({ key: item.id, call_id: item.call_id, id: item.id, name: item.name, arguments: JSON.parse(item.arguments) });
+  }
+  for (const block of message.content_blocks ?? []) {
+    if (block.type === 'tool_use' && !message.tool_calls.some(call => call.id === block.id && JSON.stringify(call.arguments) === JSON.stringify(block.input))) calls.push({ key: block.id, id: block.id, name: block.name, arguments: block.input });
+  }
+  return calls;
+};
+
+const sentCalls = vector => vector.provider === 'anthropic'
+  ? vector.expected.messages.filter(m => m.role === 'assistant').flatMap(m => m.content.filter(block => block.type === 'tool_use').map(block => ({ id: block.id, wire: block.id, name: block.name, arguments: block.input })))
+  : vector.expected.items.filter(item => item.type === 'function_call').map(item => ({ id: item.id, call_id: item.call_id, wire: item.call_id, name: item.name, arguments: JSON.parse(item.arguments) }));
+
+const sentResults = vector => vector.provider === 'anthropic'
+  ? vector.expected.messages.filter(m => m.role === 'user' && Array.isArray(m.content)).flatMap(m => m.content.filter(block => block.type === 'tool_result').map(block => ({ wire: block.tool_use_id, content: block.content })))
+  : vector.expected.items.filter(item => item.type === 'function_call_output').map(item => ({ wire: item.call_id, content: item.output }));
+
+test('core: every vector names its provider and carries the body of that provider or a refusal', () => {
+  assert.ok(core.length >= 13, 'the core vectors');
+  for (const vector of core) {
+    assert.ok(['openai-responses', 'anthropic'].includes(vector.provider), vector.id);
+    const keys = Object.keys(vector.expected);
+    assert.equal(keys.length, 1, vector.id);
+    assert.ok(keys[0] === 'refused' || keys[0] === (vector.provider === 'anthropic' ? 'messages' : 'items'), `${vector.id}: ${keys[0]}`);
+  }
+});
+
+test('core: no request sends a call id, item id, tool_use id or server_tool_use id twice', () => {
+  for (const vector of coreSent) {
+    if (vector.provider === 'anthropic') {
+      const blocks = vector.expected.messages.filter(m => m.role === 'assistant').flatMap(m => m.content);
+      const ids = blocks.filter(block => block.type === 'tool_use' || block.type === 'server_tool_use').map(block => block.id);
+      assert.equal(new Set(ids).size, ids.length, `${vector.id}: ${ids.join(', ')}`);
+    } else {
+      const calls = vector.expected.items.filter(item => item.type === 'function_call');
+      const callIds = calls.map(item => item.call_id);
+      const itemIds = calls.filter(item => item.id !== item.call_id).map(item => item.id);
+      assert.equal(new Set([...callIds, ...itemIds]).size, callIds.length + itemIds.length, `${vector.id}: ${[...callIds, ...itemIds].join(', ')}`);
+    }
+  }
+});
+
+test('core: every call is sent, stored or appended, and none is dropped', () => {
+  for (const vector of coreSent) {
+    const expected = vector.messages.filter(m => m.role === 'assistant').flatMap(m => callsOf(vector, m));
+    const sent = sentCalls(vector);
+    assert.equal(sent.length, expected.length, `${vector.id}: calls sent`);
+    for (const call of expected) assert.ok(sent.some(entry => entry.name === call.name && JSON.stringify(entry.arguments) === JSON.stringify(call.arguments)), `${vector.id}: ${call.name} ${JSON.stringify(call.arguments)} is sent`);
+  }
+});
+
+test('core: same-id results go with their calls in message order, each under the wire id of the call it answers', () => {
+  for (const vector of coreSent) {
+    const sent = sentCalls(vector);
+    const results = sentResults(vector);
+    let calls = [];
+    let position = 0;
+    for (const message of vector.messages) {
+      if (message.role === 'assistant') {
+        const own = callsOf(vector, message);
+        if (own.length > 0) calls = own;
+        continue;
+      }
+      if (message.role !== 'tool_results') continue;
+      const taken = new Map();
+      for (const result of message.results) {
+        const wire = results[position++];
+        assert.ok(wire, `${vector.id}: result ${position - 1} is sent`);
+        assert.equal(wire.content, result.content, `${vector.id}: result ${position - 1} keeps its content`);
+        const named = calls.filter(call => call.key === result.id);
+        if (named.length === 0) {
+          assert.equal(wire.wire, result.call_id ?? result.id, `${vector.id}: a result naming no call is sent under its call_id, else its own id`);
+          continue;
+        }
+        const index = taken.get(result.id) ?? 0;
+        taken.set(result.id, index + 1);
+        const answered = sent.find(entry => entry.wire === wire.wire);
+        assert.ok(answered, `${vector.id}: result ${position - 1} names a call the request sends`);
+        assert.deepEqual(answered.arguments, named[index].arguments, `${vector.id}: result ${position - 1} goes with the call it answers in message order`);
+      }
+    }
+    assert.equal(position, results.length, `${vector.id}: every result sent is a result of the messages`);
+  }
+});
+
+test('core: a stored item keeps the id the provider gave it on first use, and an appended call is the one renamed', () => {
+  const ids = ['core-stored-item-keeps-its-id-appended-call-first', 'core-stored-item-keeps-its-id-stored-call-first', 'core-call-missing-from-stored-items-is-sent'];
+  for (const id of ids) {
+    const vector = core.find(entry => entry.id === id);
+    const message = vector.messages.find(m => m.output_items);
+    const sent = vector.expected.items.filter(item => item.type === 'function_call');
+    for (const item of message.output_items) assert.deepEqual(sent.find(entry => entry.id === item.id), item, `${id}: the stored item is sent as stored`);
+    const storedIds = new Set(message.output_items.map(item => item.id));
+    for (const call of message.tool_calls.filter(entry => storedIds.has(entry.call_id))) {
+      const appended = sent.find(entry => entry.id === call.id);
+      assert.ok(appended, `${id}: the appended call is sent`);
+      assert.notEqual(appended.call_id, call.call_id, `${id}: the appended call is renamed`);
+      assert.match(appended.call_id, /^[A-Za-z0-9_-]{1,64}$/, id);
+    }
+  }
+});
+
+test('core: a stored item or block holding no call, repeated, is renamed and sent', () => {
+  for (const id of ['core-stored-item-without-call-repeated', 'core-anthropic-stored-block-without-call-repeated']) {
+    const vector = core.find(entry => entry.id === id);
+    assert.ok(vector.expected.items ?? vector.expected.messages, `${id} is sent`);
+    assert.ok(vector.messages.filter(m => m.role === 'assistant').every(m => m.tool_calls.length === 0), `${id}: its messages hold no call`);
+  }
+});
+
+test('core: a server_tool_use id joins the ids in use, and its result block names it', () => {
+  const vectorsWithServer = coreSent.filter(vector => vector.provider === 'anthropic' && vector.messages.some(m => (m.content_blocks ?? []).some(block => block.type === 'server_tool_use')));
+  assert.ok(vectorsWithServer.length >= 2, 'the server tool vectors');
+  for (const vector of vectorsWithServer) {
+    for (const message of vector.expected.messages.filter(m => m.role === 'assistant')) {
+      const serverIds = message.content.filter(block => block.type === 'server_tool_use').map(block => block.id);
+      for (const block of message.content.filter(entry => entry.type === 'web_search_tool_result')) assert.ok(serverIds.includes(block.tool_use_id), `${vector.id}: ${block.tool_use_id}`);
+    }
+  }
+});
+
+test('core: an item id equal to its call_id stays equal', () => {
+  for (const vector of coreSent.filter(entry => entry.provider === 'openai-responses')) {
+    for (const call of vector.messages.filter(m => m.role === 'assistant').flatMap(m => m.tool_calls).filter(entry => entry.id === entry.call_id)) {
+      const sent = vector.expected.items.find(item => item.type === 'function_call' && item.name === call.name && JSON.stringify(JSON.parse(item.arguments)) === JSON.stringify(call.arguments));
+      assert.equal(sent.id, sent.call_id, `${vector.id}: ${call.id}`);
+    }
+  }
+});
+
+test('core: a result naming a call of its message under another call_id is refused with unresolved_tool_result', () => {
+  assert.deepEqual(core.filter(vector => vector.expected.refused).map(vector => [vector.id, vector.expected.refused]), [['core-result-names-call-under-other-call-id', 'unresolved_tool_result']]);
+});
