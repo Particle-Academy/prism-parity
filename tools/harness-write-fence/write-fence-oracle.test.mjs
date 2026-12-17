@@ -36,6 +36,11 @@ function goodReport(spec, language) {
     }
   }
   report[spec.refusal_code.id] = { code: spec.lease_lost_code, native: { class: 'LeaseLost' } };
+  report[spec.renewal.id] = {
+    'renewed-at-boundaries': { refused: false, code: null, run_status: 'completed', ttl_ms: 1000, elapsed_ms: 2500, boundaries: 4, max_gap_ms: 700, before: BEFORE, after: LANDED },
+    stalled: { refused: true, code: spec.lease_lost_code, native: { class: 'LeaseLost' }, ttl_ms: 1000, stalled_ms: 1500, before: BEFORE, after: BEFORE },
+    'renew-after-retake': { refused: true, code: spec.lease_lost_code, native: { class: 'LeaseLost' }, holder_lease_before: B, holder_lease_after: B },
+  };
   return report;
 }
 
@@ -54,7 +59,7 @@ function failsWith(mutate, message, language = 'ts') {
 test('a complete report passes in every language, and the proof counts every write', () => {
   const spec = filled();
   assert.deepEqual(verdictLines(judgeWriteFence(spec, reports(spec))), spec.languages.map(language => `${language}: WRITE-FENCE PASS`));
-  assert.deepEqual(validateWriteFence(spec, reports(spec)), { languages: 3, fencedWrites: 72, debits: 3, controls: 9, refusalCodes: 3 });
+  assert.deepEqual(validateWriteFence(spec, reports(spec)), { languages: 3, fencedWrites: 72, debits: 3, controls: 9, refusalCodes: 3, renewals: 9 });
 });
 
 test('a row whose write never reached the fence fails; it does not pass', () => {
@@ -129,6 +134,29 @@ test('the TypeScript events that announce each write it has are recorded', () =>
 test('a stale debit lands and counts; a refused or uncounted one fails', () => {
   failsWith(report => { report['dw-10'].debit.refused = true; }, /dw-10\/debit: a stale debit lands/);
   failsWith(report => { report['dw-10'].debit.spent_after = report['dw-10'].debit.spent_b; }, /dw-10\/debit: the stale debit must add 1/);
+});
+
+test('renewal: a turn longer than one TTL completes when renewed at its boundaries', () => {
+  const at = 'dw-11/renewed-at-boundaries';
+  failsWith(report => { report['dw-11'][at.split('/')[1]].refused = true; }, /dw-11\/renewed-at-boundaries: a turn renewed at every boundary must not be refused/);
+  failsWith(report => { report['dw-11']['renewed-at-boundaries'].run_status = 'failed'; }, /dw-11\/renewed-at-boundaries: a turn renewed at every boundary must complete/);
+  failsWith(report => { report['dw-11']['renewed-at-boundaries'].elapsed_ms = 900; }, /dw-11\/renewed-at-boundaries: the turn must outlast one TTL in total, or renewal is not exercised/);
+  failsWith(report => { report['dw-11']['renewed-at-boundaries'].max_gap_ms = 1000; }, /dw-11\/renewed-at-boundaries: no gap between boundaries may reach the TTL/);
+  failsWith(report => { report['dw-11']['renewed-at-boundaries'].boundaries = 1; }, /dw-11\/renewed-at-boundaries: the turn must cross at least two boundaries/);
+  failsWith(report => { report['dw-11']['renewed-at-boundaries'].after = BEFORE; }, /dw-11\/renewed-at-boundaries: the turn's rows must land/);
+});
+
+test('renewal: a stalled run is refused on its next own write, and writes nothing', () => {
+  failsWith(report => { report['dw-11'].stalled.refused = false; }, /dw-11\/stalled: a run stalled past the TTL must be refused on its next own write/);
+  failsWith(report => { report['dw-11'].stalled.code = 'run_live'; }, /dw-11\/stalled: .*session_lock_lost/);
+  failsWith(report => { report['dw-11'].stalled.stalled_ms = 1000; }, /dw-11\/stalled: the stall must pass the TTL/);
+  failsWith(report => { report['dw-11'].stalled.after = LANDED; }, /dw-11\/stalled: the key must hold exactly what it held before/);
+});
+
+test('renewal: a renewal after another worker retook the lease is refused, and the holder\'s lease is unchanged', () => {
+  failsWith(report => { report['dw-11']['renew-after-retake'].refused = false; }, /dw-11\/renew-after-retake: a renewal after the lease was retaken must be refused/);
+  failsWith(report => { report['dw-11']['renew-after-retake'].holder_lease_after = LANDED; }, /dw-11\/renew-after-retake: the new holder's lease must be unchanged/);
+  failsWith(report => { delete report['dw-11']['renew-after-retake']; }, /dw-11\/renew-after-retake: no report/);
 });
 
 test('a cancel with no lease lands once, and a host write lands', () => {
