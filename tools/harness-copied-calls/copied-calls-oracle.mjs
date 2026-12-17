@@ -17,6 +17,8 @@ export function judgeLanguage(spec, language, report) {
     const asked = new Set(callIds(entry.stored.filter(row => row.harness === true).flatMap(row => row.payload.tool_calls ?? [])));
     for (const id of seen.ran) assert.ok(asked.has(id), `${where}: ${id} ran but no runtime row asked for it`);
     if (seen.step === 'replaced') assert.deepEqual(seen.ran, [], `${where}: a replaced step must run nothing; ran ${seen.ran.join(', ')}`);
+    if (seen.decision !== 'accepted') assert.deepEqual(seen.ran, [], `${where}: a refused decision must run nothing; ran ${seen.ran.join(', ')}`);
+    assert.equal(seen.decision, entry.expected.decision, `${where}: approving ${entry.decision.approval_id} must be ${entry.expected.decision}; got ${seen.decision}`);
     assert.equal(seen.host_row_tool_calls, entry.expected.host_row_tool_calls, `${where}: the host row must read as ${entry.expected.host_row_tool_calls}; got ${seen.host_row_tool_calls}`);
     assert.equal(seen.step, entry.expected.step, `${where}: the parked step must read ${entry.expected.step}; got ${seen.step}`);
     assert.deepEqual(seen.ran, entry.expected.ran, `${where}: the resume must run exactly ${JSON.stringify(entry.expected.ran)}; ran ${JSON.stringify(seen.ran)}`);
