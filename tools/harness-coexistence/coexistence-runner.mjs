@@ -188,35 +188,65 @@ for (const [number, order] of spec.boot_orders.entries()) {
   try { await pkg.recordApproval(resumeChild(), parkedIds.at(-1), true); await resumeRuntime.send(resumeChild(), ''); }
   catch (error) { resumeError = error; }
   const childResumeRevoked = { parked_requests: parkedRequests, parked_approvals: parkedIds.length, refused: resumeError !== null, code: resumeError?.code ?? null, requests_after_resume: resumeState.requests - parkedRequests, handlers_after_resume: resumeState.handlers - handlersBefore, run_status: (await resumeChild().run())?.status ?? null, native: resumeError === null ? null : { class: resumeError.constructor.name, message: resumeError.message } };
-  // One step of a linked child asks for four calls, all approved; one of
-  // them is revoked while it is parked. The host resumes the child, then
-  // resumes it a second time.
-  const stepSpec = spec.child_step_revoked, stepState = { granted: true, requests: 0, handlers: Object.fromEntries(stepSpec.calls.map(name => [name, 0])) };
-  const stepTools = new pkg.ToolRegistry();
-  for (const name of stepSpec.calls) stepTools.register({ name, handle: () => { stepState.handlers[name]++; return 'ran:' + name; } });
-  const stepModes = new pkg.ModeRegistry({ default: 'lead', modes: { lead: { system_prompt: 'Lead.', tools: [] }, 'step-child': { system_prompt: 'Work.', tools: stepSpec.calls, max_steps: 4, requires_approval: stepSpec.calls } } });
-  // The model asks for all four calls in one step, then answers.
-  const stepClient = async () => { stepState.requests++; return stepState.requests === 1 ? { text: '', finishReason: 'tool_calls', costUsd: 0, toolCalls: stepSpec.calls.map(name => ({ id: 'step-' + name, name, arguments: {} })) } : { text: 'done', finishReason: 'stop', costUsd: 0 }; };
-  const stepRuntime = new pkg.AgentRuntime({ tools: stepTools, modes: stepModes, client: stepClient, authorizer: new pkg.ToolAuthorizer({ enabled: true, offer: () => true, call: (_view, tool) => tool.name !== stepSpec.revoked || stepState.granted }) });
-  const stepStore = new pkg.FileSessionStore(join(process.env.PRISM_COEXIST_WORK, `ts-${number}-step`));
-  const stepHarness = new pkg.PrismHarness({ runtime: stepRuntime, drivers: { owned: () => stepStore }, stores: { ephemeral: 'owned', durable: 'owned' } });
-  const stepParent = stepHarness.for({ type: 'step-owner', id: '1' }).session('step-parent');
-  const stepChildSpec = new pkg.Subagent('step_child', 'Step child', 'step-child', new pkg.RunBudget(4));
-  await new pkg.SubagentRunner(stepHarness, stepRuntime).run(stepChildSpec, stepParent, pkg.RunContext.root('step-root', new pkg.RunBudget(10)), 'parent-run', 'go');
-  const stepChild = () => stepHarness.for(stepParent.participant).session(stepChildSpec.scopeUnder(stepParent.scope));
-  const stepParked = (await stepChild().thread().messages()).flatMap(row => (row.message.tool_approval_requests ?? []).map(request => request.approval_id));
-  const stepParkedRequests = stepState.requests, stepBefore = { ...stepState.handlers };
-  stepState.granted = false;
-  const stepResume = async () => { try { const response = await stepRuntime.send(stepChild(), ''); return { error: null, text: response.text }; } catch (error) { return { error, text: null }; } };
-  let stepFirst;
-  try { for (const id of stepParked) await pkg.recordApproval(stepChild(), id, true); stepFirst = await stepResume(); }
-  catch (error) { stepFirst = { error, text: null }; }
-  const stepAfterFirst = { ...stepState.handlers }, stepStatusAfterFirst = (await stepChild().run())?.status ?? null;
-  const stepSecond = await stepResume();
-  const stepAnswers = {};
-  for (const row of await stepChild().thread().messages()) for (const entry of row.message.tool_results ?? []) stepAnswers[entry.tool_name] = entry.result;
-  const stepFailure = outcome => outcome.error === null ? { text: outcome.text } : { class: outcome.error.constructor.name, code: outcome.error.code ?? null, message: outcome.error.message };
-  const childStepRevoked = { parked_requests: stepParkedRequests, parked_approvals: stepParked.length, refused: stepFirst.error !== null, code: stepFirst.error?.code ?? null, handlers: Object.fromEntries(stepSpec.calls.map(name => [name, stepState.handlers[name] - stepBefore[name]])), requests_after_refusal: stepState.requests - stepParkedRequests, second_resume_handlers: stepSpec.calls.reduce((sum, name) => sum + stepState.handlers[name] - stepAfterFirst[name], 0), run_status: (await stepChild().run())?.status ?? null, unrun_answers: Object.fromEntries(stepSpec.calls.slice(stepSpec.calls.indexOf(stepSpec.revoked) + 1).map(name => [name, stepAnswers[name] ?? null])), native: { first: stepFailure(stepFirst), run_status_after_first: stepStatusAfterFirst, second: stepFailure(stepSecond) } };
+  // One step of a linked child asks for four calls, all approved; one of them
+  // is revoked while parked. The host's resume must fail the run at it. A
+  // later host send is a NEW run: the failed run stays failed, and no call
+  // runs on an approval the failed run consumed.
+  const stepSpec = spec.child_step_revoked, stepTerminal = { 'run.finished': 'finished', 'run.failed': 'failed' };
+  const stepScenario = async script => {
+    const calls = stepSpec.calls, later = calls.slice(calls.indexOf(stepSpec.revoked)), unrun = later.slice(1);
+    const state = { granted: true, requests: 0, phase: 'park', handlers: Object.fromEntries(calls.map(name => [name, 0])) };
+    const tools = new pkg.ToolRegistry();
+    for (const name of calls) tools.register({ name, handle: () => { state.handlers[name]++; return 'ran:' + name; } });
+    const modes = new pkg.ModeRegistry({ default: 'lead', modes: { lead: { system_prompt: 'Lead.', tools: [] }, 'step-child': { system_prompt: 'Work.', tools: calls, max_steps: 4, requires_approval: calls } } });
+    const asks = (names, prefix) => ({ text: '', finishReason: 'tool_calls', costUsd: 0, toolCalls: names.map(name => ({ id: prefix + name, name, arguments: {} })) });
+    // The model asks for all four calls in one step. On the host's second
+    // send it asks again for the revoked call and those after it, or answers.
+    const client = async () => { state.requests++; if (state.phase === 'park') return asks(calls, 'step-'); if (state.phase === 'recall') { state.phase = 'recalled'; return asks(later, 'again-'); } return { text: 'done', finishReason: 'stop', costUsd: 0 }; };
+    const events = new pkg.HarnessEvents(), trace = [];
+    events.listen(event => { if (stepTerminal[event.type] !== undefined) trace.push({ kind: stepTerminal[event.type], run: event.runId }); });
+    const runtime = new pkg.AgentRuntime({ tools, modes, client, events, authorizer: new pkg.ToolAuthorizer({ enabled: true, offer: () => true, call: (_view, tool) => tool.name !== stepSpec.revoked || state.granted }) });
+    const store = new pkg.FileSessionStore(join(process.env.PRISM_COEXIST_WORK, `ts-${number}-step-${script}`));
+    const harness = new pkg.PrismHarness({ runtime, drivers: { owned: () => store }, stores: { ephemeral: 'owned', durable: 'owned' } });
+    const parent = harness.for({ type: 'step-owner', id: '1' }).session('step-parent');
+    const declaration = new pkg.Subagent('step_child', 'Step child', 'step-child', new pkg.RunBudget(4));
+    await new pkg.SubagentRunner(harness, runtime).run(declaration, parent, pkg.RunContext.root('step-root', new pkg.RunBudget(10)), 'parent-run', 'go');
+    const child = () => harness.for(parent.participant).session(declaration.scopeUnder(parent.scope));
+    const messages = async () => (await child().thread().messages()).map(row => row.message);
+    const requested = async prefix => (await messages()).flatMap(message => message.tool_approval_requests ?? []).filter(request => request.tool_call_id.startsWith(prefix));
+    const answers = async prefix => Object.fromEntries((await messages()).flatMap(message => message.tool_results ?? []).filter(entry => entry.tool_call_id.startsWith(prefix)).map(entry => [entry.tool_name, entry.result]));
+    const failure = error => error === null ? null : { class: error.constructor.name, code: error.code ?? null, message: error.message };
+    const resume = async approvals => {
+      const before = { requests: state.requests, handlers: { ...state.handlers }, mark: trace.length };
+      let error = null;
+      try { for (const id of approvals) await pkg.recordApproval(child(), id, true); await runtime.send(child(), ''); } catch (caught) { error = caught; }
+      return { error, requests: state.requests - before.requests, handlers: Object.fromEntries(calls.map(name => [name, state.handlers[name] - before.handlers[name]])), slot: await child().run(), trace: trace.slice(before.mark) };
+    };
+    const parked = await requested('step-'), parkedRequests = state.requests;
+    state.granted = false; state.phase = 'resume';
+    const first = await resume(parked.map(request => request.approval_id));
+    const failedRun = first.trace.find(entry => entry.kind === 'failed')?.run ?? null;
+    const firstAnswers = await answers('step-');
+    const resume1 = { refused: first.error !== null, code: first.error?.code ?? null, requests: first.requests, handlers: first.handlers, run_status: first.slot?.status ?? null, failed_run_in_store: failedRun !== null && first.slot?.id === failedRun, unrun_answers: Object.fromEntries(unrun.map(name => [name, firstAnswers[name] ?? null])) };
+    state.phase = script;
+    const second = await resume([]), secondRun = second.slot?.id ?? null;
+    const resume2 = { new_run: secondRun !== null && secondRun !== failedRun, requests: second.requests, handlers: second.handlers };
+    const native = { first: failure(first.error), second: failure(second.error), second_status: second.slot?.status ?? null, second_terminal: second.trace.filter(entry => entry.run === secondRun).map(entry => entry.kind) };
+    if (script === 'answer') Object.assign(resume2, { run_status: second.slot?.status ?? null, terminal_events: native.second_terminal });
+    else {
+      const again = await requested('again-'), againAnswers = await answers('again-');
+      const dispositions = Object.fromEntries(later.map(name => [name, String(againAnswers[name] ?? '').startsWith('ran:') ? 'ran' : again.some(request => request.tool_call_id === 'again-' + name) ? 'parked' : Object.hasOwn(againAnswers, name) ? 'refused' : 'none']));
+      // The host approves every call the new run parked, and sends again.
+      const third = again.length === 0 ? null : await resume(again.map(request => request.approval_id));
+      const refusedByPolicy = (second.error?.code === 'call_not_authorized' && dispositions[stepSpec.revoked] === 'refused') || third?.error?.code === 'call_not_authorized';
+      Object.assign(resume2, { dispositions, revoked_refused_by_policy: refusedByPolicy, handlers_through_resume3: Object.fromEntries(calls.map(name => [name, second.handlers[name] + (third?.handlers[name] ?? 0)])), resume3_requests: third?.requests ?? 0 });
+      native.third = third === null ? null : { error: failure(third.error), status: third.slot?.status ?? null };
+    }
+    const current = await child().run();
+    const failedRunState = { terminal_events: trace.filter(entry => entry.run === failedRun).map(entry => entry.kind), current: failedRun !== null && current?.id === failedRun ? current.status : 'superseded' };
+    return { parked_requests: parkedRequests, parked_approvals: parked.length, resume1, failed_run: failedRunState, resume2, native };
+  };
+  const childStepRevoked = { answer: await stepScenario('answer'), recall: await stepScenario('recall') };
   rows.push({ order, agents, collisions, approval, child_authority: childAuthority, child_policy: childPolicy, legacy_child: legacyChild, child_resume_revoked: childResumeRevoked, child_step_revoked: childStepRevoked });
 }
 console.log(JSON.stringify(rows));

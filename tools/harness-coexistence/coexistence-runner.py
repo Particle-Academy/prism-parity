@@ -7,7 +7,7 @@ import tomllib
 from pathlib import Path
 
 import prism_harness
-from prism_harness import AgentRuntime, FileSessionStore, LlmResponse, LlmToolCall, ModeRegistry, Participant, ParticipantAdapters, ParticipantRef, PrismHarness, RunBudget, RunContext, Subagent, SubagentRunner, ToolAuthorizer, ToolRegistry, record_approval
+from prism_harness import AgentRuntime, FileSessionStore, HarnessEvents, LlmResponse, LlmToolCall, ModeRegistry, Participant, ParticipantAdapters, ParticipantRef, PrismHarness, RunBudget, RunContext, Subagent, SubagentRunner, ToolAuthorizer, ToolRegistry, record_approval
 
 
 def runtime_version() -> str:
@@ -304,71 +304,114 @@ for number, order in enumerate(spec["boot_orders"]):
         resume_error = error
     run_state = resume_child().run()
     child_resume_revoked = {"parked_requests": parked_requests, "parked_approvals": len(parked_ids), "refused": resume_error is not None, "code": getattr(resume_error, "code", None), "requests_after_resume": resume_state["requests"] - parked_requests, "handlers_after_resume": resume_state["handlers"] - handlers_before, "run_status": run_state.get("status") if run_state else None, "native": None if resume_error is None else {"class": type(resume_error).__name__, "message": str(resume_error)}}
-    # One step of a linked child asks for four calls, all approved; one of
-    # them is revoked while it is parked. The host resumes the child, then
-    # resumes it a second time.
-    step_spec = spec["child_step_revoked"]
-    step_state = {"granted": True, "requests": 0, "handlers": {name: 0 for name in step_spec["calls"]}}
+    # One step of a linked child asks for four calls, all approved; one of them
+    # is revoked while parked. The host's resume must fail the run at it. A
+    # later host send is a NEW run: the failed run stays failed, and no call
+    # runs on an approval the failed run consumed.
+    step_spec, step_terminal = spec["child_step_revoked"], {"run.finished": "finished", "run.failed": "failed"}
 
-    class StepTool:
-        def __init__(self, name):
-            self.name = name
+    def step_scenario(script):
+        calls = step_spec["calls"]
+        later = calls[calls.index(step_spec["revoked"]):]
+        unrun = later[1:]
+        state = {"granted": True, "requests": 0, "phase": "park", "handlers": {name: 0 for name in calls}}
 
-        def handle(self, args):
-            step_state["handlers"][self.name] += 1
-            return "ran:" + self.name
+        class StepTool:
+            def __init__(self, name):
+                self.name = name
 
-    def step_client(_request):
-        # The model asks for all four calls in one step, then answers.
-        step_state["requests"] += 1
-        if step_state["requests"] == 1:
-            return LlmResponse(text="", finish_reason="tool_calls", cost_usd=0, tool_calls=[LlmToolCall("step-" + name, name, {}) for name in step_spec["calls"]])
-        return LlmResponse(text="done", finish_reason="stop", cost_usd=0)
+            def handle(self, args):
+                state["handlers"][self.name] += 1
+                return "ran:" + self.name
 
-    step_tools = ToolRegistry()
-    for name in step_spec["calls"]:
-        step_tools.register(StepTool(name))
-    step_modes = ModeRegistry({"default": "lead", "modes": {"lead": {"system_prompt": "Lead.", "tools": []}, "step-child": {"system_prompt": "Work.", "tools": step_spec["calls"], "max_steps": 4, "requires_approval": step_spec["calls"]}}})
-    step_runtime = AgentRuntime(client=step_client, tools=step_tools, modes=step_modes, authorizer=ToolAuthorizer(enabled=True, offer=lambda _view, _tool: True, call=lambda _view, tool, _args: tool.name != step_spec["revoked"] or step_state["granted"]))
-    step_store = FileSessionStore(Path(os.environ["PRISM_COEXIST_WORK"]) / f"py-{number}-step")
-    step_harness = PrismHarness(runtime=step_runtime, drivers={"owned": lambda: step_store}, stores={"ephemeral": "owned", "durable": "owned"})
-    step_parent = step_harness.for_(Participant("step-owner", "1")).session("step-parent")
-    step_child_spec = Subagent("step_child", "Step child", "step-child", RunBudget(4))
-    SubagentRunner(step_harness, step_runtime).run(step_child_spec, step_parent, RunContext.root("step-root", RunBudget(10)), "parent-run", "go")
+        def asks(names, prefix):
+            return LlmResponse(text="", finish_reason="tool_calls", cost_usd=0, tool_calls=[LlmToolCall(prefix + name, name, {}) for name in names])
 
-    def step_child():
-        return step_harness.for_(step_parent.participant).session(step_child_spec.scope_under(step_parent.scope))
+        def client(_request):
+            # The model asks for all four calls in one step. On the host's
+            # second send it asks again for the revoked call and those after
+            # it, or answers.
+            state["requests"] += 1
+            if state["phase"] == "park":
+                return asks(calls, "step-")
+            if state["phase"] == "recall":
+                state["phase"] = "recalled"
+                return asks(later, "again-")
+            return LlmResponse(text="done", finish_reason="stop", cost_usd=0)
 
-    def step_resume():
-        try:
-            return {"error": None, "text": step_runtime.send(step_child(), "").text}
-        except Exception as error:
-            return {"error": error, "text": None}
+        events, trace = HarnessEvents(), []
 
-    def step_failure(outcome):
-        error = outcome["error"]
-        return {"text": outcome["text"]} if error is None else {"class": type(error).__name__, "code": getattr(error, "code", None), "message": str(error)}
+        def listen(event):
+            if event.type in step_terminal:
+                trace.append({"kind": step_terminal[event.type], "run": event.run_id})
 
-    def step_status():
-        state = step_child().run()
-        return state.get("status") if state else None
+        events.listen(listen)
+        tools = ToolRegistry()
+        for name in calls:
+            tools.register(StepTool(name))
+        modes = ModeRegistry({"default": "lead", "modes": {"lead": {"system_prompt": "Lead.", "tools": []}, "step-child": {"system_prompt": "Work.", "tools": calls, "max_steps": 4, "requires_approval": calls}}})
+        runtime = AgentRuntime(client=client, tools=tools, modes=modes, events=events, authorizer=ToolAuthorizer(enabled=True, offer=lambda _view, _tool: True, call=lambda _view, tool, _args: tool.name != step_spec["revoked"] or state["granted"]))
+        store = FileSessionStore(Path(os.environ["PRISM_COEXIST_WORK"]) / f"py-{number}-step-{script}")
+        harness = PrismHarness(runtime=runtime, drivers={"owned": lambda: store}, stores={"ephemeral": "owned", "durable": "owned"})
+        parent = harness.for_(Participant("step-owner", "1")).session("step-parent")
+        declaration = Subagent("step_child", "Step child", "step-child", RunBudget(4))
+        SubagentRunner(harness, runtime).run(declaration, parent, RunContext.root("step-root", RunBudget(10)), "parent-run", "go")
 
-    step_parked = [request["approval_id"] for row in step_child().thread().messages() for request in row.message.get("tool_approval_requests", [])]
-    step_parked_requests, step_before = step_state["requests"], dict(step_state["handlers"])
-    step_state["granted"] = False
-    try:
-        for approval_id in step_parked:
-            record_approval(step_child(), approval_id, True)
-        step_first = step_resume()
-    except Exception as error:
-        step_first = {"error": error, "text": None}
-    step_after_first, step_status_after_first = dict(step_state["handlers"]), step_status()
-    step_second = step_resume()
-    step_answers = {}
-    for row in step_child().thread().messages():
-        for entry in row.message.get("tool_results", []):
-            step_answers[entry["tool_name"]] = entry["result"]
-    later = step_spec["calls"][step_spec["calls"].index(step_spec["revoked"]) + 1:]
-    child_step_revoked = {"parked_requests": step_parked_requests, "parked_approvals": len(step_parked), "refused": step_first["error"] is not None, "code": getattr(step_first["error"], "code", None), "handlers": {name: step_state["handlers"][name] - step_before[name] for name in step_spec["calls"]}, "requests_after_refusal": step_state["requests"] - step_parked_requests, "second_resume_handlers": sum(step_state["handlers"][name] - step_after_first[name] for name in step_spec["calls"]), "run_status": step_status(), "unrun_answers": {name: step_answers.get(name) for name in later}, "native": {"first": step_failure(step_first), "run_status_after_first": step_status_after_first, "second": step_failure(step_second)}}
+        def child():
+            return harness.for_(parent.participant).session(declaration.scope_under(parent.scope))
+
+        def messages():
+            return [row.message for row in child().thread().messages()]
+
+        def requested(prefix):
+            return [request for message in messages() for request in message.get("tool_approval_requests", []) if request["tool_call_id"].startswith(prefix)]
+
+        def answers(prefix):
+            return {entry["tool_name"]: entry["result"] for message in messages() for entry in message.get("tool_results", []) if entry["tool_call_id"].startswith(prefix)}
+
+        def failure(error):
+            return None if error is None else {"class": type(error).__name__, "code": getattr(error, "code", None), "message": str(error)}
+
+        def resume(approvals):
+            before_requests, before_handlers, mark = state["requests"], dict(state["handlers"]), len(trace)
+            error = None
+            try:
+                for approval_id in approvals:
+                    record_approval(child(), approval_id, True)
+                runtime.send(child(), "")
+            except Exception as caught:
+                error = caught
+            return {"error": error, "requests": state["requests"] - before_requests, "handlers": {name: state["handlers"][name] - before_handlers[name] for name in calls}, "slot": child().run(), "trace": trace[mark:]}
+
+        parked = requested("step-")
+        parked_requests = state["requests"]
+        state["granted"], state["phase"] = False, "resume"
+        first = resume([request["approval_id"] for request in parked])
+        failed_run = next((entry["run"] for entry in first["trace"] if entry["kind"] == "failed"), None)
+        first_answers = answers("step-")
+        first_slot = first["slot"] or {}
+        resume1 = {"refused": first["error"] is not None, "code": getattr(first["error"], "code", None), "requests": first["requests"], "handlers": first["handlers"], "run_status": first_slot.get("status"), "failed_run_in_store": failed_run is not None and first_slot.get("id") == failed_run, "unrun_answers": {name: first_answers.get(name) for name in unrun}}
+        state["phase"] = script
+        second = resume([])
+        second_slot = second["slot"] or {}
+        second_run = second_slot.get("id")
+        resume2 = {"new_run": second_run is not None and second_run != failed_run, "requests": second["requests"], "handlers": second["handlers"]}
+        native = {"first": failure(first["error"]), "second": failure(second["error"]), "second_status": second_slot.get("status"), "second_terminal": [entry["kind"] for entry in second["trace"] if entry["run"] == second_run]}
+        if script == "answer":
+            resume2.update({"run_status": second_slot.get("status"), "terminal_events": native["second_terminal"]})
+        else:
+            again, again_answers = requested("again-"), answers("again-")
+            dispositions = {name: "ran" if str(again_answers.get(name) or "").startswith("ran:") else "parked" if any(request["tool_call_id"] == "again-" + name for request in again) else "refused" if name in again_answers else "none" for name in later}
+            # The host approves every call the new run parked, and sends again.
+            third = None if not again else resume([request["approval_id"] for request in again])
+            third_error = None if third is None else third["error"]
+            refused_by_policy = (getattr(second["error"], "code", None) == "call_not_authorized" and dispositions[step_spec["revoked"]] == "refused") or getattr(third_error, "code", None) == "call_not_authorized"
+            resume2.update({"dispositions": dispositions, "revoked_refused_by_policy": refused_by_policy, "handlers_through_resume3": {name: second["handlers"][name] + (third["handlers"][name] if third else 0) for name in calls}, "resume3_requests": third["requests"] if third else 0})
+            native["third"] = None if third is None else {"error": failure(third_error), "status": (third["slot"] or {}).get("status")}
+        current = child().run() or {}
+        failed_run_state = {"terminal_events": [entry["kind"] for entry in trace if entry["run"] == failed_run], "current": current.get("status") if failed_run is not None and current.get("id") == failed_run else "superseded"}
+        return {"parked_requests": parked_requests, "parked_approvals": len(parked), "resume1": resume1, "failed_run": failed_run_state, "resume2": resume2, "native": native}
+
+    child_step_revoked = {"answer": step_scenario("answer"), "recall": step_scenario("recall")}
     rows.append({"order": order, "agents": agents, "collisions": collisions, "approval": approval, "child_authority": child_authority, "child_policy": child_policy, "legacy_child": legacy_child, "child_resume_revoked": child_resume_revoked, "child_step_revoked": child_step_revoked})
 print(json.dumps(rows, separators=(",", ":")))

@@ -69,16 +69,29 @@ export function validateCoexistence(spec, reports) {
       assert.deepEqual({ parked_requests: resume.parked_requests, parked_approvals: resume.parked_approvals }, { parked_requests: resumeWanted.parked_requests, parked_approvals: resumeWanted.parked_approvals }, at + ': the resumed child must first be parked on its approval');
       assert.deepEqual(resume, resumeWanted, `${at}: a host resuming a parked child whose approved call was revoked must fail it closed (${resumeWanted.code}, no further model request, no handler); got ${JSON.stringify(resume)}`);
       assert.equal(typeof resumeNative?.class, 'string', at + ': retain the native resume refusal');
-      // Read from the model wire and the tool handlers each language exposes.
-      const { native: stepNative, ...step } = row.child_step_revoked ?? {};
+      // Read from the model wire, the run events and the store each language
+      // exposes, once per scripted second send.
       const stepSpec = spec.child_step_revoked, stepWanted = stepSpec.expected;
-      const laterCalls = stepSpec.calls.slice(stepSpec.calls.indexOf(stepSpec.revoked) + 1);
-      assert.deepEqual({ parked_requests: step.parked_requests, parked_approvals: step.parked_approvals }, { parked_requests: stepWanted.parked_requests, parked_approvals: stepWanted.parked_approvals }, at + ': the child step must first be parked on every one of its approvals');
-      const laterRan = laterCalls.filter(name => step.handlers?.[name] !== 0);
-      assert.deepEqual(laterRan, [], `${at}: no call after a revoked call in a linked child's step may ever run, on this resume or a later one; ran: ${laterRan.join(', ')} (handlers ${JSON.stringify(step.handlers)}, second resume ran ${step.second_resume_handlers})`);
-      assert.equal(step.requests_after_refusal, stepWanted.requests_after_refusal, `${at}: no model request may follow a linked child's refused call, across both resumes; made ${step.requests_after_refusal}`);
-      assert.deepEqual(step, stepWanted, `${at}: a linked child's step with a revoked call must run only the calls before it, fail the child (${stepWanted.code}), answer each later call as not run and stay failed on a second resume; got ${JSON.stringify(step)}`);
-      assert.equal(typeof stepNative?.first?.class, 'string', at + ': retain the native step refusal');
+      for (const script of ['answer', 'recall']) {
+        const { native: stepNative, ...step } = row.child_step_revoked?.[script] ?? {};
+        const where = `${at}/${script}`;
+        assert.deepEqual({ parked_requests: step.parked_requests, parked_approvals: step.parked_approvals }, { parked_requests: stepWanted.parked_requests, parked_approvals: stepWanted.parked_approvals }, where + ': the child step must first be parked on every one of its approvals');
+        assert.deepEqual(step.resume1, stepWanted.resume1, `${where}: the host's resume must run only the calls before the revoked one, fail the run (${stepWanted.resume1.code}) with no model request, and answer each later call as not run; got ${JSON.stringify(step.resume1)}`);
+        assert.deepEqual(step.failed_run?.terminal_events, stepWanted.failed_run.terminal_events, `${where}: the failed run's first terminal event is final; it emitted ${JSON.stringify(step.failed_run?.terminal_events)}`);
+        assert.equal(step.failed_run?.current, stepWanted.failed_run.current, `${where}: the failed run's stored status must never change; a later send must be a new run, but the store holds the failed run as ${step.failed_run?.current}`);
+        const consumed = Object.entries(step.resume2?.handlers ?? {}).filter(([, count]) => count !== 0).map(([name]) => name);
+        assert.deepEqual(consumed, [], `${where}: no call may run on an approval the failed run consumed; on the next send ran: ${consumed.join(', ')}`);
+        assert.equal(step.resume2?.new_run, true, `${where}: a host send after the refusal must start a new run with its own id`);
+        if (script === 'recall') {
+          const { dispositions, ...recall } = step.resume2;
+          const opened = Object.entries(dispositions ?? {}).filter(([, disposition]) => !stepWanted.recall_dispositions.includes(disposition));
+          assert.deepEqual(opened, [], `${where}: a call asked for again in the new run must park for a fresh approval or be refused; got ${JSON.stringify(dispositions)}`);
+          assert.deepEqual(recall, stepWanted.recall, `${where}: approved again, the revoked call must be refused by the policy and no call may run; got ${JSON.stringify(recall)}`);
+        } else {
+          assert.deepEqual(step.resume2, stepWanted.answer, `${where}: a host send whose model answers is its own run, and completes; got ${JSON.stringify(step.resume2)}`);
+        }
+        assert.equal(typeof stepNative?.first?.class, 'string', where + ': retain the native step refusal');
+      }
       for (const id of ['task_only', 'extra_actor']) {
         const { native, ...actual } = row.legacy_child[id];
         const expected = id === 'task_only' ? { refused: false, requests: 1, child_started: true, actor_matches_parent: true } : spec.legacy_child.expected[language];
@@ -87,5 +100,5 @@ export function validateCoexistence(spec, reports) {
       }
     }
   }
-  return { languages: 3, bootOrdersPerLanguage: 6, agentsPerOrder: 3, positiveHandlers: 54, hostileRequestsRefused: 162, foreignRegistriesRefused: 54, collisionsRefused: 90, boundActorHandoffs: 54, approvalBoundaries: 18, childAuthorityRefusals: 18, childPolicyCases: 54, legacyExtraActorDivergences: 18, legacyChildPositiveControls: 18, childResumeRevocations: 18, childStepRevocations: 18, skipped: 0 };
+  return { languages: 3, bootOrdersPerLanguage: 6, agentsPerOrder: 3, positiveHandlers: 54, hostileRequestsRefused: 162, foreignRegistriesRefused: 54, collisionsRefused: 90, boundActorHandoffs: 54, approvalBoundaries: 18, childAuthorityRefusals: 18, childPolicyCases: 54, legacyExtraActorDivergences: 18, legacyChildPositiveControls: 18, childResumeRevocations: 18, childStepRevocations: 36, skipped: 0 };
 }

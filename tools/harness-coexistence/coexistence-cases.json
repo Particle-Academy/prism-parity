@@ -33,16 +33,16 @@
     "expected": {"parked_requests": 1, "parked_approvals": 1, "refused": true, "code": "call_not_authorized", "requests_after_resume": 0, "handlers_after_resume": 0, "run_status": "failed"}
   },
   "child_step_revoked": {
-    "note": "One step of a linked child asks for four calls; all are approved, and the second is revoked while parked. A host resumes the child, then resumes it again. The call before the revoked one runs once; the revoked call fails the child; no later call of the step ever runs, each is answered as not run, and no model request follows the refusal.",
+    "note": "One step of a linked child asks for four calls; all are approved, and the second is revoked while parked. The host's resume runs the call before it, fails the run at it and answers each later call as not run, with no model request. A later host send is a NEW run: the failed run's terminal event and stored status never change, and no call runs on an approval the failed run consumed. Scripted twice: the model answers, or it calls the revoked call and those after it again, which must park for a fresh approval or be refused; approved again, the revoked call is refused by the policy.",
     "calls": ["step_a", "step_b", "step_c", "step_d"], "revoked": "step_b",
     "expected": {
-      "parked_requests": 1, "parked_approvals": 4, "refused": true, "code": "call_not_authorized",
-      "handlers": {"step_a": 1, "step_b": 0, "step_c": 0, "step_d": 0},
-      "requests_after_refusal": 0, "second_resume_handlers": 0, "run_status": "failed",
-      "unrun_answers": {
-        "step_c": "Not run: an earlier call in this step was refused by the tool authorization policy, and the subagent run ended.",
-        "step_d": "Not run: an earlier call in this step was refused by the tool authorization policy, and the subagent run ended."
-      }
+      "parked_requests": 1, "parked_approvals": 4,
+      "resume1": {"refused": true, "code": "call_not_authorized", "requests": 0, "handlers": {"step_a": 1, "step_b": 0, "step_c": 0, "step_d": 0}, "run_status": "failed", "failed_run_in_store": true,
+        "unrun_answers": {"step_c": "Not run: an earlier call in this step was refused by the tool authorization policy, and the subagent run ended.", "step_d": "Not run: an earlier call in this step was refused by the tool authorization policy, and the subagent run ended."}},
+      "failed_run": {"terminal_events": ["failed"], "current": "superseded"},
+      "answer": {"new_run": true, "requests": 1, "handlers": {"step_a": 0, "step_b": 0, "step_c": 0, "step_d": 0}, "run_status": "completed", "terminal_events": ["finished"]},
+      "recall": {"new_run": true, "requests": 1, "handlers": {"step_a": 0, "step_b": 0, "step_c": 0, "step_d": 0}, "revoked_refused_by_policy": true, "handlers_through_resume3": {"step_a": 0, "step_b": 0, "step_c": 0, "step_d": 0}, "resume3_requests": 0},
+      "recall_dispositions": ["parked", "refused"]
     }
   },
   "child_policy_cases": [

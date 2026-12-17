@@ -240,44 +240,86 @@ final class CoexistenceTest extends TestCase
         $wire = null;
         $childResumeRevoked = ['parked_requests' => $parkedRequests, 'parked_approvals' => count($parkedIds), 'refused' => $resumeError !== null, 'code' => $resumeError instanceof \Prism\Harness\Contracts\HasErrorCode ? $resumeError->code() : null, 'requests_after_resume' => $resumeState['requests'] - $parkedRequests, 'handlers_after_resume' => $resumeState['handlers'] - $resumeHandlers, 'run_status' => $resumeChild()->run()['status'] ?? null, 'native' => $resumeError === null ? null : ['class' => $resumeError::class, 'message' => $resumeError->getMessage()]];
         // One step of a linked child asks for four calls, all approved; one of
-        // them is revoked while it is parked. The host resumes the child, then
-        // resumes it a second time.
-        app()->instance(PrismManager::class, new PrismManager(app()));
-        $stepSpec = $spec['child_step_revoked']; $stepState = ['granted' => true, 'requests' => 0, 'handlers' => array_fill_keys($stepSpec['calls'], 0)];
-        $stepTools = new ToolRegistry; $stepModes = new ModeRegistry([]);
-        foreach ($stepSpec['calls'] as $name) $stepTools->register((new Tool)->as($name)->for('Step probe')->using(function () use (&$stepState, $name): string { $stepState['handlers'][$name]++; return 'ran:'.$name; }));
-        $stepModes->register('step-child', ['system_prompt' => 'Work.', 'tools' => $stepSpec['calls'], 'max_steps' => 4, 'requires_approval' => $stepSpec['calls']]);
-        \Illuminate\Support\Facades\Gate::define(\Prism\Harness\Tools\ToolAuthorizer::CALL_ABILITY, function (mixed $actor, mixed $view, Tool $tool) use (&$stepState, $stepSpec): bool { return $tool->name() !== $stepSpec['revoked'] || $stepState['granted']; });
-        $stepRuntime = new \Prism\Harness\AgentRuntime($stepModes, $stepTools, new \Prism\Harness\Tools\ToolAuthorizer(app(\Illuminate\Contracts\Auth\Access\Gate::class), true), app(\Prism\Harness\Skills\SkillRegistry::class), ['provider' => 'openai', 'model' => 'synthetic-model']);
-        $stepHarness = new PrismHarness(app(\Prism\Harness\Sessions\SessionStoreManager::class), $stepRuntime, config('prism-harness'));
-        $stepOwner = new class extends \Illuminate\Database\Eloquent\Model { public function getMorphClass(): string { return 'coexistence-step-owner'; } };
-        $stepOwner->setRawAttributes(['id' => 1], true);
-        $stepActor = new stdClass;
-        $stepParent = $stepHarness->session($stepOwner, 'step-parent', $stepActor);
-        $stepDeclaration = new \Prism\Harness\Subagents\Subagent('step_child', 'Step child', 'step-child', new \Prism\Harness\Subagents\RunBudget(4));
-        // The model asks for all four calls in one step, then answers.
-        $wire = function () use (&$stepState, $stepSpec, $answer, $sayText): array {
-            return ++$stepState['requests'] === 1 ? $answer(array_map(fn (string $name): array => ['id' => 'fixture-function-'.$name, 'type' => 'function_call', 'status' => 'completed', 'arguments' => '{}', 'call_id' => 'step-'.$name, 'name' => $name], $stepSpec['calls'])) : $sayText('done');
+        // them is revoked while parked. The host's resume must fail the run at
+        // it. A later host send is a NEW run: the failed run stays failed, and
+        // no call runs on an approval the failed run consumed.
+        $stepSpec = $spec['child_step_revoked']; $stepTrace = [];
+        \Illuminate\Support\Facades\Event::listen([\Prism\Harness\Events\RunFinished::class, \Prism\Harness\Events\RunFailed::class], function (object $event) use (&$stepTrace): void {
+            // A run that stops to ask for approval has not ended.
+            if ($event instanceof \Prism\Harness\Events\RunFinished && $event->awaitingApproval) return;
+            $stepTrace[] = ['kind' => $event instanceof \Prism\Harness\Events\RunFailed ? 'failed' : 'finished', 'run' => $event->runId];
+        });
+        $stepScenario = function (string $script) use (&$wire, &$stepTrace, $stepSpec, $answer, $sayText): array {
+            app()->instance(PrismManager::class, new PrismManager(app()));
+            $calls = $stepSpec['calls']; $later = array_slice($calls, array_search($stepSpec['revoked'], $calls, true)); $unrun = array_slice($later, 1);
+            $state = ['granted' => true, 'requests' => 0, 'phase' => 'park', 'handlers' => array_fill_keys($calls, 0)];
+            $tools = new ToolRegistry; $modes = new ModeRegistry([]);
+            foreach ($calls as $name) $tools->register((new Tool)->as($name)->for('Step probe')->using(function () use (&$state, $name): string { $state['handlers'][$name]++; return 'ran:'.$name; }));
+            $modes->register('step-child', ['system_prompt' => 'Work.', 'tools' => $calls, 'max_steps' => 4, 'requires_approval' => $calls]);
+            \Illuminate\Support\Facades\Gate::define(\Prism\Harness\Tools\ToolAuthorizer::CALL_ABILITY, function (mixed $actor, mixed $view, Tool $tool) use (&$state, $stepSpec): bool { return $tool->name() !== $stepSpec['revoked'] || $state['granted']; });
+            $runtime = new \Prism\Harness\AgentRuntime($modes, $tools, new \Prism\Harness\Tools\ToolAuthorizer(app(\Illuminate\Contracts\Auth\Access\Gate::class), true), app(\Prism\Harness\Skills\SkillRegistry::class), ['provider' => 'openai', 'model' => 'synthetic-model']);
+            $harness = new PrismHarness(app(\Prism\Harness\Sessions\SessionStoreManager::class), $runtime, config('prism-harness'));
+            $owner = new class extends \Illuminate\Database\Eloquent\Model { public function getMorphClass(): string { return 'coexistence-step-owner'; } };
+            $owner->setRawAttributes(['id' => $script === 'answer' ? 1 : 2], true);
+            $actor = new stdClass;
+            $parent = $harness->session($owner, 'step-parent', $actor);
+            $declaration = new \Prism\Harness\Subagents\Subagent('step_child', 'Step child', 'step-child', new \Prism\Harness\Subagents\RunBudget(4));
+            $asks = fn (array $names, string $prefix): array => $answer(array_map(fn (string $name): array => ['id' => $prefix.$name, 'type' => 'function_call', 'status' => 'completed', 'arguments' => '{}', 'call_id' => 'fixture-call-'.$prefix.$name, 'name' => $name], $names));
+            // The model asks for all four calls in one step. On the host's
+            // second send it asks again for the revoked call and those after
+            // it, or answers.
+            $wire = function () use (&$state, $calls, $later, $asks, $sayText): array {
+                $state['requests']++;
+                if ($state['phase'] === 'park') return $asks($calls, 'step-');
+                if ($state['phase'] === 'recall') { $state['phase'] = 'recalled'; return $asks($later, 'again-'); }
+                return $sayText('done');
+            };
+            (new \Prism\Harness\Subagents\SubagentRunner($harness, $runtime))->run($declaration, $parent, \Prism\Harness\Subagents\RunContext::root('step-root', new \Prism\Harness\Subagents\RunBudget(10)), 'parent-run', 'go');
+            $child = fn () => $harness->session($owner, $declaration->scopeUnder('step-parent'), $actor);
+            $payloads = fn (): array => array_map(fn ($row): array => $row->payload, $child()->thread()->storedMessages()->get()->all());
+            $requested = fn (string $prefix): array => array_values(array_filter(array_merge(...array_map(fn (array $payload): array => $payload['tool_approval_requests'] ?? [], $payloads())), fn (array $request): bool => str_starts_with($request['tool_call_id'], $prefix)));
+            $answers = function (string $prefix) use ($payloads): array { $out = []; foreach ($payloads() as $payload) foreach ($payload['tool_results'] ?? [] as $entry) if (str_starts_with($entry['tool_call_id'], $prefix)) $out[$entry['tool_name']] = $entry['result']; return $out; };
+            $failure = fn (?Throwable $error): ?array => $error === null ? null : ['class' => $error::class, 'code' => $error instanceof \Prism\Harness\Contracts\HasErrorCode ? $error->code() : null, 'message' => $error->getMessage()];
+            $code = fn (?Throwable $error): ?string => $error instanceof \Prism\Harness\Contracts\HasErrorCode ? $error->code() : null;
+            $resume = function (array $approvals) use (&$state, &$stepTrace, $child, $runtime, $calls): array {
+                $beforeRequests = $state['requests']; $beforeHandlers = $state['handlers']; $mark = count($stepTrace); $error = null;
+                try {
+                    if ($approvals === []) $runtime->send($child(), '');
+                    else $child()->decide(array_map(fn (string $id): \Prism\Prism\ValueObjects\ToolApprovalResponse => new \Prism\Prism\ValueObjects\ToolApprovalResponse($id, true), $approvals));
+                } catch (Throwable $caught) { $error = $caught; }
+                return ['error' => $error, 'requests' => $state['requests'] - $beforeRequests, 'handlers' => array_combine($calls, array_map(fn (string $name): int => $state['handlers'][$name] - $beforeHandlers[$name], $calls)), 'slot' => $child()->run(), 'trace' => array_slice($stepTrace, $mark)];
+            };
+            $parked = $requested('step-'); $parkedRequests = $state['requests'];
+            $state['granted'] = false; $state['phase'] = 'resume';
+            $first = $resume(array_map(fn (array $request): string => $request['approval_id'], $parked));
+            $failedRun = null;
+            foreach ($first['trace'] as $entry) if ($entry['kind'] === 'failed') { $failedRun = $entry['run']; break; }
+            $firstAnswers = $answers('step-');
+            $resume1 = ['refused' => $first['error'] !== null, 'code' => $code($first['error']), 'requests' => $first['requests'], 'handlers' => $first['handlers'], 'run_status' => $first['slot']['status'] ?? null, 'failed_run_in_store' => $failedRun !== null && ($first['slot']['id'] ?? null) === $failedRun, 'unrun_answers' => array_combine($unrun, array_map(fn (string $name): mixed => $firstAnswers[$name] ?? null, $unrun))];
+            $state['phase'] = $script;
+            $second = $resume([]); $secondRun = $second['slot']['id'] ?? null;
+            $resume2 = ['new_run' => $secondRun !== null && $secondRun !== $failedRun, 'requests' => $second['requests'], 'handlers' => $second['handlers']];
+            $native = ['first' => $failure($first['error']), 'second' => $failure($second['error']), 'second_status' => $second['slot']['status'] ?? null, 'second_terminal' => array_values(array_map(fn (array $entry): string => $entry['kind'], array_filter($second['trace'], fn (array $entry): bool => $entry['run'] === $secondRun)))];
+            if ($script === 'answer') {
+                $resume2 += ['run_status' => $second['slot']['status'] ?? null, 'terminal_events' => $native['second_terminal']];
+            } else {
+                $again = $requested('again-'); $againAnswers = $answers('again-'); $dispositions = [];
+                foreach ($later as $name) {
+                    $parkedAgain = count(array_filter($again, fn (array $request): bool => $request['tool_call_id'] === 'again-'.$name)) > 0;
+                    $dispositions[$name] = str_starts_with((string) ($againAnswers[$name] ?? ''), 'ran:') ? 'ran' : ($parkedAgain ? 'parked' : (array_key_exists($name, $againAnswers) ? 'refused' : 'none'));
+                }
+                // The host approves every call the new run parked, and sends again.
+                $third = $again === [] ? null : $resume(array_map(fn (array $request): string => $request['approval_id'], $again));
+                $refusedByPolicy = ($code($second['error']) === 'call_not_authorized' && $dispositions[$stepSpec['revoked']] === 'refused') || $code($third['error'] ?? null) === 'call_not_authorized';
+                $resume2 += ['dispositions' => $dispositions, 'revoked_refused_by_policy' => $refusedByPolicy, 'handlers_through_resume3' => array_combine($calls, array_map(fn (string $name): int => $second['handlers'][$name] + ($third['handlers'][$name] ?? 0), $calls)), 'resume3_requests' => $third['requests'] ?? 0];
+                $native['third'] = $third === null ? null : ['error' => $failure($third['error']), 'status' => $third['slot']['status'] ?? null];
+            }
+            $wire = null;
+            $current = $child()->run();
+            $failedRunState = ['terminal_events' => array_values(array_map(fn (array $entry): string => $entry['kind'], array_filter($stepTrace, fn (array $entry): bool => $entry['run'] === $failedRun))), 'current' => $failedRun !== null && ($current['id'] ?? null) === $failedRun ? $current['status'] : 'superseded'];
+            return ['parked_requests' => $parkedRequests, 'parked_approvals' => count($parked), 'resume1' => $resume1, 'failed_run' => $failedRunState, 'resume2' => $resume2, 'native' => $native];
         };
-        (new \Prism\Harness\Subagents\SubagentRunner($stepHarness, $stepRuntime))->run($stepDeclaration, $stepParent, \Prism\Harness\Subagents\RunContext::root('step-root', new \Prism\Harness\Subagents\RunBudget(10)), 'parent-run', 'go');
-        $stepChild = fn () => $stepHarness->session($stepOwner, $stepDeclaration->scopeUnder('step-parent'), $stepActor);
-        $stepParked = [];
-        foreach ($stepChild()->thread()->storedMessages()->get() as $row) foreach ($row->payload['tool_approval_requests'] ?? [] as $value) $stepParked[] = $value['approval_id'];
-        $stepParkedRequests = $stepState['requests']; $stepBefore = $stepState['handlers'];
-        $stepState['granted'] = false;
-        $stepOutcome = function (Closure $resume): array { try { return ['error' => null, 'text' => $resume()->text()]; } catch (Throwable $error) { return ['error' => $error, 'text' => null]; } };
-        $stepFailure = fn (array $outcome): array => $outcome['error'] === null ? ['text' => $outcome['text']] : ['class' => $outcome['error']::class, 'code' => $outcome['error'] instanceof \Prism\Harness\Contracts\HasErrorCode ? $outcome['error']->code() : null, 'message' => $outcome['error']->getMessage()];
-        $stepFirst = $stepOutcome(fn () => $stepChild()->decide(array_map(fn (string $id): \Prism\Prism\ValueObjects\ToolApprovalResponse => new \Prism\Prism\ValueObjects\ToolApprovalResponse($id, true), $stepParked)));
-        $stepAfterFirst = $stepState['handlers']; $stepStatusAfterFirst = $stepChild()->run()['status'] ?? null;
-        $stepSecond = $stepOutcome(fn () => $stepRuntime->send($stepChild(), ''));
-        $wire = null;
-        $stepAnswers = [];
-        foreach ($stepChild()->thread()->storedMessages()->get() as $row) foreach ($row->payload['tool_results'] ?? [] as $entry) $stepAnswers[$entry['tool_name']] = $entry['result'];
-        $stepLater = array_slice($stepSpec['calls'], array_search($stepSpec['revoked'], $stepSpec['calls'], true) + 1);
-        $childStepRevoked = ['parked_requests' => $stepParkedRequests, 'parked_approvals' => count($stepParked), 'refused' => $stepFirst['error'] !== null, 'code' => $stepFirst['error'] instanceof \Prism\Harness\Contracts\HasErrorCode ? $stepFirst['error']->code() : null,
-            'handlers' => array_combine($stepSpec['calls'], array_map(fn (string $name): int => $stepState['handlers'][$name] - $stepBefore[$name], $stepSpec['calls'])), 'requests_after_refusal' => $stepState['requests'] - $stepParkedRequests,
-            'second_resume_handlers' => array_sum(array_map(fn (string $name): int => $stepState['handlers'][$name] - $stepAfterFirst[$name], $stepSpec['calls'])), 'run_status' => $stepChild()->run()['status'] ?? null,
-            'unrun_answers' => array_combine($stepLater, array_map(fn (string $name): mixed => $stepAnswers[$name] ?? null, $stepLater)), 'native' => ['first' => $stepFailure($stepFirst), 'run_status_after_first' => $stepStatusAfterFirst, 'second' => $stepFailure($stepSecond)]];
+        $childStepRevoked = ['answer' => $stepScenario('answer'), 'recall' => $stepScenario('recall')];
         file_put_contents(getenv('PRISM_COEXIST_OUTPUT'), json_encode(['order' => $order, 'agents' => $agents, 'collisions' => $collisions, 'approval' => $approval, 'child_authority' => $childAuthority, 'child_policy' => $childPolicy, 'legacy_child' => $legacyChild, 'child_resume_revoked' => $childResumeRevoked, 'child_step_revoked' => $childStepRevoked], JSON_THROW_ON_ERROR)."\n", FILE_APPEND | LOCK_EX);
     }
 }
