@@ -9203,7 +9203,6 @@
         "since": {},
         "notes": {},
         "skip": {},
-        "agrees": {},
         "global": {
           "type": "object",
           "additionalProperties": false,
@@ -9248,26 +9247,6 @@
         },
         "expected": {
           "$ref": "#/$defs/harnessAgentBindingOutcome"
-        },
-        "result": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "php",
-            "ts",
-            "py"
-          ],
-          "properties": {
-            "php": {
-              "$ref": "#/$defs/harnessAgentBindingOutcome"
-            },
-            "ts": {
-              "$ref": "#/$defs/harnessAgentBindingOutcome"
-            },
-            "py": {
-              "$ref": "#/$defs/harnessAgentBindingOutcome"
-            }
-          }
         }
       },
       "required": [
@@ -9276,15 +9255,14 @@
         "modes",
         "agents",
         "run",
-        "expected",
-        "result",
-        "agrees"
+        "expected"
       ],
       "allOf": [
         {
           "$ref": "#/$defs/securityCase"
         }
-      ]
+      ],
+      "$comment": "No result or agrees column: an outcome written beside the expectation is not a recording. A per-language result may only come back with a recorder and a provenance ledger (tools/row-provenance.mjs); until then each port checks its behaviour against expected in its own corpus test."
     },
     "harnessAgentBindingDocument": {
       "type": "object",
@@ -9407,7 +9385,6 @@
         "since": {},
         "notes": {},
         "skip": {},
-        "agrees": {},
         "policy": {},
         "tools": {
           "type": "array",
@@ -9476,26 +9453,6 @@
         },
         "expected": {
           "$ref": "#/$defs/harnessToolPolicyOutcome"
-        },
-        "result": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "php",
-            "ts",
-            "py"
-          ],
-          "properties": {
-            "php": {
-              "$ref": "#/$defs/harnessToolPolicyOutcome"
-            },
-            "ts": {
-              "$ref": "#/$defs/harnessToolPolicyOutcome"
-            },
-            "py": {
-              "$ref": "#/$defs/harnessToolPolicyOutcome"
-            }
-          }
         }
       },
       "required": [
@@ -9504,15 +9461,14 @@
         "tools",
         "calls",
         "then",
-        "expected",
-        "result",
-        "agrees"
+        "expected"
       ],
       "allOf": [
         {
           "$ref": "#/$defs/securityCase"
         }
-      ]
+      ],
+      "$comment": "No result or agrees column: an outcome written beside the expectation is not a recording. A per-language result may only come back with a recorder and a provenance ledger (tools/row-provenance.mjs); until then each port checks its behaviour against expected in its own corpus test."
     },
     "harnessToolPolicyDocument": {
       "type": "object",
@@ -10912,7 +10868,6 @@
         "since": {},
         "notes": {},
         "skip": {},
-        "agrees": {},
         "calls": {
           "type": "array",
           "minItems": 1,
@@ -10962,42 +10917,6 @@
         },
         "expected": {
           "$ref": "#/$defs/harnessApprovalPairingOutcome"
-        },
-        "result": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "php",
-            "ts",
-            "py"
-          ],
-          "properties": {
-            "php": {
-              "$ref": "#/$defs/harnessApprovalPairingOutcome"
-            },
-            "ts": {
-              "oneOf": [
-                {
-                  "$ref": "#/$defs/harnessApprovalPairingOutcome"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "The measured outcome, or null when not yet recorded by that port (0.7.0)."
-            },
-            "py": {
-              "oneOf": [
-                {
-                  "$ref": "#/$defs/harnessApprovalPairingOutcome"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "The measured outcome, or null when not yet recorded by that port (0.7.0)."
-            }
-          }
         },
         "supersede": {
           "enum": [
@@ -11126,15 +11045,14 @@
         "title",
         "calls",
         "rounds",
-        "expected",
-        "result",
-        "agrees"
+        "expected"
       ],
       "allOf": [
         {
           "$ref": "#/$defs/securityCase"
         }
-      ]
+      ],
+      "$comment": "No result or agrees column: an outcome written beside the expectation is not a recording. A per-language result may only come back with a recorder and a provenance ledger (tools/row-provenance.mjs); until then each port checks its behaviour against expected in its own corpus test."
     },
     "harnessApprovalPairingDocument": {
       "type": "object",

@@ -1,7 +1,7 @@
 {
   "suite": "harness-agent-binding",
   "schema_version": 1,
-  "corpus_version": "0.1.0",
+  "corpus_version": "0.2.0",
   "generated_by": "Hand-written expectations (G-321 E), written before any language ran. Each language's runner drives its real runtime with a fake model client and asserts the outcome equals `expected`; `result` records those measured outcomes.",
   "pins_note": "Which provider and model a run, and a subagent's child, actually request, and which delegations are refused before any request. The fake: when run.delegate is set the parent's first step calls that subagent tool with task `t`, the child answers, the parent then answers. Recorded: provider and model of the FIRST parent and FIRST child request; `refused: config` when the run is refused before any provider request.",
   "cases": [
@@ -37,34 +37,7 @@
           "model": "agent-model"
         },
         "child": null
-      },
-      "result": {
-        "php": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "agent-model"
-          },
-          "child": null
-        },
-        "ts": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "agent-model"
-          },
-          "child": null
-        },
-        "py": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "agent-model"
-          },
-          "child": null
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "hab-0002",
@@ -100,34 +73,7 @@
           "model": "mode-model"
         },
         "child": null
-      },
-      "result": {
-        "php": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "mode-model"
-          },
-          "child": null
-        },
-        "ts": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "mode-model"
-          },
-          "child": null
-        },
-        "py": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "mode-model"
-          },
-          "child": null
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "hab-0003",
@@ -164,34 +110,7 @@
           "model": "agent-model"
         },
         "child": null
-      },
-      "result": {
-        "php": {
-          "refused": null,
-          "parent": {
-            "provider": "custom-cheap",
-            "model": "agent-model"
-          },
-          "child": null
-        },
-        "ts": {
-          "refused": null,
-          "parent": {
-            "provider": "custom-cheap",
-            "model": "agent-model"
-          },
-          "child": null
-        },
-        "py": {
-          "refused": null,
-          "parent": {
-            "provider": "custom-cheap",
-            "model": "agent-model"
-          },
-          "child": null
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "hab-0004",
@@ -227,34 +146,7 @@
           "model": "session-model"
         },
         "child": null
-      },
-      "result": {
-        "php": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "session-model"
-          },
-          "child": null
-        },
-        "ts": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "session-model"
-          },
-          "child": null
-        },
-        "py": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "session-model"
-          },
-          "child": null
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "hab-0005",
@@ -285,34 +177,7 @@
           "model": "mode-model"
         },
         "child": null
-      },
-      "result": {
-        "php": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "mode-model"
-          },
-          "child": null
-        },
-        "ts": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "mode-model"
-          },
-          "child": null
-        },
-        "py": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "mode-model"
-          },
-          "child": null
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "hab-0006",
@@ -359,43 +224,7 @@
           "provider": "custom-cheap",
           "model": "cheap-model"
         }
-      },
-      "result": {
-        "php": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "opus-like"
-          },
-          "child": {
-            "provider": "custom-cheap",
-            "model": "cheap-model"
-          }
-        },
-        "ts": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "opus-like"
-          },
-          "child": {
-            "provider": "custom-cheap",
-            "model": "cheap-model"
-          }
-        },
-        "py": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "opus-like"
-          },
-          "child": {
-            "provider": "custom-cheap",
-            "model": "cheap-model"
-          }
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "hab-0007",
@@ -442,43 +271,7 @@
           "provider": "anthropic",
           "model": "research-model"
         }
-      },
-      "result": {
-        "php": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "opus-like"
-          },
-          "child": {
-            "provider": "anthropic",
-            "model": "research-model"
-          }
-        },
-        "ts": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "opus-like"
-          },
-          "child": {
-            "provider": "anthropic",
-            "model": "research-model"
-          }
-        },
-        "py": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "opus-like"
-          },
-          "child": {
-            "provider": "anthropic",
-            "model": "research-model"
-          }
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "hab-0008",
@@ -523,43 +316,7 @@
           "provider": "anthropic",
           "model": "opus-like"
         }
-      },
-      "result": {
-        "php": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "opus-like"
-          },
-          "child": {
-            "provider": "anthropic",
-            "model": "opus-like"
-          }
-        },
-        "ts": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "opus-like"
-          },
-          "child": {
-            "provider": "anthropic",
-            "model": "opus-like"
-          }
-        },
-        "py": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "opus-like"
-          },
-          "child": {
-            "provider": "anthropic",
-            "model": "opus-like"
-          }
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "hab-0009",
@@ -603,43 +360,7 @@
           "provider": "anthropic",
           "model": "agent-model"
         }
-      },
-      "result": {
-        "php": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "agent-model"
-          },
-          "child": {
-            "provider": "anthropic",
-            "model": "agent-model"
-          }
-        },
-        "ts": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "agent-model"
-          },
-          "child": {
-            "provider": "anthropic",
-            "model": "agent-model"
-          }
-        },
-        "py": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "agent-model"
-          },
-          "child": {
-            "provider": "anthropic",
-            "model": "agent-model"
-          }
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "hab-0010",
@@ -683,43 +404,7 @@
           "provider": "anthropic",
           "model": "agent-model"
         }
-      },
-      "result": {
-        "php": {
-          "refused": null,
-          "parent": {
-            "provider": "custom-cheap",
-            "model": "session-model"
-          },
-          "child": {
-            "provider": "anthropic",
-            "model": "agent-model"
-          }
-        },
-        "ts": {
-          "refused": null,
-          "parent": {
-            "provider": "custom-cheap",
-            "model": "session-model"
-          },
-          "child": {
-            "provider": "anthropic",
-            "model": "agent-model"
-          }
-        },
-        "py": {
-          "refused": null,
-          "parent": {
-            "provider": "custom-cheap",
-            "model": "session-model"
-          },
-          "child": {
-            "provider": "anthropic",
-            "model": "agent-model"
-          }
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "hab-0011",
@@ -765,43 +450,7 @@
           "provider": "anthropic",
           "model": "session-model"
         }
-      },
-      "result": {
-        "php": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "session-model"
-          },
-          "child": {
-            "provider": "anthropic",
-            "model": "session-model"
-          }
-        },
-        "ts": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "session-model"
-          },
-          "child": {
-            "provider": "anthropic",
-            "model": "session-model"
-          }
-        },
-        "py": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "session-model"
-          },
-          "child": {
-            "provider": "anthropic",
-            "model": "session-model"
-          }
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "hab-0012",
@@ -847,43 +496,7 @@
           "provider": "anthropic",
           "model": "cheap-model"
         }
-      },
-      "result": {
-        "php": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "agent-model"
-          },
-          "child": {
-            "provider": "anthropic",
-            "model": "cheap-model"
-          }
-        },
-        "ts": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "agent-model"
-          },
-          "child": {
-            "provider": "anthropic",
-            "model": "cheap-model"
-          }
-        },
-        "py": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "agent-model"
-          },
-          "child": {
-            "provider": "anthropic",
-            "model": "cheap-model"
-          }
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "hab-0013",
@@ -938,43 +551,7 @@
           "provider": "custom-cheap",
           "model": "researcher-model"
         }
-      },
-      "result": {
-        "php": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "opus-like"
-          },
-          "child": {
-            "provider": "custom-cheap",
-            "model": "researcher-model"
-          }
-        },
-        "ts": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "opus-like"
-          },
-          "child": {
-            "provider": "custom-cheap",
-            "model": "researcher-model"
-          }
-        },
-        "py": {
-          "refused": null,
-          "parent": {
-            "provider": "anthropic",
-            "model": "opus-like"
-          },
-          "child": {
-            "provider": "custom-cheap",
-            "model": "researcher-model"
-          }
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "hab-0014",
@@ -1018,25 +595,7 @@
         "refused": "config",
         "parent": null,
         "child": null
-      },
-      "result": {
-        "php": {
-          "refused": "config",
-          "parent": null,
-          "child": null
-        },
-        "ts": {
-          "refused": "config",
-          "parent": null,
-          "child": null
-        },
-        "py": {
-          "refused": "config",
-          "parent": null,
-          "child": null
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "hab-0015",
@@ -1083,25 +642,7 @@
         "refused": "config",
         "parent": null,
         "child": null
-      },
-      "result": {
-        "php": {
-          "refused": "config",
-          "parent": null,
-          "child": null
-        },
-        "ts": {
-          "refused": "config",
-          "parent": null,
-          "child": null
-        },
-        "py": {
-          "refused": "config",
-          "parent": null,
-          "child": null
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "hab-0016",
@@ -1148,25 +689,7 @@
         "refused": "config",
         "parent": null,
         "child": null
-      },
-      "result": {
-        "php": {
-          "refused": "config",
-          "parent": null,
-          "child": null
-        },
-        "ts": {
-          "refused": "config",
-          "parent": null,
-          "child": null
-        },
-        "py": {
-          "refused": "config",
-          "parent": null,
-          "child": null
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "hab-0017",
@@ -1213,25 +736,7 @@
         "refused": "config",
         "parent": null,
         "child": null
-      },
-      "result": {
-        "php": {
-          "refused": "config",
-          "parent": null,
-          "child": null
-        },
-        "ts": {
-          "refused": "config",
-          "parent": null,
-          "child": null
-        },
-        "py": {
-          "refused": "config",
-          "parent": null,
-          "child": null
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "hab-0018",
@@ -1278,25 +783,7 @@
         "refused": "config",
         "parent": null,
         "child": null
-      },
-      "result": {
-        "php": {
-          "refused": "config",
-          "parent": null,
-          "child": null
-        },
-        "ts": {
-          "refused": "config",
-          "parent": null,
-          "child": null
-        },
-        "py": {
-          "refused": "config",
-          "parent": null,
-          "child": null
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "hab-0019",
@@ -1343,25 +830,7 @@
         "refused": "config",
         "parent": null,
         "child": null
-      },
-      "result": {
-        "php": {
-          "refused": "config",
-          "parent": null,
-          "child": null
-        },
-        "ts": {
-          "refused": "config",
-          "parent": null,
-          "child": null
-        },
-        "py": {
-          "refused": "config",
-          "parent": null,
-          "child": null
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "hab-0020",
@@ -1408,25 +877,7 @@
         "refused": "config",
         "parent": null,
         "child": null
-      },
-      "result": {
-        "php": {
-          "refused": "config",
-          "parent": null,
-          "child": null
-        },
-        "ts": {
-          "refused": "config",
-          "parent": null,
-          "child": null
-        },
-        "py": {
-          "refused": "config",
-          "parent": null,
-          "child": null
-        }
-      },
-      "agrees": true
+      }
     }
   ]
 }
