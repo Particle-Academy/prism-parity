@@ -19,7 +19,9 @@ const harness = await import(pathToFileURL(join(harnessRoot, 'dist', 'index.js')
 // endedByStartRow and pairStepApprovals live in the thread-rows module, not the package index.
 const rowsModule = await import(pathToFileURL(join(harnessRoot, 'dist', 'thread-rows.js')).href);
 const threadModule = await import(pathToFileURL(join(harnessRoot, 'dist', 'thread.js')).href);
-const m = { ...harness, ...rowsModule, readerRows: threadModule.readerRows };
+// usableArguments (0.9.0, model_call) lives in the tool-arguments module.
+const argumentsModule = await import(pathToFileURL(join(harnessRoot, 'dist', 'tool-arguments.js')).href);
+const m = { ...harness, ...rowsModule, readerRows: threadModule.readerRows, usableArguments: argumentsModule.usableArguments };
 
 const check = process.argv.includes('--check');
 const path = join(root, 'suites', 'harness-thread-rows', 'cases.json');
@@ -85,23 +87,37 @@ export function rowsFor(testCase, m) {
     return [m.startedRow({ id: input.tool_call_id, name: input.tool_name }, input.approval_id, input.position)];
   }
 
+  if (input.write === 'model_call') {
+    // 0.9.0 (G-472): as the runtime records a model call: the call as core
+    // decoded it ({} when refused), a refused call marked, then the row stored
+    // as what ran; then core's own decision: whether it runs, and with what.
+    const usable = m.usableArguments(input.arguments);
+    const row = m.assistantRow('', [{ id: input.id, name: input.tool, arguments: usable ?? {}, resultId: input.result_id }], {
+      output_items: [{ id: input.id, type: 'function_call', status: 'completed', arguments: input.arguments, call_id: input.result_id, name: input.tool }],
+    });
+    if (usable === null) row.tool_calls = row.tool_calls.map(m.unusableCallRecord);
+    return [m.storedAsRun(row), { runs: usable !== null, runs_with: usable }];
+  }
+
   if (input.write === 'assistant') {
     const bind = (row) => (input.bind === true ? m.withBoundRequests(row) : row);
-    return [
-      bind(m.assistantRow(
-        input.content,
-        input.tool_calls.map((call) => ({
-          id: call.id,
-          name: call.name,
-          arguments: call.arguments,
-          resultId: call.result_id ?? null,
-          reasoningId: call.reasoning_id ?? null,
-          reasoningSummary: call.reasoning_summary ?? null,
-        })),
-        input.additional_content,
-        input.approval_requests,
-      )),
-    ];
+    const row = m.assistantRow(
+      input.content,
+      input.tool_calls.map((call) => ({
+        id: call.id,
+        name: call.name,
+        arguments: typeof call.arguments === 'string' ? {} : call.arguments,
+        resultId: call.result_id ?? null,
+        reasoningId: call.reasoning_id ?? null,
+        reasoningSummary: call.reasoning_summary ?? null,
+      })),
+      input.additional_content,
+      input.approval_requests,
+    );
+    // 0.9.0 (G-503): a host call's arguments may be its raw text, passed
+    // through; the row is then the step as Thread.record() STORES it.
+    row.tool_calls = row.tool_calls.map((call, at) => (typeof input.tool_calls[at].arguments === 'string' ? { ...call, arguments: input.tool_calls[at].arguments } : call));
+    return [bind(m.storedAsRun(row))];
   }
 
   return [

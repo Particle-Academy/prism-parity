@@ -4583,10 +4583,10 @@
       },
       "rows": {
         "php": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"fc_1\",\"name\":\"clock\",\"arguments\":{},\"result_id\":\"call_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"output_items\":[{\"id\":\"fc_1\",\"type\":\"function_call\",\"status\":\"completed\",\"arguments\":\"{}\",\"call_id\":\"call_1\",\"name\":\"clock\"}]},\"tool_approval_requests\":[]},{\"runs\":true,\"runs_with\":{}}]",
-        "ts": null,
+        "ts": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"fc_1\",\"name\":\"clock\",\"arguments\":{},\"result_id\":\"call_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"output_items\":[{\"id\":\"fc_1\",\"type\":\"function_call\",\"status\":\"completed\",\"arguments\":\"{}\",\"call_id\":\"call_1\",\"name\":\"clock\"}]},\"tool_approval_requests\":[]},{\"runs\":true,\"runs_with\":{}}]",
         "py": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"fc_1\",\"name\":\"clock\",\"arguments\":{},\"result_id\":\"call_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"output_items\":[{\"id\":\"fc_1\",\"type\":\"function_call\",\"status\":\"completed\",\"arguments\":\"{}\",\"call_id\":\"call_1\",\"name\":\"clock\"}]},\"tool_approval_requests\":[]},{\"runs\":true,\"runs_with\":{}}]"
       },
-      "agrees": false,
+      "agrees": true,
       "notes": "G-472, coordinator ruling: the stored record agrees with what ran. A call core ACCEPTS is stored as the object it runs with (its decoded object, container types kept; no arguments is {}), and its provider item carries that object encoded; a call core REFUSES is stored as \"]\" with arguments_malformed: true, its provider item carrying the marker, and it never runs. The second row is core's own decision: `runs`, and `runs_with`, the object the handler gets (null when it does not run). The input names the call and its OpenAI function_call item, both carrying the raw text as the provider sent it. Which texts run with {} is core's rule and is the same in every language (\"0\" runs today; refusing it is G-491)."
     },
     {
@@ -4602,10 +4602,10 @@
       },
       "rows": {
         "php": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"fc_1\",\"name\":\"clock\",\"arguments\":\"]\",\"arguments_malformed\":true,\"result_id\":\"call_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"output_items\":[{\"id\":\"fc_1\",\"type\":\"function_call\",\"status\":\"completed\",\"arguments\":\"]\",\"call_id\":\"call_1\",\"name\":\"clock\"}]},\"tool_approval_requests\":[]},{\"runs\":false,\"runs_with\":null}]",
-        "ts": null,
+        "ts": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"fc_1\",\"name\":\"clock\",\"arguments\":\"]\",\"arguments_malformed\":true,\"result_id\":\"call_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"output_items\":[{\"id\":\"fc_1\",\"type\":\"function_call\",\"status\":\"completed\",\"arguments\":\"]\",\"call_id\":\"call_1\",\"name\":\"clock\"}]},\"tool_approval_requests\":[]},{\"runs\":false,\"runs_with\":null}]",
         "py": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"fc_1\",\"name\":\"clock\",\"arguments\":\"]\",\"arguments_malformed\":true,\"result_id\":\"call_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"output_items\":[{\"id\":\"fc_1\",\"type\":\"function_call\",\"status\":\"completed\",\"arguments\":\"]\",\"call_id\":\"call_1\",\"name\":\"clock\"}]},\"tool_approval_requests\":[]},{\"runs\":false,\"runs_with\":null}]"
       },
-      "agrees": false,
+      "agrees": true,
       "notes": "G-472, coordinator ruling: the stored record agrees with what ran. A call core ACCEPTS is stored as the object it runs with (its decoded object, container types kept; no arguments is {}), and its provider item carries that object encoded; a call core REFUSES is stored as \"]\" with arguments_malformed: true, its provider item carrying the marker, and it never runs. The second row is core's own decision: `runs`, and `runs_with`, the object the handler gets (null when it does not run). The input names the call and its OpenAI function_call item, both carrying the raw text as the provider sent it. Which texts run with {} is core's rule and is the same in every language (\"0\" runs today; refusing it is G-491)."
     },
     {
@@ -4621,10 +4621,10 @@
       },
       "rows": {
         "php": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"fc_1\",\"name\":\"clock\",\"arguments\":{},\"result_id\":\"call_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"output_items\":[{\"id\":\"fc_1\",\"type\":\"function_call\",\"status\":\"completed\",\"arguments\":\"{}\",\"call_id\":\"call_1\",\"name\":\"clock\"}]},\"tool_approval_requests\":[]},{\"runs\":true,\"runs_with\":{}}]",
-        "ts": null,
+        "ts": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"fc_1\",\"name\":\"clock\",\"arguments\":{},\"result_id\":\"call_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"output_items\":[{\"id\":\"fc_1\",\"type\":\"function_call\",\"status\":\"completed\",\"arguments\":\"{}\",\"call_id\":\"call_1\",\"name\":\"clock\"}]},\"tool_approval_requests\":[]},{\"runs\":true,\"runs_with\":{}}]",
         "py": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"fc_1\",\"name\":\"clock\",\"arguments\":{},\"result_id\":\"call_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"output_items\":[{\"id\":\"fc_1\",\"type\":\"function_call\",\"status\":\"completed\",\"arguments\":\"{}\",\"call_id\":\"call_1\",\"name\":\"clock\"}]},\"tool_approval_requests\":[]},{\"runs\":true,\"runs_with\":{}}]"
       },
-      "agrees": false,
+      "agrees": true,
       "notes": "G-472, coordinator ruling: the stored record agrees with what ran. A call core ACCEPTS is stored as the object it runs with (its decoded object, container types kept; no arguments is {}), and its provider item carries that object encoded; a call core REFUSES is stored as \"]\" with arguments_malformed: true, its provider item carrying the marker, and it never runs. The second row is core's own decision: `runs`, and `runs_with`, the object the handler gets (null when it does not run). The input names the call and its OpenAI function_call item, both carrying the raw text as the provider sent it. Which texts run with {} is core's rule and is the same in every language (\"0\" runs today; refusing it is G-491)."
     },
     {
@@ -4640,10 +4640,10 @@
       },
       "rows": {
         "php": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"fc_1\",\"name\":\"clock\",\"arguments\":{},\"result_id\":\"call_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"output_items\":[{\"id\":\"fc_1\",\"type\":\"function_call\",\"status\":\"completed\",\"arguments\":\"{}\",\"call_id\":\"call_1\",\"name\":\"clock\"}]},\"tool_approval_requests\":[]},{\"runs\":true,\"runs_with\":{}}]",
-        "ts": null,
+        "ts": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"fc_1\",\"name\":\"clock\",\"arguments\":{},\"result_id\":\"call_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"output_items\":[{\"id\":\"fc_1\",\"type\":\"function_call\",\"status\":\"completed\",\"arguments\":\"{}\",\"call_id\":\"call_1\",\"name\":\"clock\"}]},\"tool_approval_requests\":[]},{\"runs\":true,\"runs_with\":{}}]",
         "py": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"fc_1\",\"name\":\"clock\",\"arguments\":{},\"result_id\":\"call_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"output_items\":[{\"id\":\"fc_1\",\"type\":\"function_call\",\"status\":\"completed\",\"arguments\":\"{}\",\"call_id\":\"call_1\",\"name\":\"clock\"}]},\"tool_approval_requests\":[]},{\"runs\":true,\"runs_with\":{}}]"
       },
-      "agrees": false,
+      "agrees": true,
       "notes": "G-472, coordinator ruling: the stored record agrees with what ran. A call core ACCEPTS is stored as the object it runs with (its decoded object, container types kept; no arguments is {}), and its provider item carries that object encoded; a call core REFUSES is stored as \"]\" with arguments_malformed: true, its provider item carrying the marker, and it never runs. The second row is core's own decision: `runs`, and `runs_with`, the object the handler gets (null when it does not run). The input names the call and its OpenAI function_call item, both carrying the raw text as the provider sent it. Which texts run with {} is core's rule and is the same in every language (\"0\" runs today; refusing it is G-491)."
     },
     {
@@ -4659,10 +4659,10 @@
       },
       "rows": {
         "php": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"fc_1\",\"name\":\"clock\",\"arguments\":{},\"result_id\":\"call_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"output_items\":[{\"id\":\"fc_1\",\"type\":\"function_call\",\"status\":\"completed\",\"arguments\":\"{}\",\"call_id\":\"call_1\",\"name\":\"clock\"}]},\"tool_approval_requests\":[]},{\"runs\":true,\"runs_with\":{}}]",
-        "ts": null,
+        "ts": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"fc_1\",\"name\":\"clock\",\"arguments\":{},\"result_id\":\"call_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"output_items\":[{\"id\":\"fc_1\",\"type\":\"function_call\",\"status\":\"completed\",\"arguments\":\"{}\",\"call_id\":\"call_1\",\"name\":\"clock\"}]},\"tool_approval_requests\":[]},{\"runs\":true,\"runs_with\":{}}]",
         "py": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"fc_1\",\"name\":\"clock\",\"arguments\":{},\"result_id\":\"call_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"output_items\":[{\"id\":\"fc_1\",\"type\":\"function_call\",\"status\":\"completed\",\"arguments\":\"{}\",\"call_id\":\"call_1\",\"name\":\"clock\"}]},\"tool_approval_requests\":[]},{\"runs\":true,\"runs_with\":{}}]"
       },
-      "agrees": false,
+      "agrees": true,
       "notes": "G-472, coordinator ruling: the stored record agrees with what ran. A call core ACCEPTS is stored as the object it runs with (its decoded object, container types kept; no arguments is {}), and its provider item carries that object encoded; a call core REFUSES is stored as \"]\" with arguments_malformed: true, its provider item carrying the marker, and it never runs. The second row is core's own decision: `runs`, and `runs_with`, the object the handler gets (null when it does not run). The input names the call and its OpenAI function_call item, both carrying the raw text as the provider sent it. Which texts run with {} is core's rule and is the same in every language (\"0\" runs today; refusing it is G-491)."
     },
     {
@@ -4678,10 +4678,10 @@
       },
       "rows": {
         "php": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"fc_1\",\"name\":\"clock\",\"arguments\":{},\"result_id\":\"call_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"output_items\":[{\"id\":\"fc_1\",\"type\":\"function_call\",\"status\":\"completed\",\"arguments\":\"{}\",\"call_id\":\"call_1\",\"name\":\"clock\"}]},\"tool_approval_requests\":[]},{\"runs\":true,\"runs_with\":{}}]",
-        "ts": null,
+        "ts": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"fc_1\",\"name\":\"clock\",\"arguments\":{},\"result_id\":\"call_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"output_items\":[{\"id\":\"fc_1\",\"type\":\"function_call\",\"status\":\"completed\",\"arguments\":\"{}\",\"call_id\":\"call_1\",\"name\":\"clock\"}]},\"tool_approval_requests\":[]},{\"runs\":true,\"runs_with\":{}}]",
         "py": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"fc_1\",\"name\":\"clock\",\"arguments\":{},\"result_id\":\"call_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"output_items\":[{\"id\":\"fc_1\",\"type\":\"function_call\",\"status\":\"completed\",\"arguments\":\"{}\",\"call_id\":\"call_1\",\"name\":\"clock\"}]},\"tool_approval_requests\":[]},{\"runs\":true,\"runs_with\":{}}]"
       },
-      "agrees": false,
+      "agrees": true,
       "notes": "G-472, coordinator ruling: the stored record agrees with what ran. A call core ACCEPTS is stored as the object it runs with (its decoded object, container types kept; no arguments is {}), and its provider item carries that object encoded; a call core REFUSES is stored as \"]\" with arguments_malformed: true, its provider item carrying the marker, and it never runs. The second row is core's own decision: `runs`, and `runs_with`, the object the handler gets (null when it does not run). The input names the call and its OpenAI function_call item, both carrying the raw text as the provider sent it. Which texts run with {} is core's rule and is the same in every language (\"0\" runs today; refusing it is G-491)."
     },
     {
@@ -4697,10 +4697,10 @@
       },
       "rows": {
         "php": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"fc_1\",\"name\":\"clock\",\"arguments\":\"]\",\"arguments_malformed\":true,\"result_id\":\"call_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"output_items\":[{\"id\":\"fc_1\",\"type\":\"function_call\",\"status\":\"completed\",\"arguments\":\"]\",\"call_id\":\"call_1\",\"name\":\"clock\"}]},\"tool_approval_requests\":[]},{\"runs\":false,\"runs_with\":null}]",
-        "ts": null,
+        "ts": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"fc_1\",\"name\":\"clock\",\"arguments\":\"]\",\"arguments_malformed\":true,\"result_id\":\"call_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"output_items\":[{\"id\":\"fc_1\",\"type\":\"function_call\",\"status\":\"completed\",\"arguments\":\"]\",\"call_id\":\"call_1\",\"name\":\"clock\"}]},\"tool_approval_requests\":[]},{\"runs\":false,\"runs_with\":null}]",
         "py": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"fc_1\",\"name\":\"clock\",\"arguments\":\"]\",\"arguments_malformed\":true,\"result_id\":\"call_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"output_items\":[{\"id\":\"fc_1\",\"type\":\"function_call\",\"status\":\"completed\",\"arguments\":\"]\",\"call_id\":\"call_1\",\"name\":\"clock\"}]},\"tool_approval_requests\":[]},{\"runs\":false,\"runs_with\":null}]"
       },
-      "agrees": false,
+      "agrees": true,
       "notes": "G-472, coordinator ruling: the stored record agrees with what ran. A call core ACCEPTS is stored as the object it runs with (its decoded object, container types kept; no arguments is {}), and its provider item carries that object encoded; a call core REFUSES is stored as \"]\" with arguments_malformed: true, its provider item carrying the marker, and it never runs. The second row is core's own decision: `runs`, and `runs_with`, the object the handler gets (null when it does not run). The input names the call and its OpenAI function_call item, both carrying the raw text as the provider sent it. Which texts run with {} is core's rule and is the same in every language (\"0\" runs today; refusing it is G-491)."
     },
     {
@@ -4716,10 +4716,10 @@
       },
       "rows": {
         "php": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"fc_1\",\"name\":\"clock\",\"arguments\":\"]\",\"arguments_malformed\":true,\"result_id\":\"call_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"output_items\":[{\"id\":\"fc_1\",\"type\":\"function_call\",\"status\":\"completed\",\"arguments\":\"]\",\"call_id\":\"call_1\",\"name\":\"clock\"}]},\"tool_approval_requests\":[]},{\"runs\":false,\"runs_with\":null}]",
-        "ts": null,
+        "ts": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"fc_1\",\"name\":\"clock\",\"arguments\":\"]\",\"arguments_malformed\":true,\"result_id\":\"call_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"output_items\":[{\"id\":\"fc_1\",\"type\":\"function_call\",\"status\":\"completed\",\"arguments\":\"]\",\"call_id\":\"call_1\",\"name\":\"clock\"}]},\"tool_approval_requests\":[]},{\"runs\":false,\"runs_with\":null}]",
         "py": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"fc_1\",\"name\":\"clock\",\"arguments\":\"]\",\"arguments_malformed\":true,\"result_id\":\"call_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"output_items\":[{\"id\":\"fc_1\",\"type\":\"function_call\",\"status\":\"completed\",\"arguments\":\"]\",\"call_id\":\"call_1\",\"name\":\"clock\"}]},\"tool_approval_requests\":[]},{\"runs\":false,\"runs_with\":null}]"
       },
-      "agrees": false,
+      "agrees": true,
       "notes": "G-472, coordinator ruling: the stored record agrees with what ran. A call core ACCEPTS is stored as the object it runs with (its decoded object, container types kept; no arguments is {}), and its provider item carries that object encoded; a call core REFUSES is stored as \"]\" with arguments_malformed: true, its provider item carrying the marker, and it never runs. The second row is core's own decision: `runs`, and `runs_with`, the object the handler gets (null when it does not run). The input names the call and its OpenAI function_call item, both carrying the raw text as the provider sent it. Which texts run with {} is core's rule and is the same in every language (\"0\" runs today; refusing it is G-491)."
     },
     {
@@ -4809,10 +4809,10 @@
       ],
       "rows": {
         "php": "[{\"type\":\"user\",\"content\":\"What time is it?\",\"additional_content\":[],\"additional_attributes\":[]},{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"c1\",\"name\":\"clock\",\"arguments\":{},\"result_id\":null,\"reasoning_id\":null,\"reasoning_summary\":null},{\"id\":\"c2\",\"name\":\"clock\",\"arguments\":{},\"result_id\":null,\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{},\"tool_approval_requests\":[]},{\"type\":\"tool_result\",\"tool_results\":[{\"tool_call_id\":\"c1\",\"tool_name\":\"clock\",\"args\":{},\"result\":\"noon\",\"tool_call_result_id\":null,\"artifacts\":[]},{\"tool_call_id\":\"c2\",\"tool_name\":\"clock\",\"args\":{},\"result\":\"noon\",\"tool_call_result_id\":null,\"artifacts\":[]}],\"tool_approval_responses\":[]}]",
-        "ts": null,
+        "ts": "[{\"type\":\"user\",\"content\":\"What time is it?\",\"additional_content\":[],\"additional_attributes\":[]},{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"c1\",\"name\":\"clock\",\"arguments\":{},\"result_id\":null,\"reasoning_id\":null,\"reasoning_summary\":null},{\"id\":\"c2\",\"name\":\"clock\",\"arguments\":{},\"result_id\":null,\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{},\"tool_approval_requests\":[]},{\"type\":\"tool_result\",\"tool_results\":[{\"tool_call_id\":\"c1\",\"tool_name\":\"clock\",\"args\":{},\"result\":\"noon\",\"tool_call_result_id\":null,\"artifacts\":[]},{\"tool_call_id\":\"c2\",\"tool_name\":\"clock\",\"args\":{},\"result\":\"noon\",\"tool_call_result_id\":null,\"artifacts\":[]}],\"tool_approval_responses\":[]}]",
         "py": "[{\"type\":\"user\",\"content\":\"What time is it?\",\"additional_content\":[],\"additional_attributes\":[]},{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"c1\",\"name\":\"clock\",\"arguments\":{},\"result_id\":null,\"reasoning_id\":null,\"reasoning_summary\":null},{\"id\":\"c2\",\"name\":\"clock\",\"arguments\":{},\"result_id\":null,\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{},\"tool_approval_requests\":[]},{\"type\":\"tool_result\",\"tool_results\":[{\"tool_call_id\":\"c1\",\"tool_name\":\"clock\",\"args\":{},\"result\":\"noon\",\"tool_call_result_id\":null,\"artifacts\":[]},{\"tool_call_id\":\"c2\",\"tool_name\":\"clock\",\"args\":{},\"result\":\"noon\",\"tool_call_result_id\":null,\"artifacts\":[]}],\"tool_approval_responses\":[]}]"
       },
-      "agrees": false,
+      "agrees": true,
       "notes": "G-472, coordinator ruling (keying). Rows an earlier build stored keep the raw text the model sent (\"0\", \"null\"), which core runs with no arguments. A stored call is keyed as what core runs it with, so both are the key {} and the host step that re-carries them as {} is a copy: no row, and each id is sent once. Text core refuses stays keyed by its raw value (thr-0055)."
     },
     {
@@ -4854,7 +4854,7 @@
       },
       "rows": {
         "php": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"fc_1\",\"name\":\"clock\",\"arguments\":\"]\",\"arguments_malformed\":true,\"result_id\":\"call_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"output_items\":[{\"id\":\"fc_1\",\"type\":\"Function_Call\",\"status\":\"completed\",\"call_id\":\"call_1\",\"name\":\"clock\",\"arguments\":\"]\",\"input\":\"]\"},{\"id\":\"ctc_other\",\"type\":\"custom_tool_call\",\"call_id\":\"call_other\",\"name\":\"grammar\",\"input\":\"free text kept { [ as written\"}]},\"tool_approval_requests\":[]}]",
-        "ts": null,
+        "ts": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"fc_1\",\"name\":\"clock\",\"arguments\":\"]\",\"arguments_malformed\":true,\"result_id\":\"call_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"output_items\":[{\"id\":\"fc_1\",\"type\":\"Function_Call\",\"status\":\"completed\",\"call_id\":\"call_1\",\"name\":\"clock\",\"arguments\":\"]\",\"input\":\"]\"},{\"id\":\"ctc_other\",\"type\":\"custom_tool_call\",\"call_id\":\"call_other\",\"name\":\"grammar\",\"input\":\"free text kept { [ as written\"}]},\"tool_approval_requests\":[]}]",
         "py": null
       },
       "agrees": false,
@@ -4894,7 +4894,7 @@
       },
       "rows": {
         "php": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"toolu_1\",\"name\":\"clock\",\"arguments\":\"]\",\"arguments_malformed\":true,\"result_id\":\"toolu_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"content_blocks\":[{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"clock\",\"input\":\"]\",\"arguments\":\"]\",\"function\":{\"name\":\"clock\",\"arguments\":\"]\"}}]},\"tool_approval_requests\":[]}]",
-        "ts": null,
+        "ts": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"toolu_1\",\"name\":\"clock\",\"arguments\":\"]\",\"arguments_malformed\":true,\"result_id\":\"toolu_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"content_blocks\":[{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"clock\",\"input\":\"]\",\"arguments\":\"]\",\"function\":{\"name\":\"clock\",\"arguments\":\"]\"}}]},\"tool_approval_requests\":[]}]",
         "py": null
       },
       "agrees": false,
@@ -4946,7 +4946,7 @@
       },
       "rows": {
         "php": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"fc_1\",\"name\":\"clock\",\"arguments\":\"]\",\"arguments_malformed\":true,\"result_id\":\"call_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"output_items\":[{\"id\":\"fc_1\",\"type\":\"function_call\",\"status\":\"completed\",\"call_id\":\"call_1\",\"name\":\"clock\",\"arguments\":\"]\"},{\"id\":\"ctc_1\",\"type\":\"custom_tool_call\",\"status\":\"completed\",\"call_id\":\"call_1\",\"name\":\"clock\",\"input\":\"]\"},{\"id\":\"ctc_other\",\"type\":\"custom_tool_call\",\"call_id\":\"call_other\",\"name\":\"grammar\",\"input\":\"free text kept { [ as written\"}]},\"tool_approval_requests\":[]}]",
-        "ts": null,
+        "ts": "[{\"type\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"id\":\"fc_1\",\"name\":\"clock\",\"arguments\":\"]\",\"arguments_malformed\":true,\"result_id\":\"call_1\",\"reasoning_id\":null,\"reasoning_summary\":null}],\"additional_content\":{\"output_items\":[{\"id\":\"fc_1\",\"type\":\"function_call\",\"status\":\"completed\",\"call_id\":\"call_1\",\"name\":\"clock\",\"arguments\":\"]\"},{\"id\":\"ctc_1\",\"type\":\"custom_tool_call\",\"status\":\"completed\",\"call_id\":\"call_1\",\"name\":\"clock\",\"input\":\"]\"},{\"id\":\"ctc_other\",\"type\":\"custom_tool_call\",\"call_id\":\"call_other\",\"name\":\"grammar\",\"input\":\"free text kept { [ as written\"}]},\"tool_approval_requests\":[]}]",
         "py": null
       },
       "agrees": false,
