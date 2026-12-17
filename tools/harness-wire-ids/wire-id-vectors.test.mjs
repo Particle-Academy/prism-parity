@@ -10,6 +10,24 @@ const sending = vectors.vectors.filter(entry => entry.expected.sent);
 
 const sentIds = sent => sent.flatMap(message => message.role === 'assistant' ? message.tool_calls.flatMap(call => [call.id, ...(call.call_id ? [call.call_id] : [])]) : []);
 
+// A step's results in call order, as the notes state it: for an id whose calls
+// all have different names, and whose results each carry a name matching
+// exactly one of them, those results take their calls' order in the places they
+// held; every other result keeps its stored order. Arguments never decide.
+const inCallOrder = (results, calls, keyOf, nameOf) => {
+  const out = results.slice();
+  for (const id of new Set(results.map(result => result.id))) {
+    const names = calls.filter(call => keyOf(call) === id).map(nameOf);
+    if (names.length < 2 || names.some(name => typeof name !== 'string') || new Set(names).size !== names.length) continue;
+    const places = results.flatMap((result, index) => (result.id === id ? [index] : []));
+    const own = places.map(index => results[index]);
+    if (own.some(result => !names.includes(result.name)) || new Set(own.map(result => result.name)).size !== own.length) continue;
+    const sorted = own.slice().sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name));
+    places.forEach((index, k) => { out[index] = sorted[k]; });
+  }
+  return out;
+};
+
 test('the vectors carry the pinned rule text the thread-rows manifest carries', () => {
   const manifest = JSON.parse(fs.readFileSync(new URL('../../suites/harness-thread-rows/manifest.json', import.meta.url), 'utf8'));
   assert.ok(manifest.scope.includes(vectors.rule), 'one rule text for the harness and core');
@@ -34,14 +52,15 @@ test('each result is sent with the ids of its own call in the latest message wit
           if (!seen.has(call.id)) assert.equal(sent.tool_calls[position].id, call.id, `${vector.id}: a first use keeps its id`);
           seen.add(call.id);
         });
-        calls = message.tool_calls.map((call, position) => ({ name: call.call_id ?? call.id, wire: sent.tool_calls[position] }));
+        calls = message.tool_calls.map((call, position) => ({ name: call.call_id ?? call.id, tool: call.name, wire: sent.tool_calls[position] }));
         return;
       }
       assert.equal(sent.results.length, message.results.length, vector.id);
+      const ordered = inCallOrder(message.results, calls, call => call.name, call => call.tool);
       const taken = new Map();
       sent.results.forEach((result, position) => {
-        const named = message.results[position].id;
-        assert.equal(result.content, message.results[position].content, `${vector.id}: result ${position} keeps its own content`);
+        const named = ordered[position].id;
+        assert.equal(result.content, ordered[position].content, `${vector.id}: result ${position} keeps its own content, in call order`);
         const own = calls.filter(call => call.name === named);
         if (own.length === 0) {
           assert.equal(result.id, named, `${vector.id}: a result naming no call is sent under its own id`);
@@ -49,6 +68,7 @@ test('each result is sent with the ids of its own call in the latest message wit
         }
         const index = taken.get(named) ?? 0;
         taken.set(named, index + 1);
+        if (ordered[position].name !== undefined) assert.equal(ordered[position].name, own[index].tool, `${vector.id}: result ${position} names the tool of the call it pairs with`);
         assert.equal(result.id, own[index].wire.id, `${vector.id}: result ${position} pairs with its own call, in order`);
         assert.equal(result.call_id, own[index].wire.call_id, `${vector.id}: result ${position} carries its call's call id`);
       });
@@ -84,10 +104,10 @@ test('a renamed id is in the wire alphabet and at most 64 characters', () => {
 });
 
 test('ambiguous pairing and a late result are refused with duplicate_tool_call_id', () => {
-  for (const id of ['fewer-results-than-calls', 'more-results-than-calls', 'late-result']) {
+  for (const id of ['fewer-results-than-calls', 'more-results-than-calls', 'late-result', 'results-stored-out-of-call-order-same-name']) {
     assert.deepEqual(vectors.vectors.find(entry => entry.id === id).expected, { refused: 'duplicate_tool_call_id' }, id);
   }
-  for (const id of ['no-results-yet', 'text-only-message-between', 'result-for-an-unseen-id']) {
+  for (const id of ['no-results-yet', 'text-only-message-between', 'result-for-an-unseen-id', 'results-stored-out-of-call-order-named']) {
     assert.ok(vectors.vectors.find(entry => entry.id === id).expected.sent, `${id} is sent`);
   }
 });
@@ -246,7 +266,7 @@ test('core: same-id results go with their calls in message order, each under the
       }
       if (message.role !== 'tool_results') continue;
       const taken = new Map();
-      for (const result of message.results) {
+      for (const result of inCallOrder(message.results, calls, call => call.key, call => call.name)) {
         const wire = results[position++];
         assert.ok(wire, `${vector.id}: result ${position - 1} is sent`);
         assert.equal(wire.content, result.content, `${vector.id}: result ${position - 1} keeps its content`);
@@ -316,6 +336,7 @@ test('core: the refused vectors, and the code each is refused with', () => {
   assert.deepEqual(core.filter(vector => vector.expected.refused).map(vector => [vector.id, vector.expected.refused]).sort(), [
     ['core-result-names-call-under-other-call-id', 'unresolved_tool_result'],
     ['core-same-id-results-contradict-their-calls', 'duplicate_tool_call_id'],
+    ['core-results-stored-out-of-call-order-same-name', 'duplicate_tool_call_id'],
     ...emptyId,
   ].sort());
 });
@@ -348,12 +369,13 @@ const contradictions = vector => {
       if (own.length > 0) calls = own;
     } else if (message.role === 'tool_results') {
       const taken = new Map();
-      for (const result of message.results) {
+      for (const result of inCallOrder(message.results, calls, call => call.key, call => call.name)) {
         const named = calls.filter(call => call.key === result.id);
         if (named.length === 0) continue;
         const index = taken.get(result.id) ?? 0;
         taken.set(result.id, index + 1);
         if (Object.hasOwn(result, 'arguments') && JSON.stringify(result.arguments) !== JSON.stringify(named[index].arguments)) found += 1;
+        if (Object.hasOwn(result, 'name') && result.name !== named[index].name) found += 1;
       }
     }
   }
@@ -369,4 +391,30 @@ test('core: same-id results pair in message order only; arguments that contradic
   const results = bare.messages.filter(m => m.role === 'tool_results').flatMap(m => m.results);
   assert.ok(results.length >= 2 && results.every(result => !Object.hasOwn(result, 'arguments')), 'the bare vector\'s results carry no arguments key');
   assert.ok(bare.expected.messages, 'same-id results with no arguments are sent');
+});
+
+test('a step\'s results are put in call order by tool name where the name decides, in the harness and core forms alike', () => {
+  const harness = id => vectors.vectors.find(vector => vector.id === id);
+  const coreForm = id => core.find(vector => vector.id === `core-${id}`);
+  const named = 'results-stored-out-of-call-order-named';
+  const sameName = 'results-stored-out-of-call-order-same-name';
+  for (const vector of [harness(named), coreForm(named)]) {
+    const calls = vector.messages.find(m => m.role === 'assistant' && m.tool_calls.length > 0).tool_calls;
+    const stored = vector.messages.find(m => m.role === 'tool_results').results;
+    assert.equal(new Set(calls.map(call => call.id)).size, 1, `${vector.id}: the calls share one id`);
+    assert.equal(new Set(calls.map(call => call.name)).size, calls.length, `${vector.id}: the calls have different names`);
+    assert.notDeepEqual(stored.map(result => result.name), calls.map(call => call.name), `${vector.id}: the results are stored out of call order`);
+  }
+  const harnessSent = harness(named).expected.sent;
+  const coreSentBody = coreForm(named).expected.messages;
+  const harnessPairs = harnessSent.find(m => m.role === 'tool_results').results.map(result => [result.id, result.content]);
+  const corePairs = coreSentBody.filter(m => m.role === 'user' && Array.isArray(m.content)).flatMap(m => m.content.filter(block => block.type === 'tool_result').map(block => [block.tool_use_id, block.content]));
+  assert.deepEqual(harnessPairs, [['c1', 'ok gated'], ['c1_1', 'ok plain']], 'harness: each result under its own call\'s wire id, in call order');
+  assert.deepEqual(corePairs, harnessPairs, 'core sends what the harness view sends');
+  for (const vector of [harness(sameName), coreForm(sameName)]) {
+    const calls = vector.messages.find(m => m.role === 'assistant' && m.tool_calls.length > 0).tool_calls;
+    assert.equal(new Set(calls.map(call => call.name)).size, 1, `${vector.id}: the calls share one name, so the name cannot decide`);
+    assert.deepEqual(vector.expected, { refused: 'duplicate_tool_call_id' }, vector.id);
+  }
+  assert.ok(contradictions(coreForm(sameName)) > 0, 'in stored order the results contradict their calls');
 });
