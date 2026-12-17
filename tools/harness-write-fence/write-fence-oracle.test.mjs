@@ -24,8 +24,8 @@ function goodReport(spec, language) {
   for (const row of spec.rows) {
     report[row.id] = {};
     for (const write of row.write) {
-      const lost = variant => ({ reached_fence: true, refused: true, code: spec.lease_lost_code[language], native: { class: 'LeaseLost' }, before: BEFORE, b: variant === 'takeover' ? B : null, after: variant === 'takeover' ? B : BEFORE, events: ['RunFailed'], extra: structuredClone(row.expected) });
-      report[row.id][write] = { takeover: lost('takeover'), expiry: lost('expiry'), control: { reached_fence: true, refused: false, before: BEFORE, after: LANDED, events: [...row.announces[language]], extra: structuredClone(row.control_expected) } };
+      const lost = variant => ({ reached_fence: true, refused: true, code: spec.lease_lost_code[language], native: { class: 'LeaseLost' }, before: BEFORE, b: variant === 'takeover' ? B : null, after: variant === 'takeover' ? B : BEFORE, events: ['RunFailed'], key_writes: { inside: 0, outside: 0 }, extra: structuredClone(row.expected) });
+      report[row.id][write] = { takeover: lost('takeover'), expiry: lost('expiry'), control: { reached_fence: true, refused: false, before: BEFORE, after: LANDED, events: [...row.announces[language]], key_writes: { inside: 1, outside: 0 }, extra: structuredClone(row.control_expected) } };
     }
     if (row.debit) report[row.id].debit = { reached_fence: true, refused: false, spent_b: 4, spent_after: 4 + row.debit.amount };
   }
@@ -80,6 +80,14 @@ test('A must be refused, with its language\'s lease-lost refusal', () => {
 test('an event announcing A\'s write fails, and a control whose write is not announced fails', () => {
   failsWith(report => { report['dw-02'].complete.takeover.events.push('PendingToolSettled'); }, /dw-02\/complete\/takeover: no event may announce A's write; dispatched PendingToolSettled/);
   failsWith(report => { report['dw-05']['cancel-held'].control.events = []; }, /dw-05\/cancel-held\/control: the landed write must be announced/);
+});
+
+test('the row\'s key is written only inside the fence: a write outside it fails, even one that also writes inside', () => {
+  failsWith(report => { report['dw-04'].begin.control.key_writes = { inside: 1, outside: 1 }; }, /dw-04\/begin\/control: A wrote the key outside the fence 1 time/);
+  failsWith(report => { report['dw-02'].complete.control.key_writes = { inside: 0, outside: 1 }; }, /dw-02\/complete\/control: A wrote the key outside the fence 1 time/);
+  failsWith(report => { report['dw-01'].open.control.key_writes = { inside: 0, outside: 0 }; }, /dw-01\/open\/control: the key's change must happen inside the fence's write/);
+  failsWith(report => { delete report['dw-07']['task-tool'].control.key_writes; }, /dw-07\/task-tool\/control: the writes to the key inside and outside the fence must be counted/);
+  failsWith(report => { report['dw-05']['cancel-held'].takeover.key_writes = { inside: 0, outside: 1 }; }, /dw-05\/cancel-held\/takeover: A wrote the key outside the fence 1 time/);
 });
 
 test('the control write must land, and change the key', () => {
