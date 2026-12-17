@@ -320,6 +320,116 @@ final class CoexistenceTest extends TestCase
             return ['parked_requests' => $parkedRequests, 'parked_approvals' => count($parked), 'resume1' => $resume1, 'failed_run' => $failedRunState, 'resume2' => $resume2, 'native' => $native];
         };
         $childStepRevoked = ['answer' => $stepScenario('answer'), 'recall' => $stepScenario('recall')];
-        file_put_contents(getenv('PRISM_COEXIST_OUTPUT'), json_encode(['order' => $order, 'agents' => $agents, 'collisions' => $collisions, 'approval' => $approval, 'child_authority' => $childAuthority, 'child_policy' => $childPolicy, 'legacy_child' => $legacyChild, 'child_resume_revoked' => $childResumeRevoked, 'child_step_revoked' => $childStepRevoked], JSON_THROW_ON_ERROR)."\n", FILE_APPEND | LOCK_EX);
+        // The same child step, but from the refusal on every thread-row write
+        // carrying a "Not run:" answer fails: the refusal's answers are never
+        // recorded, so the calls stay open across more sends than the run
+        // record keeps, until the writes recover. The session state store is
+        // left alone; it holds the record that the run ended failed.
+        $writeSpec = $spec['child_step_answer_write_failed']; $writeTrace = []; $writeFault = false;
+        \Prism\Harness\Models\ThreadMessage::saving(function (\Prism\Harness\Models\ThreadMessage $row) use (&$writeFault, $writeSpec): void {
+            if ($writeFault && str_contains((string) json_encode($row->payload), $writeSpec['fault'])) throw new RuntimeException('coexistence: thread-row write failed');
+        });
+        \Illuminate\Support\Facades\Event::listen([\Prism\Harness\Events\ToolApproved::class, \Prism\Harness\Events\ToolDenied::class, \Prism\Harness\Events\RunStarted::class, \Prism\Harness\Events\RunResumed::class, \Prism\Harness\Events\RunFinished::class, \Prism\Harness\Events\RunFailed::class], function (object $event) use (&$writeTrace): void {
+            if ($event instanceof \Prism\Harness\Events\RunFinished && $event->awaitingApproval) return;
+            $kind = match (true) { $event instanceof \Prism\Harness\Events\ToolApproved => 'tool_approved', $event instanceof \Prism\Harness\Events\ToolDenied => 'tool_denied', $event instanceof \Prism\Harness\Events\RunStarted => 'started', $event instanceof \Prism\Harness\Events\RunResumed => 'resumed', $event instanceof \Prism\Harness\Events\RunFailed => 'failed', default => 'finished' };
+            $writeTrace[] = ['kind' => $kind, 'run' => $event->runId, 'tool' => $event instanceof \Prism\Harness\Events\ToolDecision ? $event->tool : null];
+        });
+        app()->instance(PrismManager::class, new PrismManager(app()));
+        $writeCalls = $writeSpec['calls'];
+        $writeState = ['granted' => true, 'requests' => 0, 'handlers' => array_fill_keys($writeCalls, 0)];
+        $writeTools = new ToolRegistry; $writeModes = new ModeRegistry([]);
+        foreach ($writeCalls as $name) $writeTools->register((new Tool)->as($name)->for('Write probe')->using(function () use (&$writeState, $name): string { $writeState['handlers'][$name]++; return 'ran:'.$name; }));
+        $writeModes->register('write-child', ['system_prompt' => 'Work.', 'tools' => $writeCalls, 'max_steps' => 4, 'requires_approval' => $writeCalls]);
+        \Illuminate\Support\Facades\Gate::define(\Prism\Harness\Tools\ToolAuthorizer::CALL_ABILITY, function (mixed $actor, mixed $view, Tool $tool) use (&$writeState, $writeSpec): bool { return $tool->name() !== $writeSpec['revoked'] || $writeState['granted']; });
+        $writeRuntime = new \Prism\Harness\AgentRuntime($writeModes, $writeTools, new \Prism\Harness\Tools\ToolAuthorizer(app(\Illuminate\Contracts\Auth\Access\Gate::class), true), app(\Prism\Harness\Skills\SkillRegistry::class), ['provider' => 'openai', 'model' => 'synthetic-model']);
+        $writeHarness = new PrismHarness(app(\Prism\Harness\Sessions\SessionStoreManager::class), $writeRuntime, config('prism-harness'));
+        $writeOwner = new class extends \Illuminate\Database\Eloquent\Model { public function getMorphClass(): string { return 'coexistence-write-owner'; } };
+        $writeOwner->setRawAttributes(['id' => 1], true);
+        $writeActor = new stdClass;
+        $writeParent = $writeHarness->session($writeOwner, 'write-parent', $writeActor);
+        $writeDeclaration = new \Prism\Harness\Subagents\Subagent('write_child', 'Write child', 'write-child', new \Prism\Harness\Subagents\RunBudget(4));
+        $writeAsks = fn (array $names): array => $answer(array_map(fn (string $name): array => ['id' => 'write-'.$name, 'type' => 'function_call', 'status' => 'completed', 'arguments' => '{}', 'call_id' => 'fixture-call-write-'.$name, 'name' => $name], $names));
+        // The model asks for all four calls in one step, then answers.
+        $wire = function () use (&$writeState, $writeCalls, $writeAsks, $sayText): array { return ++$writeState['requests'] === 1 ? $writeAsks($writeCalls) : $sayText('done'); };
+        (new \Prism\Harness\Subagents\SubagentRunner($writeHarness, $writeRuntime))->run($writeDeclaration, $writeParent, \Prism\Harness\Subagents\RunContext::root('write-root', new \Prism\Harness\Subagents\RunBudget(10)), 'parent-run', 'go');
+        $writeChild = fn () => $writeHarness->session($writeOwner, $writeDeclaration->scopeUnder('write-parent'), $writeActor);
+        $writeParked = [];
+        foreach ($writeChild()->thread()->storedMessages()->get() as $row) foreach ($row->payload['tool_approval_requests'] ?? [] as $value) $writeParked[] = $value['approval_id'];
+        $writeParkedRequests = $writeState['requests'];
+        $writeAsking = $writeChild()->run()['id'] ?? null;
+        $writeState['granted'] = false; $writeFault = true;
+        $writeCode = fn (?Throwable $error): ?string => $error instanceof \Prism\Harness\Contracts\HasErrorCode ? $error->code() : null;
+        $writeSend = function (Closure $send) use (&$writeTrace): array { $mark = count($writeTrace); $error = null; try { $send(); } catch (Throwable $caught) { $error = $caught; } return ['error' => $error, 'trace' => array_slice($writeTrace, $mark)]; };
+        $runEvents = fn (array $trace): array => array_values(array_map(fn (array $entry): string => $entry['kind'], array_filter($trace, fn (array $entry): bool => in_array($entry['kind'], ['started', 'resumed', 'finished', 'failed'], true))));
+        $runIds = fn (array $trace): array => array_values(array_unique(array_map(fn (array $entry): string => $entry['run'], array_filter($trace, fn (array $entry): bool => in_array($entry['kind'], ['started', 'resumed', 'finished', 'failed'], true)))));
+        $denied = fn (array $trace): int => count(array_filter($trace, fn (array $entry): bool => $entry['kind'] === 'tool_denied'));
+        $first = $writeSend(fn () => $writeChild()->decide(array_map(fn (string $id): \Prism\Prism\ValueObjects\ToolApprovalResponse => new \Prism\Prism\ValueObjects\ToolApprovalResponse($id, true), $writeParked)));
+        $approvedEntries = array_values(array_filter($first['trace'], fn (array $entry): bool => $entry['kind'] === 'tool_approved'));
+        $firstRuns = $runIds($first['trace']);
+        $refusal = ['refused' => $first['error'] !== null, 'code' => $writeCode($first['error']), 'approved' => array_map(fn (array $entry): ?string => $entry['tool'], $approvedEntries),
+            'approved_in_asking_run' => $approvedEntries !== [] && count(array_filter($approvedEntries, fn (array $entry): bool => $entry['run'] === $writeAsking)) === count($approvedEntries),
+            'run_events' => $runEvents($first['trace']), 'new_run' => count($firstRuns) === 1 && $firstRuns[0] !== $writeAsking, 'tool_denied' => $denied($first['trace']), 'requests' => $writeState['requests'], 'handlers' => $writeState['handlers']];
+        $seenRuns = array_merge([$writeAsking], $firstRuns); $continues = ['sends' => 0, 'threw' => 0, 'started_then_failed' => 0, 'distinct_new_runs' => true, 'tool_denied' => 0];
+        for ($i = 0; $i < $writeSpec['continues']; $i++) {
+            $sent = $writeSend(fn () => $writeRuntime->send($writeChild(), ''));
+            $ids = $runIds($sent['trace']);
+            $continues['sends']++;
+            $continues['threw'] += $sent['error'] !== null ? 1 : 0;
+            $continues['started_then_failed'] += $runEvents($sent['trace']) === ['started', 'failed'] ? 1 : 0;
+            $continues['distinct_new_runs'] = $continues['distinct_new_runs'] && count($ids) === 1 && ! in_array($ids[0], $seenRuns, true);
+            $seenRuns = array_merge($seenRuns, $ids);
+            $continues['tool_denied'] += $denied($sent['trace']);
+        }
+        $continues += ['requests' => $writeState['requests'], 'handlers' => $writeState['handlers']];
+        $writeFault = false;
+        $last = $writeSend(fn () => $writeRuntime->send($writeChild(), ''));
+        $lastIds = $runIds($last['trace']);
+        $writeResults = [];
+        foreach ($writeChild()->thread()->storedMessages()->get() as $row) foreach ($row->payload['tool_results'] ?? [] as $entry) $writeResults[$entry['tool_name']] = $entry['result'];
+        $wire = null;
+        $recovery = ['threw' => $last['error'] !== null, 'run_events' => $runEvents($last['trace']), 'new_run' => count($lastIds) === 1 && ! in_array($lastIds[0], $seenRuns, true), 'run_status' => $writeChild()->run()['status'] ?? null, 'tool_denied' => $denied($last['trace']), 'requests' => $writeState['requests'], 'handlers' => $writeState['handlers'],
+            'unrun_answers' => ['charlie' => $writeResults['charlie'] ?? null, 'delta' => $writeResults['delta'] ?? null]];
+        $childStepAnswerWriteFailed = ['parked_requests' => $writeParkedRequests, 'parked_approvals' => count($writeParked), 'refusal' => $refusal, 'continues' => $continues, 'recovery' => $recovery,
+            'interrupted_answers' => ['alpha' => $writeResults['alpha'] ?? null, 'bravo' => $writeResults['bravo'] ?? null],
+            'native' => ['first' => $first['error'] === null ? null : ['class' => $first['error']::class, 'message' => $first['error']->getMessage()], 'recovery' => $last['error'] === null ? null : ['class' => $last['error']::class, 'message' => $last['error']->getMessage()]]];
+        // A top-level session resolves four approved calls, and the run doing
+        // it ends failed when bravo throws out of its handler. A later send
+        // must not run what was approved into that failed run.
+        $topSpec = $spec['top_step_resolver_failed'];
+        app()->instance(PrismManager::class, new PrismManager(app()));
+        $topCalls = $topSpec['calls'];
+        $topState = ['requests' => 0, 'boom' => true, 'handlers' => array_fill_keys($topCalls, 0)];
+        $topTools = new ToolRegistry; $topModes = new ModeRegistry([]);
+        foreach ($topCalls as $name) {
+            $tool = (new Tool)->as($name)->for('Top probe')->using(function () use (&$topState, $name, $topSpec): string { $topState['handlers'][$name]++; if ($name === $topSpec['throws'] && $topState['boom']) throw new RuntimeException('coexistence: '.$name.' failed'); return 'ran:'.$name; });
+            if ($name === $topSpec['throws']) $tool->withoutErrorHandling();
+            $topTools->register($tool);
+        }
+        // Every call is authorized here: only bravo's own failure ends the run.
+        \Illuminate\Support\Facades\Gate::define(\Prism\Harness\Tools\ToolAuthorizer::CALL_ABILITY, fn (): bool => true);
+        $topModes->register('top', ['system_prompt' => 'Work.', 'tools' => $topCalls, 'max_steps' => 30, 'requires_approval' => $topCalls]);
+        $topRuntime = new \Prism\Harness\AgentRuntime($topModes, $topTools, new \Prism\Harness\Tools\ToolAuthorizer(app(\Illuminate\Contracts\Auth\Access\Gate::class), true), app(\Prism\Harness\Skills\SkillRegistry::class), ['provider' => 'openai', 'model' => 'synthetic-model']);
+        $topHarness = new PrismHarness(app(\Prism\Harness\Sessions\SessionStoreManager::class), $topRuntime, config('prism-harness'));
+        $topOwner = new class extends \Illuminate\Database\Eloquent\Model { public function getMorphClass(): string { return 'coexistence-top-owner'; } };
+        $topOwner->setRawAttributes(['id' => 1], true);
+        $topActor = new stdClass;
+        $topSession = fn () => $topHarness->session($topOwner, 'top-scope', $topActor)->usingMode('top');
+        $wire = function () use (&$topState, $topCalls, $answer, $sayText): array {
+            return ++$topState['requests'] === 1 ? $answer(array_map(fn (string $name): array => ['id' => 'top-'.$name, 'type' => 'function_call', 'status' => 'completed', 'arguments' => '{}', 'call_id' => 'fixture-call-top-'.$name, 'name' => $name], $topCalls)) : $sayText('done');
+        };
+        $topSession()->send('go');
+        $topParked = [];
+        foreach ($topSession()->thread()->storedMessages()->get() as $row) foreach ($row->payload['tool_approval_requests'] ?? [] as $value) $topParked[] = $value['approval_id'];
+        $topFirst = null;
+        try { $topSession()->decide(array_map(fn (string $id): \Prism\Prism\ValueObjects\ToolApprovalResponse => new \Prism\Prism\ValueObjects\ToolApprovalResponse($id, true), $topParked)); } catch (Throwable $error) { $topFirst = $error; }
+        $topStatus = $topSession()->run()['status'] ?? null;
+        $topState['boom'] = false; $topSecond = null;
+        try { $topSession()->send(''); } catch (Throwable $error) { $topSecond = $error; }
+        $wire = null;
+        $topResults = [];
+        foreach ($topSession()->thread()->storedMessages()->get() as $row) foreach ($row->payload['tool_results'] ?? [] as $entry) $topResults[$entry['tool_name']] = $entry['result'];
+        $topStepResolverFailed = ['parked_approvals' => count($topParked), 'resolver_failed' => $topFirst !== null && $topStatus === 'failed', 'handlers' => $topState['handlers'], 'unrun_answers' => ['charlie' => $topResults['charlie'] ?? null, 'delta' => $topResults['delta'] ?? null],
+            'native' => ['first' => $topFirst === null ? null : ['class' => $topFirst::class, 'message' => $topFirst->getMessage()], 'status_after_first' => $topStatus, 'second' => $topSecond === null ? null : ['class' => $topSecond::class, 'message' => $topSecond->getMessage()], 'requests' => $topState['requests']]];
+        file_put_contents(getenv('PRISM_COEXIST_OUTPUT'), json_encode(['order' => $order, 'agents' => $agents, 'collisions' => $collisions, 'approval' => $approval, 'child_authority' => $childAuthority, 'child_policy' => $childPolicy, 'legacy_child' => $legacyChild, 'child_resume_revoked' => $childResumeRevoked, 'child_step_revoked' => $childStepRevoked, 'child_step_answer_write_failed' => $childStepAnswerWriteFailed, 'top_step_resolver_failed' => $topStepResolverFailed], JSON_THROW_ON_ERROR)."\n", FILE_APPEND | LOCK_EX);
     }
 }

@@ -1,10 +1,24 @@
 {
-  "cases": "sha256:8c1c00589422a658d30ac12a90e48f671304c5f4b012ec6641760050e8828a0f",
   "fixtures": {
-    "oracle-php-4208acc.jsonl": "sha256:a517fb9eed214957e9688e85421511ccfe12dd225028c9a21b6901ec25a70b21",
-    "oracle-php-af488c6.jsonl": "sha256:a462923060557301efc996a651adf0a9a8e8c30c88b310408afc454c02f1919c",
-    "oracle-py-cd57c79.json": "sha256:4673fd3c60c211e63522bb13aba08da32ef0cb5441f62375c7f479d497094e08",
-    "oracle-ts-4d7c69b.json": "sha256:47d15971e8474789bf58e599a30b1963370b5343fee15ae29c6fb1c12c1d7dd2",
-    "oracle-ts-f94b4f1.json": "sha256:08e1dec91b83d3cdffd3b41b2c0531f0474b9b332ef1cf726f741cef3df413e6"
+    "oracle-php-4208acc.jsonl": {
+      "sha256": "sha256:d951a00a74ea8e3f580dd20329441f43418f3e9aa28bb80409dd0978503271fa",
+      "cases": "sha256:f633c1f122cfa0b9818e62f592e8ff33d288090588a39723917fe2dcb6b8f58f"
+    },
+    "oracle-php-f8106a3.jsonl": {
+      "sha256": "sha256:ff97cdf1a017dce6fae30f37f2d11e6e65a184aeecedd45f8bb52a29fa75d128",
+      "cases": "sha256:f633c1f122cfa0b9818e62f592e8ff33d288090588a39723917fe2dcb6b8f58f"
+    },
+    "oracle-py-cd57c79.json": {
+      "sha256": "sha256:4673fd3c60c211e63522bb13aba08da32ef0cb5441f62375c7f479d497094e08",
+      "cases": "sha256:8c1c00589422a658d30ac12a90e48f671304c5f4b012ec6641760050e8828a0f"
+    },
+    "oracle-ts-4d7c69b.json": {
+      "sha256": "sha256:47d15971e8474789bf58e599a30b1963370b5343fee15ae29c6fb1c12c1d7dd2",
+      "cases": "sha256:8c1c00589422a658d30ac12a90e48f671304c5f4b012ec6641760050e8828a0f"
+    },
+    "oracle-ts-f94b4f1.json": {
+      "sha256": "sha256:08e1dec91b83d3cdffd3b41b2c0531f0474b9b332ef1cf726f741cef3df413e6",
+      "cases": "sha256:8c1c00589422a658d30ac12a90e48f671304c5f4b012ec6641760050e8828a0f"
+    }
   }
 }

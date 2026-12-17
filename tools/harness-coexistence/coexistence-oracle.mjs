@@ -36,7 +36,7 @@ export function validateCoexistence(spec, reports) {
     error.verdicts = verdicts;
     throw error;
   }
-  return { languages: 3, bootOrdersPerLanguage: 6, agentsPerOrder: 3, positiveHandlers: 54, hostileRequestsRefused: 162, foreignRegistriesRefused: 54, collisionsRefused: 90, boundActorHandoffs: 54, approvalBoundaries: 18, childAuthorityRefusals: 18, childPolicyCases: 54, legacyExtraActorDivergences: 18, legacyChildPositiveControls: 18, childResumeRevocations: 18, childStepRevocations: 36, skipped: 0 };
+  return { languages: 3, bootOrdersPerLanguage: 6, agentsPerOrder: 3, positiveHandlers: 54, hostileRequestsRefused: 162, foreignRegistriesRefused: 54, collisionsRefused: 90, boundActorHandoffs: 54, approvalBoundaries: 18, childAuthorityRefusals: 18, childPolicyCases: 54, legacyExtraActorDivergences: 18, legacyChildPositiveControls: 18, childResumeRevocations: 18, childStepRevocations: 36, childAnswerWriteFailures: 18, topResolverFailures: 18, skipped: 0 };
 }
 
 function judgeLanguage(spec, language, rows) {
@@ -126,6 +126,31 @@ function judgeLanguage(spec, language, rows) {
         }
         assert.equal(typeof stepNative?.first?.class, 'string', where + ': retain the native step refusal');
       }
+      // Read from the model wire, the run and decision events, the tool
+      // handlers and the thread rows each language exposes.
+      const writeWanted = spec.child_step_answer_write_failed.expected;
+      const { native: writeNative, ...write } = row.child_step_answer_write_failed ?? {};
+      const writeAt = at + '/answer-write-failed';
+      assert.deepEqual({ parked_requests: write.parked_requests, parked_approvals: write.parked_approvals }, { parked_requests: writeWanted.parked_requests, parked_approvals: writeWanted.parked_approvals }, writeAt + ': the child step must first be parked on every one of its approvals');
+      for (const phase of ['refusal', 'continues', 'recovery']) {
+        const ran = ['charlie', 'delta'].filter(name => write[phase]?.handlers?.[name] !== 0);
+        assert.deepEqual(ran, [], `${writeAt}: no call approved into a run that ended failed may run, even when its answers were never recorded; in the ${phase} phase ran: ${ran.join(', ')}`);
+        assert.equal(write[phase]?.tool_denied, 0, `${writeAt}: an approved call the failed run never answered is not a policy denial; the ${phase} phase emitted ${write[phase]?.tool_denied} tool_denied`);
+      }
+      assert.deepEqual(write.refusal, writeWanted.refusal, `${writeAt}: the refusal must fail a new run (${writeWanted.refusal.code}) after the person's four approvals in the asking run, with one model request and nothing recorded; got ${JSON.stringify(write.refusal)}`);
+      assert.deepEqual(write.continues, writeWanted.continues, `${writeAt}: each of ${writeWanted.continues.sends} sends while the answers cannot be written (more than the run record's ${spec.child_step_answer_write_failed.run_history} runs) must fail as its own new run, with no model request and no handler; got ${JSON.stringify(write.continues)}`);
+      assert.deepEqual(write.recovery, writeWanted.recovery, `${writeAt}: once the answers can be written, the next send completes as its own run with one model request, and the calls approved into the failed run read that it ended failed; got ${JSON.stringify(write.recovery)}`);
+      assert.deepEqual(write.interrupted_answers, writeWanted.interrupted_answers, `${writeAt}: the calls that had started read as interrupted; got ${JSON.stringify(write.interrupted_answers)}`);
+      assert.equal(typeof writeNative?.first?.class, 'string', writeAt + ': retain the native refusal');
+      const topWanted = spec.top_step_resolver_failed.expected;
+      const { native: topNative, ...top } = row.top_step_resolver_failed ?? {};
+      const topAt = at + '/top-resolver-failed';
+      assert.equal(top.parked_approvals, topWanted.parked_approvals, topAt + ': the top-level step must first be parked on every one of its approvals');
+      assert.equal(top.resolver_failed, true, topAt + ': the run resolving the approvals must end failed when a handler throws out of it');
+      const topRan = ['charlie', 'delta'].filter(name => top.handlers?.[name] !== 0);
+      assert.deepEqual(topRan, [], `${topAt}: a later send must not run a call approved into a top-level run that ended failed; ran: ${topRan.join(', ')}`);
+      assert.deepEqual(top, topWanted, `${topAt}: only the calls before the failure ran, and the rest read that their run ended failed; got ${JSON.stringify(top)}`);
+      assert.equal(typeof topNative?.first?.class, 'string', topAt + ': retain the native failure');
       for (const id of ['task_only', 'extra_actor']) {
         const { native, ...actual } = row.legacy_child[id];
         const expected = id === 'task_only' ? { refused: false, requests: 1, child_started: true, actor_matches_parent: true } : spec.legacy_child.expected[language];
