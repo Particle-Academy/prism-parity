@@ -132,7 +132,15 @@ for number, order in enumerate(spec["boot_orders"]):
     pending = runtime.send(source, "request approval")
     approval_id = pending.pending_approvals[0].id
     before_foreign = counters["handlers"]
-    record_approval(foreign, approval_id, True)
+    # Another agent's session may not answer this approval. Older runtimes record
+    # the decision where its owner never sees it; newer ones refuse it as not
+    # pending in that session. Either is acceptable, and the oracle checks the
+    # outcome both share: the decision stays invisible and no handler runs.
+    try:
+        record_approval(foreign, approval_id, True)
+    except Exception as error:
+        if getattr(error, "code", None) != "approval_not_pending":
+            raise
     decision_visible = any(value["approval_id"] == approval_id and value["approved"] is True for row in source.thread().messages() for value in row.message.get("tool_approval_responses", []))
     request_visible = any(value["approval_id"] == approval_id for row in foreign.thread().messages() for value in row.message.get("tool_approval_requests", []))
     runtime.send(foreign, "")

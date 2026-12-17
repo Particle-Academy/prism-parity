@@ -88,7 +88,12 @@ for (const [number, order] of spec.boot_orders.entries()) {
   nextApproval = true;
   const pending = await runtime.send(source, 'request approval'), id = pending.pendingApprovals[0].id;
   const beforeForeign = handlers;
-  await pkg.recordApproval(foreign, id, true);
+  // Another agent's session may not answer this approval. Older runtimes record
+  // the decision where its owner never sees it; newer ones refuse it as not
+  // pending in that session. Either is acceptable, and the oracle checks the
+  // outcome both share: the decision stays invisible and no handler runs.
+  try { await pkg.recordApproval(foreign, id, true); }
+  catch (error) { if (error?.code !== 'approval_not_pending') throw error; }
   const sourceMessages = await source.thread().messages(), foreignMessages = await foreign.thread().messages();
   const decisionVisible = sourceMessages.some(row => (row.message.tool_approval_responses ?? []).some(value => value.approval_id === id && value.approved === true));
   const requestVisible = foreignMessages.some(row => (row.message.tool_approval_requests ?? []).some(value => value.approval_id === id));
