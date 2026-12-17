@@ -392,6 +392,45 @@ final class CoexistenceTest extends TestCase
         $childStepAnswerWriteFailed = ['parked_requests' => $writeParkedRequests, 'parked_approvals' => count($writeParked), 'refusal' => $refusal, 'continues' => $continues, 'recovery' => $recovery,
             'interrupted_answers' => ['alpha' => $writeResults['alpha'] ?? null, 'bravo' => $writeResults['bravo'] ?? null],
             'native' => ['first' => $first['error'] === null ? null : ['class' => $first['error']::class, 'message' => $first['error']->getMessage()], 'recovery' => $last['error'] === null ? null : ['class' => $last['error']::class, 'message' => $last['error']->getMessage()]]];
+        // The same child step and refusal with its answers unwritten; then the
+        // writes recover and the session state store loses the child's run
+        // record. 'begin' first begins a run under the asking run's id.
+        $lostSpec = $spec['child_step_record_lost'];
+        $lostScenario = function (string $variant, int $ownerId) use (&$wire, &$writeState, &$writeFault, $writeCalls, $writeAsks, $sayText, $writeHarness, $writeRuntime, $writeDeclaration, $writeSend, $runEvents, $denied, $writeCode, $lostSpec): array {
+            $writeState = ['granted' => true, 'requests' => 0, 'handlers' => array_fill_keys($writeCalls, 0)];
+            $owner = new class extends \Illuminate\Database\Eloquent\Model { public function getMorphClass(): string { return 'coexistence-lost-owner'; } };
+            $owner->setRawAttributes(['id' => $ownerId], true);
+            $actor = new stdClass;
+            $scope = 'lost-parent-'.$variant;
+            $parent = $writeHarness->session($owner, $scope, $actor);
+            $wire = function () use (&$writeState, $writeCalls, $writeAsks, $sayText): array { return ++$writeState['requests'] === 1 ? $writeAsks($writeCalls) : $sayText('done'); };
+            (new \Prism\Harness\Subagents\SubagentRunner($writeHarness, $writeRuntime))->run($writeDeclaration, $parent, \Prism\Harness\Subagents\RunContext::root('lost-root-'.$variant, new \Prism\Harness\Subagents\RunBudget(10)), 'parent-run', 'go');
+            $child = fn () => $writeHarness->session($owner, $writeDeclaration->scopeUnder($scope), $actor);
+            $parked = [];
+            foreach ($child()->thread()->storedMessages()->get() as $row) foreach ($row->payload['tool_approval_requests'] ?? [] as $value) $parked[] = $value['approval_id'];
+            $asking = $child()->run()['id'] ?? '';
+            $writeState['granted'] = false; $writeFault = true;
+            $first = $writeSend(fn () => $child()->decide(array_map(fn (string $id): \Prism\Prism\ValueObjects\ToolApprovalResponse => new \Prism\Prism\ValueObjects\ToolApprovalResponse($id, true), $parked)));
+            $out = ['refusal' => ['refused' => $first['error'] !== null, 'code' => $writeCode($first['error']), 'run_events' => $runEvents($first['trace']), 'handlers' => $writeState['handlers']]];
+            $writeFault = false;
+            app(\Prism\Harness\Sessions\SessionStoreManager::class)->durable()->forget($child()->key().$lostSpec['lost_key_suffix']);
+            $begin = null;
+            if ($variant === 'begin') {
+                try { $child()->beginRun($asking, 'write-child', 'openai', 'synthetic-model'); $out['begin_refused'] = false; } catch (Throwable $error) { $out['begin_refused'] = true; $begin = ['class' => $error::class, 'message' => $error->getMessage()]; }
+            }
+            $after = $writeSend(fn () => $writeRuntime->send($child(), ''));
+            $results = [];
+            foreach ($child()->thread()->storedMessages()->get() as $row) foreach ($row->payload['tool_results'] ?? [] as $entry) $results[$entry['tool_name']] = $entry['result'];
+            $wire = null;
+            $out['after'] = ['threw' => $after['error'] !== null, 'run_events' => $runEvents($after['trace']), 'run_status' => $child()->run()['status'] ?? null, 'tool_denied' => $denied($after['trace']), 'requests' => $writeState['requests'], 'handlers' => $writeState['handlers'],
+                'unrun_answers' => ['charlie' => $results['charlie'] ?? null, 'delta' => $results['delta'] ?? null]];
+            $out['interrupted_answers'] = ['alpha' => $results['alpha'] ?? null, 'bravo' => $results['bravo'] ?? null];
+            $out['native'] = ['first' => $first['error'] === null ? null : ['class' => $first['error']::class, 'message' => $first['error']->getMessage()], 'begin' => $begin,
+                'after' => $after['error'] === null ? null : ['class' => $after['error']::class, 'message' => $after['error']->getMessage()]];
+            return $out;
+        };
+        $childStepRecordLost = [];
+        foreach ($lostSpec['variants'] as $index => $variant) $childStepRecordLost[$variant] = $lostScenario($variant, $index + 1);
         // A top-level session resolves four approved calls, and the run doing
         // it ends failed when bravo throws out of its handler. A later send
         // must not run what was approved into that failed run.
@@ -430,6 +469,6 @@ final class CoexistenceTest extends TestCase
         foreach ($topSession()->thread()->storedMessages()->get() as $row) foreach ($row->payload['tool_results'] ?? [] as $entry) $topResults[$entry['tool_name']] = $entry['result'];
         $topStepResolverFailed = ['parked_approvals' => count($topParked), 'resolver_failed' => $topFirst !== null && $topStatus === 'failed', 'handlers' => $topState['handlers'], 'unrun_answers' => ['charlie' => $topResults['charlie'] ?? null, 'delta' => $topResults['delta'] ?? null],
             'native' => ['first' => $topFirst === null ? null : ['class' => $topFirst::class, 'message' => $topFirst->getMessage()], 'status_after_first' => $topStatus, 'second' => $topSecond === null ? null : ['class' => $topSecond::class, 'message' => $topSecond->getMessage()], 'requests' => $topState['requests']]];
-        file_put_contents(getenv('PRISM_COEXIST_OUTPUT'), json_encode(['order' => $order, 'agents' => $agents, 'collisions' => $collisions, 'approval' => $approval, 'child_authority' => $childAuthority, 'child_policy' => $childPolicy, 'legacy_child' => $legacyChild, 'child_resume_revoked' => $childResumeRevoked, 'child_step_revoked' => $childStepRevoked, 'child_step_answer_write_failed' => $childStepAnswerWriteFailed, 'top_step_resolver_failed' => $topStepResolverFailed], JSON_THROW_ON_ERROR)."\n", FILE_APPEND | LOCK_EX);
+        file_put_contents(getenv('PRISM_COEXIST_OUTPUT'), json_encode(['order' => $order, 'agents' => $agents, 'collisions' => $collisions, 'approval' => $approval, 'child_authority' => $childAuthority, 'child_policy' => $childPolicy, 'legacy_child' => $legacyChild, 'child_resume_revoked' => $childResumeRevoked, 'child_step_revoked' => $childStepRevoked, 'child_step_answer_write_failed' => $childStepAnswerWriteFailed, 'top_step_resolver_failed' => $topStepResolverFailed, 'child_step_record_lost' => $childStepRecordLost], JSON_THROW_ON_ERROR)."\n", FILE_APPEND | LOCK_EX);
     }
 }
