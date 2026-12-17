@@ -1640,6 +1640,52 @@
             "$ref": "#/$defs/harnessReadRow"
           },
           "description": "Rows AS STORED (0.5.1): each with its `type`, a row the harness wrote with `harness: true`; positions are 1-based. Placed as the replay places them (harness marks honoured, started rows out, interrupted and replaced outcomes in, the standing decision), then folded."
+        },
+        "in_run": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "prompt",
+            "model_steps",
+            "tool_results",
+            "request"
+          ],
+          "properties": {
+            "prompt": {
+              "type": "string"
+            },
+            "model_steps": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "tool_calls"
+                ],
+                "properties": {
+                  "tool_calls": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "tool_results": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "request": {
+              "type": "integer",
+              "minimum": 2
+            }
+          },
+          "description": "0.10.0: a run driven by a fake model. Its model emits `model_steps` in order, each call is answered with `tool_results[<city argument>]`, and the rows are the messages of the 1-based model request `request`, written as rows, built from the run's own messages rather than from the stored history."
         }
       },
       "required": [
@@ -1743,6 +1789,35 @@
               {
                 "required": [
                   "read"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "required": [
+            "in_run"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "input"
+                ]
+              },
+              {
+                "required": [
+                  "fold"
+                ]
+              },
+              {
+                "required": [
+                  "read"
+                ]
+              },
+              {
+                "required": [
+                  "place"
                 ]
               }
             ]
