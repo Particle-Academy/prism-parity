@@ -310,6 +310,40 @@ test('core: an item id equal to its call_id stays equal', () => {
   }
 });
 
-test('core: a result naming a call of its message under another call_id is refused with unresolved_tool_result', () => {
-  assert.deepEqual(core.filter(vector => vector.expected.refused).map(vector => [vector.id, vector.expected.refused]), [['core-result-names-call-under-other-call-id', 'unresolved_tool_result']]);
+test('core: the refused vectors, and the code each is refused with', () => {
+  assert.deepEqual(core.filter(vector => vector.expected.refused).map(vector => [vector.id, vector.expected.refused]), [
+    ['core-result-names-call-under-other-call-id', 'unresolved_tool_result'],
+    ['core-same-id-results-contradict-their-calls', 'duplicate_tool_call_id'],
+  ]);
+});
+
+// Pairing is by message order alone: a sent vector's results each carry the
+// arguments of the call they pair with in that order, and the refused one has a
+// result whose arguments contradict it.
+const contradictions = vector => {
+  let calls = [];
+  let found = 0;
+  for (const message of vector.messages) {
+    if (message.role === 'assistant') {
+      const own = callsOf(vector, message);
+      if (own.length > 0) calls = own;
+    } else if (message.role === 'tool_results') {
+      const taken = new Map();
+      for (const result of message.results) {
+        const named = calls.filter(call => call.key === result.id);
+        if (named.length === 0) continue;
+        const index = taken.get(result.id) ?? 0;
+        taken.set(result.id, index + 1);
+        if (JSON.stringify(result.arguments) !== JSON.stringify(named[index].arguments)) found += 1;
+      }
+    }
+  }
+  return found;
+};
+
+test('core: same-id results pair in message order only; arguments that contradict that pairing are refused, never followed', () => {
+  for (const vector of coreSent) assert.equal(contradictions(vector), 0, `${vector.id}: every result carries the arguments of the call it pairs with in order`);
+  const refused = core.find(vector => vector.id === 'core-same-id-results-contradict-their-calls');
+  assert.ok(contradictions(refused) > 0, 'the refused vector has results whose arguments name the other call');
+  assert.deepEqual(refused.expected, { refused: 'duplicate_tool_call_id' });
 });

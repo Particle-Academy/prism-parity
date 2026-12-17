@@ -1434,7 +1434,7 @@
     }
   },
   "core": {
-    "note": "Core only, not the harness view: the request body core builds from messages, stored provider items replayed (output_items for OpenAI Responses, content_blocks for Anthropic). A user message is role and content. A tool call has id, name, arguments, call_id for a Responses call, and reasoning_id when it has one; a result names its call by id, carries call_id when it has one, and content is its text. expected.items is the Responses input list sent, expected.messages the Anthropic messages sent, expected.refused the typed refusal. The rule and the USED set are as above, and: calls that share an id pair with their results in the order of the MESSAGE, whatever order the body groups them in; a stored item or block goes with its own call, never the call at its position; a stored item or block with no call on its message is renamed as a call is; a server_tool_use id joins USED and is renamed as a call is, its result block's tool_use_id with it; a stored item keeps the id the provider gave it, and an appended call takes the next free id; a call missing from the stored items is appended; a result naming a call of its message under another call_id is refused with unresolved_tool_result, and a result with no id with invalid_tool_call_id; a result naming no call is sent under its call_id, else its own id; an item id equal to its call_id stays equal.",
+    "note": "Core only, not the harness view: the request body core builds from messages, stored provider items replayed (output_items for OpenAI Responses, content_blocks for Anthropic). A user message is role and content. A tool call has id, name, arguments, call_id for a Responses call, and reasoning_id when it has one; a result names its call by id, carries call_id when it has one, arguments are the arguments it was run with, and content is its text. expected.items is the Responses input list sent, expected.messages the Anthropic messages sent, expected.refused the typed refusal. The rule and the USED set are as above, and: calls that share an id pair with their results in the order of the MESSAGE, whatever order the body groups them in, never by arguments or name, and a result whose name or arguments contradict the call it pairs with in that order is refused with duplicate_tool_call_id; a stored item or block goes with its own call, never the call at its position; a stored item or block with no call on its message is renamed as a call is; a server_tool_use id joins USED and is renamed as a call is, its result block's tool_use_id with it; a stored item keeps the id the provider gave it, and an appended call takes the next free id; a call missing from the stored items is appended; a result naming a call of its message under another call_id is refused with unresolved_tool_result, and a result with no id with invalid_tool_call_id; a result naming no call is sent under its call_id, else its own id; an item id equal to its call_id stays equal.",
     "vectors": [
       {
         "id": "core-same-call-id-in-message-order",
@@ -1483,16 +1483,25 @@
               {
                 "id": "fc_z",
                 "call_id": "call_z",
+                "arguments": {
+                  "q": "z"
+                },
                 "content": "ok z"
               },
               {
                 "id": "fc_p",
                 "call_id": "call_x",
+                "arguments": {
+                  "q": "p"
+                },
                 "content": "ok p"
               },
               {
                 "id": "fc_q",
                 "call_id": "call_x",
+                "arguments": {
+                  "q": "q"
+                },
                 "content": "ok q"
               }
             ]
@@ -1609,10 +1618,16 @@
             "results": [
               {
                 "id": "toolu_t",
+                "arguments": {
+                  "q": "p"
+                },
                 "content": "ok p"
               },
               {
                 "id": "toolu_t",
+                "arguments": {
+                  "q": "q"
+                },
                 "content": "ok q"
               }
             ]
@@ -1697,6 +1712,9 @@
               {
                 "id": "fc_1",
                 "call_id": "call_1",
+                "arguments": {
+                  "q": "a"
+                },
                 "content": "ok a"
               }
             ]
@@ -1725,6 +1743,9 @@
               {
                 "id": "fc_1",
                 "call_id": "call_1",
+                "arguments": {
+                  "q": "b"
+                },
                 "content": "ok b"
               }
             ]
@@ -1807,6 +1828,9 @@
             "results": [
               {
                 "id": "toolu_1",
+                "arguments": {
+                  "q": "a"
+                },
                 "content": "ok a"
               }
             ]
@@ -1834,6 +1858,9 @@
             "results": [
               {
                 "id": "toolu_1",
+                "arguments": {
+                  "q": "b"
+                },
                 "content": "ok b"
               }
             ]
@@ -2074,6 +2101,9 @@
             "results": [
               {
                 "id": "srvtoolu_1",
+                "arguments": {
+                  "q": "a"
+                },
                 "content": "ok a"
               }
             ]
@@ -2220,11 +2250,17 @@
               {
                 "id": "fc_a",
                 "call_id": "x",
+                "arguments": {
+                  "q": "a"
+                },
                 "content": "ok a"
               },
               {
                 "id": "fc_0",
                 "call_id": "call_0",
+                "arguments": {
+                  "q": "0"
+                },
                 "content": "ok 0"
               }
             ]
@@ -2315,11 +2351,17 @@
               {
                 "id": "fc_0",
                 "call_id": "call_0",
+                "arguments": {
+                  "q": "0"
+                },
                 "content": "ok 0"
               },
               {
                 "id": "fc_a",
                 "call_id": "x",
+                "arguments": {
+                  "q": "a"
+                },
                 "content": "ok a"
               }
             ]
@@ -2449,6 +2491,7 @@
               {
                 "id": "fc_9",
                 "call_id": "call_9",
+                "arguments": {},
                 "content": "ok 9"
               }
             ]
@@ -2487,6 +2530,7 @@
             "results": [
               {
                 "id": "fc_9",
+                "arguments": {},
                 "content": "ok 9"
               }
             ]
@@ -2539,6 +2583,9 @@
               {
                 "id": "fc_1",
                 "call_id": "call_other",
+                "arguments": {
+                  "q": "a"
+                },
                 "content": "ok a"
               }
             ]
@@ -2546,6 +2593,58 @@
         ],
         "expected": {
           "refused": "unresolved_tool_result"
+        }
+      },
+      {
+        "id": "core-same-id-results-contradict-their-calls",
+        "title": "two calls share an id and their results are listed in the other order, each result's arguments naming the other call: refused, nothing sent",
+        "provider": "anthropic",
+        "messages": [
+          {
+            "role": "user",
+            "content": "go"
+          },
+          {
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "id": "c1",
+                "name": "probe",
+                "arguments": {
+                  "q": "a"
+                }
+              },
+              {
+                "id": "c1",
+                "name": "probe",
+                "arguments": {
+                  "q": "b"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool_results",
+            "results": [
+              {
+                "id": "c1",
+                "arguments": {
+                  "q": "b"
+                },
+                "content": "ok b"
+              },
+              {
+                "id": "c1",
+                "arguments": {
+                  "q": "a"
+                },
+                "content": "ok a"
+              }
+            ]
+          }
+        ],
+        "expected": {
+          "refused": "duplicate_tool_call_id"
         }
       },
       {
@@ -2576,6 +2675,9 @@
               {
                 "id": "c1",
                 "call_id": "c1",
+                "arguments": {
+                  "q": "a"
+                },
                 "content": "ok a"
               }
             ]
