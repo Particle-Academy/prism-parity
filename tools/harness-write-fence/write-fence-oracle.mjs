@@ -90,6 +90,39 @@ function judgeRenewal(spec, language, report) {
   assert.equal(retake.holder_lease_after, retake.holder_lease_before, `${retakeAt}: the new holder's lease must be unchanged`);
 }
 
+// Chained renewal: a child's step renews its ancestors' leases first. Judged
+// on run status, provider calls, stored digests and the refusal code.
+function judgeChainedRenewal(spec, language, report) {
+  const row = spec.chained_renewal;
+  const code = spec.lease_lost_code;
+  const variant = name => {
+    const where = `${language}/${row.id}/${name}`;
+    const seen = report?.[name];
+    assert.ok(seen && typeof seen === 'object', `${where}: no report`);
+    return [seen, where];
+  };
+  const [chain, chainAt] = variant('chain-completes');
+  assert.equal(chain.refused, false, `${chainAt}: a child renewing its ancestors at every step must not be refused; got ${chain.code}`);
+  assert.deepEqual([chain.parent_status, chain.child_status], ['completed', 'completed'], `${chainAt}: the parent and the child must both complete; got ${chain.parent_status}, ${chain.child_status}`);
+  assert.equal(chain.parent_ttl_ms, row.parent_ttl_s * 1000, `${chainAt}: the parent's TTL must be the contract's ${row.parent_ttl_s}s`);
+  assert.deepEqual(chain.child_calls_ms, row.child_calls_s.map(seconds => seconds * 1000), `${chainAt}: the child must make the contract's calls (${row.child_calls_s.join('s, ')}s)`);
+  assert.ok(chain.elapsed_ms > chain.parent_ttl_ms, `${chainAt}: the run must outlast the parent's TTL, or the chain is not exercised; ${chain.elapsed_ms}ms against ${chain.parent_ttl_ms}ms`);
+  assert.ok(DIGEST.test(chain.before) && DIGEST.test(chain.after), `${chainAt}: the key's digests must be reported`);
+  assert.notEqual(chain.after, chain.before, `${chainAt}: the run's rows must land`);
+  for (const name of ['parent-retaken', 'parent-lapsed']) {
+    const [seen, where] = variant(name);
+    assert.equal(seen.refused, true, `${where}: the child's next step must be refused`);
+    assert.equal(seen.code, code, `${where}: the refusal must be ${code}; got ${seen.code}`);
+    assert.equal(seen.provider_requests, 0, `${where}: no provider call may be made after the parent's lease is lost; made ${seen.provider_requests}`);
+    assert.ok(DIGEST.test(seen.before) && DIGEST.test(seen.after), `${where}: the key's digests must be reported`);
+    assert.equal(seen.after, seen.before, `${where}: no row may be written`);
+    if (name === 'parent-retaken') {
+      assert.ok(DIGEST.test(seen.holder_lease_before) && DIGEST.test(seen.holder_lease_after), `${where}: the other worker's lease digests must be reported`);
+      assert.equal(seen.holder_lease_after, seen.holder_lease_before, `${where}: the other worker's lease must be kept`);
+    }
+  }
+}
+
 export function judgeLanguage(spec, language, report) {
   assert.ok(report && typeof report === 'object', `${language}: no report`);
   const codeRow = spec.refusal_code;
@@ -99,6 +132,7 @@ export function judgeLanguage(spec, language, report) {
   assert.equal(emitted.code, codeRow.expected.code, `${codeAt}: a lost lease must be refused with exactly ${codeRow.expected.code}; got ${emitted.code}`);
   assert.equal(typeof emitted.native?.class, 'string', `${codeAt}: retain the native refusal`);
   judgeRenewal(spec, language, report[spec.renewal.id]);
+  judgeChainedRenewal(spec, language, report[spec.chained_renewal.id]);
   for (const row of spec.rows) {
     for (const write of row.write) judgeFenced(spec, language, row, write, `${language}/${row.id}/${write}`, report[row.id]?.[write]);
     if (row.debit) {
@@ -157,7 +191,7 @@ export function validateWriteFence(spec, reports) {
     error.verdicts = verdicts;
     throw error;
   }
-  return { languages: spec.languages.length, fencedWrites: spec.rows.reduce((sum, row) => sum + row.write.length, 0) * spec.variants.length * spec.languages.length, debits: spec.rows.filter(row => row.debit).length * spec.languages.length, controls: spec.controls.reduce((sum, control) => sum + (control.writes ?? [control.write]).length, 0) * spec.languages.length, refusalCodes: spec.languages.length, renewals: spec.renewal.variants.length * spec.languages.length };
+  return { languages: spec.languages.length, fencedWrites: spec.rows.reduce((sum, row) => sum + row.write.length, 0) * spec.variants.length * spec.languages.length, debits: spec.rows.filter(row => row.debit).length * spec.languages.length, controls: spec.controls.reduce((sum, control) => sum + (control.writes ?? [control.write]).length, 0) * spec.languages.length, refusalCodes: spec.languages.length, renewals: spec.renewal.variants.length * spec.languages.length, chainedRenewals: spec.chained_renewal.variants.length * spec.languages.length };
 }
 
 // Canonical JSON for every language's digests: object keys sorted by code
