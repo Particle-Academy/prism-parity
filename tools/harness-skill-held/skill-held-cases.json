@@ -9,7 +9,7 @@
   "cases": [
     {
       "id": "model-call-before-read",
-      "title": "booking is held behind travel; the model calls it before travel is read: approved and resumed, booking never runs",
+      "title": "booking is held behind travel; the model calls it before travel is read: the call is answered in the run that made it, never parked or put to a person, and booking never runs; every language must record the same bytes (an agreeing row)",
       "parker_skills": [
         "travel"
       ],
