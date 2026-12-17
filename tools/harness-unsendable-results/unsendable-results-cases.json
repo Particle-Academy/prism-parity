@@ -14,23 +14,111 @@
       "b_returns": "not_utf8_text",
       "skip": {
         "ts": "A JavaScript string always has a JSON form (a lone surrogate is escaped)."
+      },
+      "expected": {
+        "stored": {
+          "a": "a-ok",
+          "b": "The tool's result could not be serialised, so it was not recorded."
+        },
+        "sent": [
+          {
+            "a": "a-ok",
+            "b": "The tool's result could not be serialised, so it was not recorded."
+          },
+          {
+            "a": "a-ok",
+            "b": "The tool's result could not be serialised, so it was not recorded."
+          }
+        ],
+        "finished": true,
+        "ran": {
+          "alpha": 1,
+          "beta": 1
+        }
       }
     },
     {
       "id": "sibling-resource",
       "title": "beta returns a result whose artifact metadata holds a resource: alpha keeps a-ok; beta is the fixed text; the run goes on and each tool runs once",
-      "b_returns": "resource"
+      "b_returns": "resource",
+      "expected": {
+        "stored": {
+          "a": "a-ok",
+          "b": "The tool's result could not be serialised, so it was not recorded."
+        },
+        "sent": [
+          {
+            "a": "a-ok",
+            "b": "The tool's result could not be serialised, so it was not recorded."
+          },
+          {
+            "a": "a-ok",
+            "b": "The tool's result could not be serialised, so it was not recorded."
+          }
+        ],
+        "finished": true,
+        "ran": {
+          "alpha": 1,
+          "beta": 1
+        }
+      }
     },
     {
       "id": "sibling-self-reference",
       "title": "beta returns a result holding a value that holds itself: alpha keeps a-ok; beta is the fixed text; the run goes on and each tool runs once",
-      "b_returns": "self_reference"
+      "b_returns": "self_reference",
+      "expected": {
+        "stored": {
+          "a": "a-ok",
+          "b": "The tool's result could not be serialised, so it was not recorded."
+        },
+        "sent": [
+          {
+            "a": "a-ok",
+            "b": "The tool's result could not be serialised, so it was not recorded."
+          },
+          {
+            "a": "a-ok",
+            "b": "The tool's result could not be serialised, so it was not recorded."
+          }
+        ],
+        "finished": true,
+        "ran": {
+          "alpha": 1,
+          "beta": 1
+        }
+      }
     },
     {
       "id": "void-result",
       "title": "beta returns no value (PHP null, TypeScript undefined, Python None): a documented divergence; each language's recorded form is pinned, alpha keeps a-ok and each tool runs once",
       "b_returns": "void",
-      "divergence": "Ruled a documented divergence: TypeScript and Python send and store a void result as the text null and the call succeeds; PHP core refuses a tool that returns no string, and stores and sends its return-type failure text. alpha is unaffected in every language."
+      "divergence": "Ruled a documented divergence: TypeScript and Python send and store a void result as the text null and the call succeeds; PHP core refuses a tool that returns no string, and stores and sends its return-type failure text. alpha is unaffected in every language.",
+      "expected_by_language": {
+        "php": {
+          "stored": {
+            "a": "a-ok",
+            "b": "Tool execution error: Invalid return type for tool : beta. Tools must return string.. This error occurred during tool execution, not due to invalid parameters."
+          },
+          "sent": [
+            {
+              "a": "a-ok",
+              "b": "Tool execution error: Invalid return type for tool : beta. Tools must return string.. This error occurred during tool execution, not due to invalid parameters."
+            },
+            {
+              "a": "a-ok",
+              "b": "Tool execution error: Invalid return type for tool : beta. Tools must return string.. This error occurred during tool execution, not due to invalid parameters."
+            }
+          ],
+          "finished": true,
+          "ran": {
+            "alpha": 1,
+            "beta": 1
+          }
+        },
+        "ts": null,
+        "py": null
+      }
     }
   ]
 }

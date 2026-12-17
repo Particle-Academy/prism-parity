@@ -37,6 +37,13 @@ jobs:
       - name: Copied-calls oracle tests
         run: node tools/run-gate.mjs nodeTests -- node --test --test-reporter=tap tools/harness-copied-calls/copied-calls-oracle.test.mjs
 
+      # The unsendable-results oracle, judged on built reports: a completed call
+      # keeps its own result beside a sibling whose result has no JSON form, each
+      # tool runs once and the run goes on; every expectation is a committed
+      # recording.
+      - name: Unsendable-results oracle tests
+        run: node tools/run-gate.mjs nodeTests -- node --test --test-reporter=tap tools/harness-unsendable-results/unsendable-results-oracle.test.mjs
+
       - name: Corpus guards
         run: node tools/run-gate.mjs guards -- node tools/guard-corpus.mjs
 
