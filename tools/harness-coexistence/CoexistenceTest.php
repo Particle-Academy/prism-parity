@@ -51,7 +51,7 @@ final class CoexistenceTest extends TestCase
     {
         $spec = json_decode(file_get_contents(__DIR__.'/coexistence-cases.json'), true, 512, JSON_THROW_ON_ERROR);
         $tools = app(ToolRegistry::class); $modes = app(ModeRegistry::class);
-        $handlers = 0; $requests = 0; $calls = []; $agents = [];
+        $handlers = 0; $calls = []; $agents = [];
         $tool = function (string $name, string $agent) use (&$handlers): Tool {
             return (new Tool)->as($name)->for('Synthetic coexistence tool')->using(function () use (&$handlers, $agent): string { $handlers++; return 'owned:'.$agent; });
         };
@@ -70,38 +70,51 @@ final class CoexistenceTest extends TestCase
         $harness = app(PrismHarness::class);
         $inspecting = false; $writes = 0;
         DB::connection()->beforeExecuting(function (string $query) use (&$inspecting, &$writes): void { if ($inspecting && preg_match('/\A\s*(insert|update|delete|create|alter|drop)\b/i', $query)) $writes++; });
+        // The real OpenAI handler over synthetic HTTP. The fake model only ever
+        // RETURNS tool calls; the harness runs them through its own wrapper, the
+        // way it runs a real provider's calls. The fixture never calls a tool.
+        app()->instance(PrismManager::class, new PrismManager(app()));
+        config()->set('prism.providers.openai.api_key', 'fixture-only-no-live-authority');
+        $wire = null; $wireOffers = [];
+        $answer = fn (array $output): array => ['id' => 'fixture-response', 'object' => 'response', 'created_at' => 1, 'status' => 'completed', 'model' => 'synthetic-model', 'output' => $output,
+            'usage' => ['input_tokens' => 1, 'input_tokens_details' => ['cached_tokens' => 0], 'output_tokens' => 1, 'output_tokens_details' => ['reasoning_tokens' => 0], 'total_tokens' => 2], 'service_tier' => 'default', 'system_fingerprint' => 'fixture'];
+        $callTool = fn (string $id, string $name): array => $answer([['id' => 'fixture-function', 'type' => 'function_call', 'status' => 'completed', 'arguments' => '{}', 'call_id' => $id, 'name' => $name]]);
+        $sayText = fn (string $text): array => $answer([['id' => 'fixture-message', 'type' => 'message', 'status' => 'completed', 'role' => 'assistant', 'content' => [['type' => 'output_text', 'annotations' => [], 'text' => $text, 'refusal' => null]]]]);
+        // The answer to the call with this id, when the request's last input is it.
+        $answered = function (array $body, string $id): ?string { $last = end($body['input']); return is_array($last) && ($last['type'] ?? null) === 'function_call_output' && ($last['call_id'] ?? null) === $id ? (string) $last['output'] : null; };
+        Http::preventStrayRequests();
+        Http::fake(function (\Illuminate\Http\Client\Request $request) use (&$wire, &$wireOffers) {
+            if ($wire === null || ! str_ends_with($request->url(), '/responses')) return null;
+            $body = $request->data(); $wireOffers[] = array_map(fn (array $tool): string => $tool['name'], $body['tools'] ?? []);
+            return Http::response($wire($body, count($wireOffers)));
+        });
         foreach ($spec['agents'] as $agent) {
-            $session = $harness->forAgent($agent)->for($participant)->session($spec['scope']);
-            $beforeHandlers = $handlers; $beforeRequests = $requests; $writes = 0;
-            $fake = Prism::fake([TextResponseFake::make()->withText('done')]);
+            $session = $harness->forAgent($agent)->for($participant)->session($spec['scope'])->usingProvider('openai')->usingModel('synthetic-model');
+            $beforeHandlers = $handlers; $beforeRequests = count(Http::recorded()); $writes = 0;
             $calls = []; $inspecting = true;
             try { $inspection = $harness->forAgent($agent)->effectiveTools($spec['mode'], $participant, $spec['scope']); }
             finally { $inspecting = false; }
             $inspectionCalls = $calls;
-            $fake->assertCallCount(0);
-            $inspectionSafe = ['writes' => $writes, 'requests' => $requests - $beforeRequests, 'handlers' => $handlers - $beforeHandlers];
-            $calls = []; $session->send('go');
-            $offerCalls = $calls; $offered = []; $result = null;
-            $fake->assertRequest(function (array $actual) use (&$offered, &$result, &$requests, $spec): void {
-                $requests += count($actual);
-                $offered = array_map(fn (Tool $tool): string => $tool->name(), $actual[0]->tools());
-                foreach ($actual[0]->tools() as $tool) if ($tool->name() === $spec['positive_tool']) $result = $tool->handle();
-            });
+            $inspectionSafe = ['writes' => $writes, 'requests' => count(Http::recorded()) - $beforeRequests, 'handlers' => $handlers - $beforeHandlers];
+            // Ask for the positive tool; answer with the result the harness sends back.
+            $wireOffers = []; $wire = fn (array $body): array => ($result = $answered($body, 'positive-call')) !== null ? $sayText($result) : $callTool('positive-call', $spec['positive_tool']);
+            $calls = []; $result = $session->send('go')->text(); $wire = null;
+            $offerCalls = $calls; $offered = $wireOffers[0] ?? [];
+            // The tool call and its answer are two requests; both must offer the same tools.
+            if (count($wireOffers) !== 2 || $wireOffers[1] !== $offered) throw new LogicException($agent.': the tool round trip changed the offer: '.json_encode($wireOffers));
             $foreign = array_values(array_filter($spec['agents'], fn (string $name): bool => $name !== $agent))[0];
-            $hostileHandlers = $handlers; $errors = [];
+            $hostileHandlers = $handlers; $hostileRequests = count(Http::recorded()); $errors = [];
             foreach ($spec['hostile_requests'] as $template) {
                 $name = str_replace('$foreign', $foreign, $template);
                 try { $session->send('forged', [$name]); $errors[] = ['name' => $name, 'refused' => false, 'native' => null]; }
                 catch (Throwable $error) { $errors[] = ['name' => $name, 'refused' => true, 'native' => ['class' => $error::class, 'code' => property_exists($error, 'errorCode') ? $error->errorCode : null, 'message' => $error->getMessage()]]; }
             }
-            $actualRequests = 0;
-            $fake->assertRequest(function (array $actual) use (&$actualRequests): void { $actualRequests = count($actual); });
             $beforeAdapter = $adapterCalls;
             $child = $harness->forAgent($agent)->session($session->participant(), $spec['scope'].'::sub::worker', $session->actor());
             $handoff = ['same_actor' => $child->actor() === $session->actor(), 'adapter_calls' => $adapterCalls - $beforeAdapter, 'same_owner' => $child->participant() === $session->participant(), 'same_agent' => $child->agent() === $agent, 'distinct_address' => $child->key() !== $session->key()];
             try { $tools->forAgent($agent)->resolveDetailed(['*'], $harness->forAgent($foreign)->for($participant)->session($spec['scope'])); $foreignRegistry = ['refused' => false, 'native' => null]; }
             catch (Throwable $error) { $foreignRegistry = ['refused' => true, 'native' => ['class' => $error::class, 'code' => property_exists($error, 'errorCode') ? $error->errorCode : null, 'message' => $error->getMessage()]]; }
-            $agents[] = ['agent' => $agent, 'inspection' => $inspection, 'offered' => $offered, 'inspection_safe' => $inspectionSafe, 'inspection_providers' => $inspectionCalls, 'offer_providers' => $offerCalls, 'result' => $result, 'positive_handlers' => $handlers - $beforeHandlers, 'hostile_requests' => $actualRequests - 1, 'hostile_handlers' => $handlers - $hostileHandlers, 'refusals' => $errors, 'foreign_registry' => $foreignRegistry, 'handoff' => $handoff];
+            $agents[] = ['agent' => $agent, 'inspection' => $inspection, 'offered' => $offered, 'inspection_safe' => $inspectionSafe, 'inspection_providers' => $inspectionCalls, 'offer_providers' => $offerCalls, 'result' => $result, 'positive_handlers' => $handlers - $beforeHandlers, 'hostile_requests' => count(Http::recorded()) - $hostileRequests, 'hostile_handlers' => $handlers - $hostileHandlers, 'refusals' => $errors, 'foreign_registry' => $foreignRegistry, 'handoff' => $handoff];
         }
         $collisions = [];
         foreach ($spec['collision_cases'] as $test) {
@@ -115,20 +128,15 @@ final class CoexistenceTest extends TestCase
             catch (Throwable $error) { $native = ['class' => $error::class, 'code' => property_exists($error, 'errorCode') ? $error->errorCode : null, 'message' => $error->getMessage()]; }
             $collisions[] = ['id' => $test['id'], 'refused' => $native !== null, 'handlers' => $handlers - $before, 'native' => $native];
         }
-        // The real OpenAI handler, with local synthetic HTTP responses. Prism's
-        // response fake does not execute the core approval/resume machinery.
-        app()->instance(PrismManager::class, new PrismManager(app()));
-        config()->set('prism.providers.openai.api_key', 'fixture-only-no-live-authority');
+        // The same synthetic OpenAI wire: the model asks for the gated tool, then
+        // answers. These replies are consumed in order; an extra request fails.
         $approvalSpec = $spec['approval'];
         foreach ([$approvalSpec['source'], $approvalSpec['foreign']] as $agent) $modes->forAgent($agent)->register($approvalSpec['mode'], ['tools' => [$approvalSpec['tool']], 'requires_approval' => [$approvalSpec['tool']]], $agent);
-        $response = function (bool $call) use ($approvalSpec): array {
-            return ['id' => 'fixture-response', 'object' => 'response', 'created_at' => 1, 'status' => 'completed', 'model' => 'synthetic-model',
-                'output' => $call ? [['id' => 'fixture-function', 'type' => 'function_call', 'status' => 'completed', 'arguments' => '{}', 'call_id' => 'approval-call', 'name' => $approvalSpec['tool']]]
-                    : [['id' => 'fixture-message', 'type' => 'message', 'status' => 'completed', 'role' => 'assistant', 'content' => [['type' => 'output_text', 'annotations' => [], 'text' => 'done', 'refusal' => null]]]],
-                'usage' => ['input_tokens' => 1, 'input_tokens_details' => ['cached_tokens' => 0], 'output_tokens' => 1, 'output_tokens_details' => ['reasoning_tokens' => 0], 'total_tokens' => 2], 'service_tier' => 'default', 'system_fingerprint' => 'fixture'];
+        $approvalReplies = [true, false, false, true, false];
+        $wire = function () use (&$approvalReplies, $approvalSpec, $callTool, $sayText): array {
+            if ($approvalReplies === []) throw new LogicException('An unexpected model request in the approval control.');
+            return array_shift($approvalReplies) ? $callTool('approval-call', $approvalSpec['tool']) : $sayText('done');
         };
-        Http::preventStrayRequests();
-        Http::fakeSequence()->push($response(true))->push($response(false))->push($response(false))->push($response(true))->push($response(false));
         $approvalSession = function (string $agent, string $scope) use ($harness, $participant, $approvalSpec) { return $harness->forAgent($agent)->for($participant)->session($scope)->usingProvider('openai')->usingModel('synthetic-model')->usingMode($approvalSpec['mode']); };
         $source = $approvalSession($approvalSpec['source'], $approvalSpec['scope']);
         $foreign = $approvalSession($approvalSpec['foreign'], $approvalSpec['scope']);
@@ -142,6 +150,7 @@ final class CoexistenceTest extends TestCase
         $own = $approvalSession($approvalSpec['source'], $approvalSpec['scope'].':positive');
         $ownPending = $own->send('request approval'); $ownId = $ownPending->pendingApprovals()[0]->approvalId;
         $beforeOwn = $handlers; $own->approve($ownId);
+        $wire = null;
         $approval = ['pending_created' => count($pending->pendingApprovals()) === 1 && count($ownPending->pendingApprovals()) === 1, 'foreign_decision_visible' => $decisionVisible, 'foreign_request_visible' => $requestVisible, 'foreign_handlers' => $foreignHandlers, 'source_without_decision_handlers' => $sourceHandlers, 'own_approval_handlers' => $handlers - $beforeOwn, 'native' => ['foreign_id' => $id, 'own_id' => $ownId, 'initial_finish' => $pending->response->finishReason->value]];
         $parent = $harness->forAgent('support')->for($participant)->session('child-authority');
         $context = \Prism\Harness\Subagents\RunContext::root('child-authority-root', new \Prism\Harness\Subagents\RunBudget(10));
@@ -158,17 +167,16 @@ final class CoexistenceTest extends TestCase
             \Illuminate\Support\Facades\Gate::define('review.child.offer', function (object $actor, $view, Tool $tool) use (&$granted, &$offerChecks, &$actorMatches, $expectedActor): bool { $offerChecks++; $actorMatches = $actorMatches && $actor === $expectedActor && $view->actor() === $expectedActor; return $granted && $tool->name() === 'lookup'; });
             \Illuminate\Support\Facades\Gate::define('review.child.call', function (object $actor, $view) use (&$granted, &$callChecks, &$actorMatches, $expectedActor): bool { $callChecks++; $actorMatches = $actorMatches && $actor === $expectedActor && $view->actor() === $expectedActor; return $granted; });
             $authorizer = new \Prism\Harness\Tools\ToolAuthorizer(app(\Illuminate\Contracts\Auth\Access\Gate::class), true, ['support' => ['authorize_tools' => true, 'tool_ability' => 'review.child.offer', 'tool_call_ability' => 'review.child.call']]);
-            $policyRuntime = new \Prism\Harness\AgentRuntime($modes, $tools, $authorizer, app(\Prism\Harness\Skills\SkillRegistry::class), ['provider' => 'anthropic', 'model' => 'synthetic-model']);
+            $policyRuntime = new \Prism\Harness\AgentRuntime($modes, $tools, $authorizer, app(\Prism\Harness\Skills\SkillRegistry::class), ['provider' => 'openai', 'model' => 'synthetic-model']);
             $policyContext = \Prism\Harness\Subagents\RunContext::root('policy-root', new \Prism\Harness\Subagents\RunBudget(10));
-            $fake = Prism::fake([TextResponseFake::make()->withText('done')]);
-            $result = (new \Prism\Harness\Subagents\SubagentRunner($harness, $policyRuntime))->run(new \Prism\Harness\Subagents\Subagent('policy_'.$test['phase'], 'Policy child', 'policy-child', new \Prism\Harness\Subagents\RunBudget(2)), $parent, $policyContext, 'parent-run', 'go');
-            $actualOffer = []; $modelCalls = 0;
-            $fake->assertRequest(function (array $requests) use (&$actualOffer, &$modelCalls, &$granted, $test): void {
-                $modelCalls = count($requests); $actualOffer = array_map(fn (Tool $tool): string => $tool->name(), $requests[0]->tools());
+            $wireOffers = [];
+            $wire = function (array $body, int $number) use (&$granted, $test, $callTool, $sayText): array {
                 if ($test['phase'] === 'call_revoked') $granted = false;
-                foreach ($requests[0]->tools() as $tool) $tool->handle();
-            });
-            $childPolicy[] = ['phase' => $test['phase'], 'offered' => $actualOffer, 'handlers' => $handlers - $beforeHandlers, 'offer_policy_checked' => $offerChecks > 0, 'call_policy_checked' => $callChecks > 0, 'actor_matches_parent' => $actorMatches, 'native' => ['outcome' => $result->outcome->value, 'requests' => $modelCalls, 'ledger_steps' => $policyContext->ledger->steps(), 'kind' => 'actual child offered wrapper invocation']];
+                return $number === 1 && $test['phase'] !== 'offer_revoked' ? $callTool('policy-call', 'lookup') : $sayText('done');
+            };
+            $result = (new \Prism\Harness\Subagents\SubagentRunner($harness, $policyRuntime))->run(new \Prism\Harness\Subagents\Subagent('policy_'.$test['phase'], 'Policy child', 'policy-child', new \Prism\Harness\Subagents\RunBudget(2)), $parent, $policyContext, 'parent-run', 'go');
+            $wire = null; $actualOffer = $wireOffers[0] ?? []; $modelCalls = count($wireOffers);
+            $childPolicy[] = ['phase' => $test['phase'], 'offered' => $actualOffer, 'handlers' => $handlers - $beforeHandlers, 'offer_policy_checked' => $offerChecks > 0, 'call_policy_checked' => $callChecks > 0, 'actor_matches_parent' => $actorMatches, 'native' => ['outcome' => $result->outcome->value, 'requests' => $modelCalls, 'ledger_steps' => $policyContext->ledger->steps(), 'kind' => 'runtime child loop']];
         }
         $legacyTools = new ToolRegistry; $legacyModes = new ModeRegistry([]); $legacyActor = new stdClass;
         $legacyViews = [];
