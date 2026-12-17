@@ -10,22 +10,34 @@ const sending = vectors.vectors.filter(entry => entry.expected.sent);
 
 const sentIds = sent => sent.flatMap(message => message.role === 'assistant' ? message.tool_calls.flatMap(call => [call.id, ...(call.call_id ? [call.call_id] : [])]) : []);
 
-// A step's results in call order, as the notes state it: for an id whose calls
-// all have different names, and whose results each carry a name matching
-// exactly one of them, those results take their calls' order in the places they
-// held; every other result keeps its stored order. Arguments never decide.
+// A step's results in call order, as the notes state it. A step whose call ids
+// are all different is never reordered. Otherwise each result is placed at the
+// step's only call with its id, or, where the id repeats, at the only call with
+// its id and its tool name; if any result cannot be placed (no name where its id
+// repeats, a name several such calls share, no matching call, or a call already
+// taken), the whole step keeps its stored order. The sort is stable; arguments
+// never decide.
 const inCallOrder = (results, calls, keyOf, nameOf) => {
-  const out = results.slice();
-  for (const id of new Set(results.map(result => result.id))) {
-    const names = calls.filter(call => keyOf(call) === id).map(nameOf);
-    if (names.length < 2 || names.some(name => typeof name !== 'string') || new Set(names).size !== names.length) continue;
-    const places = results.flatMap((result, index) => (result.id === id ? [index] : []));
-    const own = places.map(index => results[index]);
-    if (own.some(result => !names.includes(result.name)) || new Set(own.map(result => result.name)).size !== own.length) continue;
-    const sorted = own.slice().sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name));
-    places.forEach((index, k) => { out[index] = sorted[k]; });
+  const keys = calls.map(keyOf);
+  if (new Set(keys).size === keys.length) return results.slice();
+  const taken = new Set();
+  const placed = [];
+  for (const [position, result] of results.entries()) {
+    const same = calls.flatMap((call, index) => (keyOf(call) === result.id ? [index] : []));
+    let index;
+    if (same.length === 1) {
+      [index] = same;
+    } else {
+      if (same.length === 0 || typeof result.name !== 'string') return results.slice();
+      const byName = same.filter(candidate => nameOf(calls[candidate]) === result.name);
+      if (byName.length !== 1) return results.slice();
+      [index] = byName;
+    }
+    if (taken.has(index)) return results.slice();
+    taken.add(index);
+    placed.push({ result, index, position });
   }
-  return out;
+  return placed.sort((a, b) => a.index - b.index || a.position - b.position).map(entry => entry.result);
 };
 
 test('the vectors carry the pinned rule text the thread-rows manifest carries', () => {
@@ -104,10 +116,10 @@ test('a renamed id is in the wire alphabet and at most 64 characters', () => {
 });
 
 test('ambiguous pairing and a late result are refused with duplicate_tool_call_id', () => {
-  for (const id of ['fewer-results-than-calls', 'more-results-than-calls', 'late-result', 'results-stored-out-of-call-order-same-name']) {
+  for (const id of ['fewer-results-than-calls', 'more-results-than-calls', 'late-result', 'results-stored-out-of-call-order-same-name', 'results-mixed-step-keeps-stored-order']) {
     assert.deepEqual(vectors.vectors.find(entry => entry.id === id).expected, { refused: 'duplicate_tool_call_id' }, id);
   }
-  for (const id of ['no-results-yet', 'text-only-message-between', 'result-for-an-unseen-id', 'results-stored-out-of-call-order-named']) {
+  for (const id of ['no-results-yet', 'text-only-message-between', 'result-for-an-unseen-id', 'results-stored-out-of-call-order-named', 'results-distinct-ids-keep-stored-order']) {
     assert.ok(vectors.vectors.find(entry => entry.id === id).expected.sent, `${id} is sent`);
   }
 });
@@ -337,6 +349,7 @@ test('core: the refused vectors, and the code each is refused with', () => {
     ['core-result-names-call-under-other-call-id', 'unresolved_tool_result'],
     ['core-same-id-results-contradict-their-calls', 'duplicate_tool_call_id'],
     ['core-results-stored-out-of-call-order-same-name', 'duplicate_tool_call_id'],
+    ['core-results-mixed-step-keeps-stored-order', 'duplicate_tool_call_id'],
     ...emptyId,
   ].sort());
 });
@@ -417,4 +430,66 @@ test('a step\'s results are put in call order by tool name where the name decide
     assert.deepEqual(vector.expected, { refused: 'duplicate_tool_call_id' }, vector.id);
   }
   assert.ok(contradictions(coreForm(sameName)) > 0, 'in stored order the results contradict their calls');
+});
+
+test('a step is reordered only when every result can be placed, and never when its call ids are all different', () => {
+  const both = id => [vectors.vectors.find(vector => vector.id === id), core.find(vector => vector.id === `core-${id}`)];
+  const stepOf = vector => ({
+    calls: vector.messages.find(m => m.role === 'assistant' && m.tool_calls.length > 0).tool_calls,
+    stored: vector.messages.find(m => m.role === 'tool_results').results,
+  });
+  // A partial reorder: move each id's results by name within the places that id
+  // holds, wherever that id alone can be placed. The rule does not do this.
+  const partial = (results, calls) => {
+    const out = results.slice();
+    for (const id of new Set(results.map(result => result.id))) {
+      const names = calls.filter(call => call.id === id).map(call => call.name);
+      if (names.length < 2 || new Set(names).size !== names.length) continue;
+      const places = results.flatMap((result, index) => (result.id === id ? [index] : []));
+      const own = places.map(index => results[index]);
+      if (own.some(result => !names.includes(result.name))) continue;
+      own.sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name)).forEach((result, k) => { out[places[k]] = result; });
+    }
+    return out;
+  };
+  const contradicts = (results, calls) => {
+    const taken = new Map();
+    return results.some(result => {
+      const same = calls.filter(call => call.id === result.id);
+      const index = taken.get(result.id) ?? 0;
+      taken.set(result.id, index + 1);
+      const call = same[index];
+      return call !== undefined && (result.name !== call.name || JSON.stringify(result.arguments) !== JSON.stringify(call.arguments));
+    });
+  };
+
+  for (const vector of both('results-mixed-step-keeps-stored-order')) {
+    const { calls, stored } = stepOf(vector);
+    assert.deepEqual(inCallOrder(stored, calls, call => call.id, call => call.name), stored, `${vector.id}: one result cannot be placed, so the whole step keeps its stored order`);
+    assert.ok(contradicts(stored, calls), `${vector.id}: in stored order the results contradict their calls`);
+    assert.ok(!contradicts(partial(stored, calls), calls), `${vector.id}: a partial reorder would send it, which the rule does not do`);
+    assert.deepEqual(vector.expected, { refused: 'duplicate_tool_call_id' }, `${vector.id}: refused`);
+  }
+
+  for (const vector of both('results-distinct-ids-keep-stored-order')) {
+    const { calls, stored } = stepOf(vector);
+    assert.equal(new Set(calls.map(call => call.id)).size, calls.length, `${vector.id}: the call ids are all different`);
+    assert.notDeepEqual(stored.map(result => result.id), calls.map(call => call.id), `${vector.id}: the results are stored out of call order`);
+    const sentPairs = vector.expected.sent
+      ? vector.expected.sent.find(m => m.role === 'tool_results').results.map(result => [result.id, result.content])
+      : vector.expected.messages.filter(m => m.role === 'user' && Array.isArray(m.content)).flatMap(m => m.content.filter(block => block.type === 'tool_result').map(block => [block.tool_use_id, block.content]));
+    assert.deepEqual(sentPairs, stored.map(result => [result.id, result.content]), `${vector.id}: sent in stored order, each under its own id`);
+  }
+
+  for (const id of ['results-stored-out-of-call-order-named', 'results-stored-out-of-call-order-same-name']) {
+    for (const vector of both(id)) {
+      const { calls, stored } = stepOf(vector);
+      const placed = inCallOrder(stored, calls, call => call.id, call => call.name);
+      if (id.endsWith('named')) {
+        assert.deepEqual(placed.map(result => result.name), calls.map(call => call.name), `${vector.id}: every result placed, so the step takes call order`);
+      } else {
+        assert.deepEqual(placed, stored, `${vector.id}: a shared name cannot place, so the step keeps its stored order`);
+      }
+    }
+  }
 });
