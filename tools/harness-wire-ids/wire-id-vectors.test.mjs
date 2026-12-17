@@ -157,3 +157,17 @@ test('Responses items: only an output ends a turn, and a late output is refused'
   assert.ok(byId['responses-message-between-calls'].items.some(item => item.type === 'message'), 'the vector holds a message between its calls');
   assert.deepEqual(byId['responses-output-ends-the-turn'].expected, { refused: 'duplicate_tool_call_id' });
 });
+
+test('a Responses request core builds sends each turn as role and content, one item per message, text kept', () => {
+  for (const vector of vectors.responses.built.vectors) {
+    const { items } = vector.expected;
+    assert.equal(items.length, vector.messages.length, vector.id);
+    items.forEach((item, index) => {
+      const message = vector.messages[index];
+      assert.equal(item.role, message.role, `${vector.id}: item ${index} role`);
+      assert.deepEqual(item.content.map(part => part.text), [message.content], `${vector.id}: item ${index} keeps its text`);
+      assert.equal(item.content[0].type, message.role === 'assistant' ? 'output_text' : 'input_text', `${vector.id}: item ${index} part type`);
+    });
+    assert.ok(!Object.hasOwn(items.find(item => item.role === 'assistant'), 'type'), `${vector.id}: a built assistant turn carries no type key`);
+  }
+});
