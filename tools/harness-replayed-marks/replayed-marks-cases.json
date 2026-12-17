@@ -1,0 +1,185 @@
+{
+  "format": "harness-replayed-marks-v1",
+  "note": "An assistant row as STORED (by any language or an earlier release) whose additional_content keeps a provider's server tool uses and results in provider_tool_calls (and provider_tool_results). Each language reads the row through its own reader and writes it back as a row; the report is the read-back additional_content as compact JSON text (no spaces, keys in the order the reader holds them, non-ASCII written as itself). A cache mark is the caller's decision, so a replayed provider item may carry none: every key equal to cache_control in any ASCII case is removed, at any depth, except inside a *_use entry's input, which is replayed exactly as the call ran. Nothing else changes. Expected text is the PHP reference's read-back.",
+  "languages": [
+    "php",
+    "ts",
+    "py"
+  ],
+  "mark": "cache_control",
+  "cases": [
+    {
+      "id": "use-keeps-its-input",
+      "title": "a server tool use kept in provider_tool_calls loses its own mark and keeps its input byte for byte, a mark-named key inside it included",
+      "stored": {
+        "additional_content": {
+          "provider_tool_calls": [
+            {
+              "type": "server_tool_use",
+              "id": "srv_1",
+              "name": "web_search",
+              "input": {
+                "q": "x",
+                "cache_control": {
+                  "type": "ephemeral"
+                }
+              },
+              "cache_control": {
+                "type": "ephemeral"
+              }
+            }
+          ]
+        }
+      },
+      "expected": "{\"provider_tool_calls\":[{\"type\":\"server_tool_use\",\"id\":\"srv_1\",\"name\":\"web_search\",\"input\":{\"q\":\"x\",\"cache_control\":{\"type\":\"ephemeral\"}}}]}"
+    },
+    {
+      "id": "result-kept-in-calls",
+      "title": "a server tool result kept in provider_tool_calls loses every mark, in any ASCII case, at any depth",
+      "stored": {
+        "additional_content": {
+          "provider_tool_calls": [
+            {
+              "type": "web_search_tool_result",
+              "tool_use_id": "srv_1",
+              "CACHE_CONTROL": {
+                "type": "ephemeral"
+              },
+              "content": [
+                {
+                  "type": "web_search_result",
+                  "url": "u",
+                  "Cache_Control": {
+                    "type": "ephemeral"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": "{\"provider_tool_calls\":[{\"type\":\"web_search_tool_result\",\"tool_use_id\":\"srv_1\",\"content\":[{\"type\":\"web_search_result\",\"url\":\"u\"}]}]}"
+    },
+    {
+      "id": "depth-three",
+      "title": "a mark three levels into a result's content is removed and its siblings are kept",
+      "stored": {
+        "additional_content": {
+          "provider_tool_calls": [
+            {
+              "type": "code_execution_tool_result",
+              "tool_use_id": "srv_2",
+              "content": {
+                "type": "code_execution_result",
+                "content": [
+                  {
+                    "type": "code_execution_output",
+                    "file_id": "f",
+                    "meta": {
+                      "k": 1,
+                      "cAcHe_CoNtRoL": {
+                        "type": "ephemeral"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "expected": "{\"provider_tool_calls\":[{\"type\":\"code_execution_tool_result\",\"tool_use_id\":\"srv_2\",\"content\":{\"type\":\"code_execution_result\",\"content\":[{\"type\":\"code_execution_output\",\"file_id\":\"f\",\"meta\":{\"k\":1}}]}}]}"
+    },
+    {
+      "id": "use-and-result-together",
+      "title": "a use and its result in provider_tool_calls, and the result again in provider_tool_results: every result mark goes, the use's input is kept",
+      "stored": {
+        "additional_content": {
+          "provider_tool_calls": [
+            {
+              "type": "server_tool_use",
+              "id": "srv_3",
+              "name": "web_fetch",
+              "input": {
+                "url": "u",
+                "Cache_Control": "kept"
+              }
+            },
+            {
+              "type": "web_fetch_tool_result",
+              "tool_use_id": "srv_3",
+              "content": {
+                "type": "web_fetch_result",
+                "url": "u",
+                "cache_control": {
+                  "type": "ephemeral"
+                }
+              }
+            }
+          ],
+          "provider_tool_results": [
+            {
+              "type": "web_fetch_tool_result",
+              "tool_use_id": "srv_3",
+              "content": {
+                "type": "web_fetch_result",
+                "url": "u",
+                "cache_control": {
+                  "type": "ephemeral"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "expected": "{\"provider_tool_calls\":[{\"type\":\"server_tool_use\",\"id\":\"srv_3\",\"name\":\"web_fetch\",\"input\":{\"url\":\"u\",\"Cache_Control\":\"kept\"}},{\"type\":\"web_fetch_tool_result\",\"tool_use_id\":\"srv_3\",\"content\":{\"type\":\"web_fetch_result\",\"url\":\"u\"}}],\"provider_tool_results\":[{\"type\":\"web_fetch_tool_result\",\"tool_use_id\":\"srv_3\",\"content\":{\"type\":\"web_fetch_result\",\"url\":\"u\"}}]}"
+    },
+    {
+      "id": "lookalikes-kept",
+      "title": "keys that only resemble the mark are kept",
+      "stored": {
+        "additional_content": {
+          "provider_tool_calls": [
+            {
+              "type": "server_tool_use",
+              "id": "srv_5",
+              "name": "x",
+              "input": {
+                "k": 1
+              },
+              "cache_controls": 1,
+              "cache-control": 2,
+              "xcache_control": 3
+            }
+          ]
+        }
+      },
+      "expected": "{\"provider_tool_calls\":[{\"type\":\"server_tool_use\",\"id\":\"srv_5\",\"name\":\"x\",\"input\":{\"k\":1},\"cache_controls\":1,\"cache-control\":2,\"xcache_control\":3}]}"
+    },
+    {
+      "id": "non-objects-pass-through",
+      "title": "entries that are not objects are kept as they are, in place, and the object beside them is stripped",
+      "stored": {
+        "additional_content": {
+          "provider_tool_calls": [
+            "x",
+            null,
+            1,
+            {
+              "type": "server_tool_use",
+              "id": "srv_6",
+              "name": "x",
+              "input": {
+                "k": 1
+              },
+              "cache_control": {
+                "type": "ephemeral"
+              }
+            }
+          ]
+        }
+      },
+      "expected": "{\"provider_tool_calls\":[\"x\",null,1,{\"type\":\"server_tool_use\",\"id\":\"srv_6\",\"name\":\"x\",\"input\":{\"k\":1}}]}"
+    }
+  ]
+}
