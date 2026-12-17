@@ -63,6 +63,12 @@ export function validateCoexistence(spec, reports) {
         assert.equal(native.outcome, test.outcome, `${at}: child ${test.phase} outcome must be ${test.outcome}, got ${native.outcome}${test.phase === 'call_revoked' ? ' (a revoked call must fail the child closed)' : ''}`);
         assert.equal(native.requests, test.requests, `${at}: child ${test.phase} must make ${test.requests} model request(s), made ${native.requests}${test.phase === 'call_revoked' ? ' (a revoked call must not be answered by another model turn)' : ''}`);
       }
+      // Read from the model wire and the tool handlers each language exposes.
+      const { native: resumeNative, ...resume } = row.child_resume_revoked ?? {};
+      const resumeWanted = spec.child_resume_revoked.expected;
+      assert.deepEqual({ parked_requests: resume.parked_requests, parked_approvals: resume.parked_approvals }, { parked_requests: resumeWanted.parked_requests, parked_approvals: resumeWanted.parked_approvals }, at + ': the resumed child must first be parked on its approval');
+      assert.deepEqual(resume, resumeWanted, `${at}: a host resuming a parked child whose approved call was revoked must fail it closed (${resumeWanted.code}, no further model request, no handler); got ${JSON.stringify(resume)}`);
+      assert.equal(typeof resumeNative?.class, 'string', at + ': retain the native resume refusal');
       for (const id of ['task_only', 'extra_actor']) {
         const { native, ...actual } = row.legacy_child[id];
         const expected = id === 'task_only' ? { refused: false, requests: 1, child_started: true, actor_matches_parent: true } : spec.legacy_child.expected[language];
@@ -71,5 +77,5 @@ export function validateCoexistence(spec, reports) {
       }
     }
   }
-  return { languages: 3, bootOrdersPerLanguage: 6, agentsPerOrder: 3, positiveHandlers: 54, hostileRequestsRefused: 162, foreignRegistriesRefused: 54, collisionsRefused: 90, boundActorHandoffs: 54, approvalBoundaries: 18, childAuthorityRefusals: 18, childPolicyCases: 54, legacyExtraActorDivergences: 18, legacyChildPositiveControls: 18, skipped: 0 };
+  return { languages: 3, bootOrdersPerLanguage: 6, agentsPerOrder: 3, positiveHandlers: 54, hostileRequestsRefused: 162, foreignRegistriesRefused: 54, collisionsRefused: 90, boundActorHandoffs: 54, approvalBoundaries: 18, childAuthorityRefusals: 18, childPolicyCases: 54, legacyExtraActorDivergences: 18, legacyChildPositiveControls: 18, childResumeRevocations: 18, skipped: 0 };
 }

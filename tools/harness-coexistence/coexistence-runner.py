@@ -259,5 +259,50 @@ for number, order in enumerate(spec["boot_orders"]):
         native["ledger_steps"] = legacy_context.ledger.steps
         actor_views = legacy_state["actors"][before_actors:]
         legacy_child[identifier] = {"refused": refused, "requests": legacy_state["requests"] - before_requests, "child_started": bool(actor_views), "actor_matches_parent": all(actor is legacy_actor for actor in actor_views) if actor_views else None, "native": native}
-    rows.append({"order": order, "agents": agents, "collisions": collisions, "approval": approval, "child_authority": child_authority, "child_policy": child_policy, "legacy_child": legacy_child})
+    # A host resumes a parked linked child, with no run context, after the
+    # approved call's grant was revoked while it was parked.
+    resume_spec, resume_state = spec["child_resume_revoked"], {"granted": True, "requests": 0, "handlers": 0}
+
+    class ResumeTool:
+        def __init__(self, name):
+            self.name = name
+
+        def handle(self, args):
+            resume_state["handlers"] += 1
+            return "ran:" + self.name
+
+    def resume_client(_request):
+        # The model asks for the gated tool, then the other one, then answers.
+        resume_state["requests"] += 1
+        if resume_state["requests"] <= len(resume_spec["tools"]):
+            name = resume_spec["tools"][resume_state["requests"] - 1]
+            return LlmResponse(text="", finish_reason="tool_calls", cost_usd=0, tool_calls=[LlmToolCall("resume-" + name, name, {})])
+        return LlmResponse(text="done", finish_reason="stop", cost_usd=0)
+
+    resume_tools = ToolRegistry()
+    for name in resume_spec["tools"]:
+        resume_tools.register(ResumeTool(name))
+    resume_modes = ModeRegistry({"default": "lead", "modes": {"lead": {"system_prompt": "Lead.", "tools": []}, "resume-child": {"system_prompt": "Work.", "tools": resume_spec["tools"], "max_steps": 4, "requires_approval": [resume_spec["gated"]]}}})
+    resume_runtime = AgentRuntime(client=resume_client, tools=resume_tools, modes=resume_modes, authorizer=ToolAuthorizer(enabled=True, offer=lambda _view, _tool: True, call=lambda _view, tool, _args: tool.name != resume_spec["gated"] or resume_state["granted"]))
+    resume_store = FileSessionStore(Path(os.environ["PRISM_COEXIST_WORK"]) / f"py-{number}-resume")
+    resume_harness = PrismHarness(runtime=resume_runtime, drivers={"owned": lambda: resume_store}, stores={"ephemeral": "owned", "durable": "owned"})
+    resume_parent = resume_harness.for_(Participant("resume-owner", "1")).session("resume-parent")
+    resume_child_spec = Subagent("resume_child", "Resume child", "resume-child", RunBudget(4))
+    SubagentRunner(resume_harness, resume_runtime).run(resume_child_spec, resume_parent, RunContext.root("resume-root", RunBudget(10)), "parent-run", "go")
+
+    def resume_child():
+        return resume_harness.for_(resume_parent.participant).session(resume_child_spec.scope_under(resume_parent.scope))
+
+    parked_ids = [request["approval_id"] for row in resume_child().thread().messages() for request in row.message.get("tool_approval_requests", [])]
+    parked_requests, handlers_before = resume_state["requests"], resume_state["handlers"]
+    resume_state["granted"] = False
+    resume_error = None
+    try:
+        record_approval(resume_child(), parked_ids[-1], True)
+        resume_runtime.send(resume_child(), "")
+    except Exception as error:
+        resume_error = error
+    run_state = resume_child().run()
+    child_resume_revoked = {"parked_requests": parked_requests, "parked_approvals": len(parked_ids), "refused": resume_error is not None, "code": getattr(resume_error, "code", None), "requests_after_resume": resume_state["requests"] - parked_requests, "handlers_after_resume": resume_state["handlers"] - handlers_before, "run_status": run_state.get("status") if run_state else None, "native": None if resume_error is None else {"class": type(resume_error).__name__, "message": str(resume_error)}}
+    rows.append({"order": order, "agents": agents, "collisions": collisions, "approval": approval, "child_authority": child_authority, "child_policy": child_policy, "legacy_child": legacy_child, "child_resume_revoked": child_resume_revoked})
 print(json.dumps(rows, separators=(",", ":")))

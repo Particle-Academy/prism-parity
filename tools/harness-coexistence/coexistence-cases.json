@@ -27,6 +27,11 @@
       "py": {"refused": false, "requests": 1, "child_started": true, "actor_matches_parent": true}
     }
   },
+  "child_resume_revoked": {
+    "note": "A host resumes a parked linked child, with no run context, after the approved call's grant was revoked while it was parked. The child must fail closed at that call.",
+    "tools": ["lookup", "other"], "gated": "lookup",
+    "expected": {"parked_requests": 1, "parked_approvals": 1, "refused": true, "code": "call_not_authorized", "requests_after_resume": 0, "handlers_after_resume": 0, "run_status": "failed"}
+  },
   "child_policy_cases": [
     {"phase": "offer_revoked", "offered": [], "handlers": 0, "call_policy_checked": false, "outcome": "completed", "requests": 1},
     {"phase": "call_revoked", "offered": ["lookup"], "handlers": 0, "call_policy_checked": true, "outcome": "failed", "requests": 1},

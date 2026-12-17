@@ -207,6 +207,38 @@ final class CoexistenceTest extends TestCase
             $actorViews = array_slice($legacyViews, $beforeViews); $refused = $result instanceof \Prism\Prism\ValueObjects\ToolError;
             $legacyChild[$id] = ['refused' => $refused, 'requests' => $modelCalls, 'child_started' => count($actorViews) > 0, 'actor_matches_parent' => count($actorViews) > 0 ? count(array_filter($actorViews, fn ($actor): bool => $actor !== $legacyActor)) === 0 : null, 'native' => ['class' => $refused ? $result::class : get_debug_type($result), 'result' => $refused ? $result->message : $result, 'ledger_steps' => $legacyContext->ledger->steps()]];
         }
-        file_put_contents(getenv('PRISM_COEXIST_OUTPUT'), json_encode(['order' => $order, 'agents' => $agents, 'collisions' => $collisions, 'approval' => $approval, 'child_authority' => $childAuthority, 'child_policy' => $childPolicy, 'legacy_child' => $legacyChild], JSON_THROW_ON_ERROR)."\n", FILE_APPEND | LOCK_EX);
+        // A host resumes a parked linked child, with no run context, after the
+        // approved call's grant was revoked while it was parked. Over the same
+        // synthetic wire: the model asks for the gated tool, then the other one,
+        // then answers.
+        app()->instance(PrismManager::class, new PrismManager(app()));
+        $resumeSpec = $spec['child_resume_revoked']; $resumeState = ['granted' => true, 'requests' => 0, 'handlers' => 0];
+        $resumeTools = new ToolRegistry; $resumeModes = new ModeRegistry([]);
+        foreach ($resumeSpec['tools'] as $name) $resumeTools->register((new Tool)->as($name)->for('Resume probe')->using(function () use (&$resumeState, $name): string { $resumeState['handlers']++; return 'ran:'.$name; }));
+        $resumeModes->register('resume-child', ['system_prompt' => 'Work.', 'tools' => $resumeSpec['tools'], 'max_steps' => 4, 'requires_approval' => [$resumeSpec['gated']]]);
+        \Illuminate\Support\Facades\Gate::define(\Prism\Harness\Tools\ToolAuthorizer::ABILITY, fn (mixed $actor = null): bool => true);
+        \Illuminate\Support\Facades\Gate::define(\Prism\Harness\Tools\ToolAuthorizer::CALL_ABILITY, function (mixed $actor, mixed $view, Tool $tool) use (&$resumeState, $resumeSpec): bool { return $tool->name() !== $resumeSpec['gated'] || $resumeState['granted']; });
+        $resumeRuntime = new \Prism\Harness\AgentRuntime($resumeModes, $resumeTools, new \Prism\Harness\Tools\ToolAuthorizer(app(\Illuminate\Contracts\Auth\Access\Gate::class), true), app(\Prism\Harness\Skills\SkillRegistry::class), ['provider' => 'openai', 'model' => 'synthetic-model']);
+        $resumeHarness = new PrismHarness(app(\Prism\Harness\Sessions\SessionStoreManager::class), $resumeRuntime, config('prism-harness'));
+        $resumeOwner = new class extends \Illuminate\Database\Eloquent\Model { public function getMorphClass(): string { return 'coexistence-resume-owner'; } };
+        $resumeOwner->setRawAttributes(['id' => 1], true);
+        $resumeActor = new stdClass;
+        $resumeParent = $resumeHarness->session($resumeOwner, 'resume-parent', $resumeActor);
+        $resumeDeclaration = new \Prism\Harness\Subagents\Subagent('resume_child', 'Resume child', 'resume-child', new \Prism\Harness\Subagents\RunBudget(4));
+        $wire = function () use (&$resumeState, $resumeSpec, $callTool, $sayText): array {
+            $name = $resumeSpec['tools'][$resumeState['requests']++] ?? null;
+            return $name === null ? $sayText('done') : $callTool('resume-'.$name, $name);
+        };
+        (new \Prism\Harness\Subagents\SubagentRunner($resumeHarness, $resumeRuntime))->run($resumeDeclaration, $resumeParent, \Prism\Harness\Subagents\RunContext::root('resume-root', new \Prism\Harness\Subagents\RunBudget(10)), 'parent-run', 'go');
+        $resumeChild = fn () => $resumeHarness->session($resumeOwner, $resumeDeclaration->scopeUnder('resume-parent'), $resumeActor);
+        $parkedIds = [];
+        foreach ($resumeChild()->thread()->storedMessages()->get() as $row) foreach ($row->payload['tool_approval_requests'] ?? [] as $value) $parkedIds[] = $value['approval_id'];
+        $parkedRequests = $resumeState['requests']; $resumeHandlers = $resumeState['handlers'];
+        $resumeState['granted'] = false; $resumeError = null;
+        try { $resumeChild()->approve(end($parkedIds)); }
+        catch (Throwable $error) { $resumeError = $error; }
+        $wire = null;
+        $childResumeRevoked = ['parked_requests' => $parkedRequests, 'parked_approvals' => count($parkedIds), 'refused' => $resumeError !== null, 'code' => $resumeError instanceof \Prism\Harness\Contracts\HasErrorCode ? $resumeError->code() : null, 'requests_after_resume' => $resumeState['requests'] - $parkedRequests, 'handlers_after_resume' => $resumeState['handlers'] - $resumeHandlers, 'run_status' => $resumeChild()->run()['status'] ?? null, 'native' => $resumeError === null ? null : ['class' => $resumeError::class, 'message' => $resumeError->getMessage()]];
+        file_put_contents(getenv('PRISM_COEXIST_OUTPUT'), json_encode(['order' => $order, 'agents' => $agents, 'collisions' => $collisions, 'approval' => $approval, 'child_authority' => $childAuthority, 'child_policy' => $childPolicy, 'legacy_child' => $legacyChild, 'child_resume_revoked' => $childResumeRevoked], JSON_THROW_ON_ERROR)."\n", FILE_APPEND | LOCK_EX);
     }
 }

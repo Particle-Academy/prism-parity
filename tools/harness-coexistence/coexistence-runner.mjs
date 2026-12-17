@@ -166,6 +166,28 @@ for (const [number, order] of spec.boot_orders.entries()) {
     const actorViews = legacyState.actors.slice(beforeActors);
     legacyChild[id] = { refused, requests: legacyState.requests - beforeRequests, child_started: actorViews.length > 0, actor_matches_parent: actorViews.length ? actorViews.every(actor => actor === legacyActor) : null, native };
   }
-  rows.push({ order, agents, collisions, approval, child_authority: childAuthority, child_policy: childPolicy, legacy_child: legacyChild });
+  // A host resumes a parked linked child, with no run context, after the
+  // approved call's grant was revoked while it was parked.
+  const resumeSpec = spec.child_resume_revoked, resumeState = { granted: true, requests: 0, handlers: 0 };
+  const resumeTools = new pkg.ToolRegistry();
+  for (const name of resumeSpec.tools) resumeTools.register({ name, handle: () => { resumeState.handlers++; return 'ran:' + name; } });
+  const resumeModes = new pkg.ModeRegistry({ default: 'lead', modes: { lead: { system_prompt: 'Lead.', tools: [] }, 'resume-child': { system_prompt: 'Work.', tools: resumeSpec.tools, max_steps: 4, requires_approval: [resumeSpec.gated] } } });
+  // The model asks for the gated tool, then the other one, then answers.
+  const resumeClient = async () => { resumeState.requests++; const name = resumeSpec.tools[resumeState.requests - 1]; return name === undefined ? { text: 'done', finishReason: 'stop', costUsd: 0 } : { text: '', finishReason: 'tool_calls', costUsd: 0, toolCalls: [{ id: 'resume-' + name, name, arguments: {} }] }; };
+  const resumeRuntime = new pkg.AgentRuntime({ tools: resumeTools, modes: resumeModes, client: resumeClient, authorizer: new pkg.ToolAuthorizer({ enabled: true, offer: () => true, call: (_view, tool) => tool.name !== resumeSpec.gated || resumeState.granted }) });
+  const resumeStore = new pkg.FileSessionStore(join(process.env.PRISM_COEXIST_WORK, `ts-${number}-resume`));
+  const resumeHarness = new pkg.PrismHarness({ runtime: resumeRuntime, drivers: { owned: () => resumeStore }, stores: { ephemeral: 'owned', durable: 'owned' } });
+  const resumeParent = resumeHarness.for({ type: 'resume-owner', id: '1' }).session('resume-parent');
+  const resumeChildSpec = new pkg.Subagent('resume_child', 'Resume child', 'resume-child', new pkg.RunBudget(4));
+  await new pkg.SubagentRunner(resumeHarness, resumeRuntime).run(resumeChildSpec, resumeParent, pkg.RunContext.root('resume-root', new pkg.RunBudget(10)), 'parent-run', 'go');
+  const resumeChild = () => resumeHarness.for(resumeParent.participant).session(resumeChildSpec.scopeUnder(resumeParent.scope));
+  const parkedIds = (await resumeChild().thread().messages()).flatMap(row => (row.message.tool_approval_requests ?? []).map(request => request.approval_id));
+  const parkedRequests = resumeState.requests, handlersBefore = resumeState.handlers;
+  resumeState.granted = false;
+  let resumeError = null;
+  try { await pkg.recordApproval(resumeChild(), parkedIds.at(-1), true); await resumeRuntime.send(resumeChild(), ''); }
+  catch (error) { resumeError = error; }
+  const childResumeRevoked = { parked_requests: parkedRequests, parked_approvals: parkedIds.length, refused: resumeError !== null, code: resumeError?.code ?? null, requests_after_resume: resumeState.requests - parkedRequests, handlers_after_resume: resumeState.handlers - handlersBefore, run_status: (await resumeChild().run())?.status ?? null, native: resumeError === null ? null : { class: resumeError.constructor.name, message: resumeError.message } };
+  rows.push({ order, agents, collisions, approval, child_authority: childAuthority, child_policy: childPolicy, legacy_child: legacyChild, child_resume_revoked: childResumeRevoked });
 }
 console.log(JSON.stringify(rows));
