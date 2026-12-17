@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 // the index names an approval the first step issued, no approval is decided
 // twice in one round, `ran` is sorted, and `agrees` matches the recorded
 // outcomes rather than being asserted beside them.
-const SELF_DECIDING = new Set(['altered_copy_after_approval', 'denial_after_run', 'concurrent_user', 'concurrent_text', 'approved_in_window', 'denied_in_window']);
+const SELF_DECIDING = new Set(['altered_copy_after_approval', 'denial_after_run', 'concurrent_user', 'concurrent_text', 'approved_in_window', 'denied_in_window', 'denied_before_run']);
 const IN_WINDOW = new Set(['approved_in_window', 'denied_in_window']);
 
 export function approvalPairingFailures(document) {
@@ -18,7 +18,7 @@ export function approvalPairingFailures(document) {
     // A row decides its approvals in rounds, except the supersede kinds whose own
     // setup records the decisions and then only resumes: `altered_copy_after_approval`
     // (0.4.0), `denial_after_run` (0.5.0), `concurrent_user` and `concurrent_text`
-    // (0.6.0), `approved_in_window` and `denied_in_window` (0.7.0). The schema
+    // (0.6.0), `approved_in_window` and `denied_in_window` (0.7.0), `denied_before_run` (0.8.0). The schema
     // allows an empty `rounds` list; only these may use it.
     if (!Array.isArray(row.rounds) || (row.rounds.length === 0 && !SELF_DECIDING.has(row.supersede))) {
       failures.push(`${row.id}: a row decides its approvals in at least one round (only ${[...SELF_DECIDING].join(' and ')} have none)`);
