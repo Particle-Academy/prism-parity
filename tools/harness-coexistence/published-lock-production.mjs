@@ -5,6 +5,7 @@ import{join,dirname,resolve}from'node:path';
 import{fileURLToPath}from'node:url';
 import{spawn,spawnSync}from'node:child_process';
 import{createHash,randomUUID}from'node:crypto';
+import{normalizeLegacyReport}from'./legacy-report.mjs';
 const scripts=dirname(fileURLToPath(import.meta.url)),parent=resolve(process.env.PRISM_PUBLISHED_LOCK_WORK??os.tmpdir());
 fs.mkdirSync(parent,{recursive:true});
 const root=fs.mkdtempSync(join(parent,'prism-production-published-'));
@@ -52,7 +53,9 @@ function legacyDefaults(){
  }
  const comparisons=[];
  for(const language of['ts','py'])for(const fixture of['legacy-runner','legacy-defaults-runner']){
-  const before=reports['baseline-'+language+'-'+fixture],after=reports['candidate-'+language+'-'+fixture];assert.deepEqual(after,before,language+'/'+fixture+': actual published defaults changed');
+  // Both sides go through the same normalisation, which drops only the stat
+  // fields of an index sidecar; the raw reports stay on disk as evidence.
+  const before=normalizeLegacyReport(reports['baseline-'+language+'-'+fixture],language),after=normalizeLegacyReport(reports['candidate-'+language+'-'+fixture],language);assert.deepEqual(after,before,language+'/'+fixture+': actual published defaults changed');
   if(fixture==='legacy-defaults-runner')assert.equal(Object.keys(after).length,14);else{assert.equal(after.requests.length,2);assert(Object.keys(after.files).length>=4);}
   comparisons.push({language,fixture,identical:true,sha256:hash(Buffer.from(JSON.stringify(after)))});
  }
