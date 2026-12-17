@@ -45,9 +45,17 @@ class Tock(Tick):
     description = "Second tool"
 
 
+def described(tool):
+    # Every data field the client receives except the handler, name and
+    # description first; parameters only when the tool declares a schema.
+    # A field a runtime adds then shows up in the recorded bytes.
+    fields = ["name", "description"] + sorted(key for key in dir(tool) if not key.startswith("_") and key not in ("name", "description", "handle") and not callable(getattr(tool, key)))
+    return {key: getattr(tool, key) for key in fields if not (key == "parameters" and getattr(tool, key) is None)}
+
+
 def client(request):
     assert getattr(request, "max_output_tokens", None) is None and "_max_output_tokens" not in vars(request)
-    requests.append(json.dumps({"system_prompt": request.system_prompt,"messages":request.messages,"tools":[{"name":tool.name,"description":tool.description} for tool in request.tools],"provider":request.provider,"model":request.model,"provider_options":request.provider_options,"schema":request.schema}, separators=(",", ":"), ensure_ascii=False))
+    requests.append(json.dumps({"system_prompt": request.system_prompt,"messages":request.messages,"tools":[described(tool) for tool in request.tools],"provider":request.provider,"model":request.model,"provider_options":request.provider_options,"schema":request.schema}, separators=(",", ":"), ensure_ascii=False))
     return LlmResponse(text=f"answer:{len(requests)}", finish_reason="stop", cost_usd=0)
 
 
