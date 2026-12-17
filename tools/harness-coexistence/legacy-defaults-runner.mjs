@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
+import {atLeast,harnessVersion} from './harness-version.mjs';
 const p=await import(pathToFileURL(process.env.PRISM_HARNESS_TS+'/dist/index.js'));
 const store=new p.FileSessionStore(process.argv[2]),harness=new p.PrismHarness({drivers:{owned:()=>store},stores:{ephemeral:'owned',durable:'owned'}});
 const participant={type:'legacy',id:7},session=harness.for(participant).session('initial'),rows={};
@@ -15,7 +16,19 @@ for(const order of ['sf','fs','sp','ps','fp','pf','sfp','pfs']){
 }
 rows.factory_name_mismatch=await resolved(new p.ToolRegistry().registerFactory('probe',()=>tool('other','legacy-mismatch')));
 const requests=[],tools=new p.ToolRegistry().register(tool('inside','inside')).register(tool('outside','outside'));
-const runtime=new p.AgentRuntime({tools,modes:new p.ModeRegistry({default:'chat',modes:{chat:{tools:['inside']}}}),client:async request=>{requests.push(request.tools.map(t=>t.name));return{text:'done',finishReason:'stop',costUsd:0};}});
+const modes=new p.ModeRegistry({default:'chat',modes:{chat:{tools:['inside']}}});
+const client=async request=>{requests.push(request.tools.map(t=>t.name));return{text:'done',finishReason:'stop',costUsd:0};};
+// From 0.10.0 a caller's tool list no longer widens a legacy mode by default
+// (prism-harness-ts PR #11). The legacy widening stays available only through
+// the documented opt-out, so this row records it that way, and the run also
+// requires the new default to refuse the same widening before any model call.
+const narrowsByDefault=atLeast(harnessVersion(),[0,10,0]);
+if(narrowsByDefault){
+ const strict=new p.AgentRuntime({tools,modes,client});
+ await assert.rejects(strict.send(session,'widen',['outside']),error=>error?.code==='tool_not_available');
+ assert.deepEqual(requests,[],'the default refuses widening before a model call');
+}
+const runtime=new p.AgentRuntime({tools,modes,client,...(narrowsByDefault?{allowLegacyToolListWidening:true}:{})});
 await runtime.send(session,'widen',['outside']);await runtime.send(session,'empty',[]);
 rows.caller_lists=requests;assert.deepEqual(requests,[['outside'],[]]);
 const initial=session.key();participant.id=8;const changedId=session.key();session.scope='changed';const changedScope=session.key();
