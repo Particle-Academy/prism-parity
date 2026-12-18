@@ -69,6 +69,15 @@ for (const [name, id, edit, pattern] of [
   ['a refused written call stored under another tool', 'thr-0068', (rows) => { rows[0].tool_calls[0].name = 'shell'; }, /thr-0068\/php: refused call "fc_1" keeps the tool written, "clock"/],
   ['the place row sending a call id twice', 'thr-0065', (rows) => { rows.push(rows[1]); }, /thr-0065\/php: call id "c1" is sent in exactly one call \(sent 2\)/],
   ['the place row answering a call twice', 'thr-0065', (rows) => { rows.push(rows[2]); }, /thr-0065\/php: call id "c1" is answered by exactly one result \(answered 2\)/],
+  ['an accepted model call item whose status carries arguments', 'thr-0061', (rows) => { rows[0].additional_content.output_items[0].status = { arguments: '{"cmd":"x"}' }; }, /thr-0061\/php: the provider item is a completed function_call/],
+  ['an accepted model call item relabelled', 'thr-0061', (rows) => { rows[0].additional_content.output_items[0].type = 'custom_tool_call'; }, /thr-0061\/php: the provider item is a completed function_call/],
+  ['a refused written call paired with another result id', 'thr-0066', (rows) => { rows[0].tool_calls[0].result_id = 'call_other'; }, /thr-0066\/php: refused call "fc_1" keeps the result id written, "call_1"/],
+  ['a model call decision carrying more than its verdict', 'thr-0063', (rows) => { rows[1].raw = '""'; }, /thr-0063\/php: core's decision is \{ runs, runs_with \} and nothing else/],
+  ['a model call stored row with a shadow key', 'thr-0061', (rows) => { rows[0].shadow = { arguments: '{"x":1}' }; }, /thr-0061\/php: the stored row is an assistant row with no content and no approval requests/],
+  ['a model call stored as a user row', 'thr-0061', (rows) => { rows[0].type = 'user'; }, /thr-0061\/php: the stored row is an assistant row/],
+  ['a model call stored with an approval request', 'thr-0064', (rows) => { rows[0].tool_approval_requests = [{ id: 'a', arguments: '{"x":1}' }]; }, /thr-0064\/php: the stored row is an assistant row with no content and no approval requests/],
+  ['a sealed item keeping runnable args', 'thr-0066', (rows) => { rows[0].additional_content.output_items[0].args = { cmd: 'x' }; }, /thr-0066\/php: item "fc_1" names refused call "fc_1", so its args is "\]"/],
+  ['the place row sending raw text as arguments', 'thr-0065', (rows) => { rows[1].tool_calls[0].arguments = '0'; }, /thr-0065\/php: call id "c1" is sent with an object of arguments/],
   ['a refused model call stored under another id', 'thr-0064', (rows) => { rows[0].tool_calls[0].id = 'zzz'; }, /thr-0064\/php: the stored call is the call written, by identity/],
   ['an accepted model call stored under another result id', 'thr-0061', (rows) => { rows[0].tool_calls[0].result_id = 'call_9'; }, /thr-0061\/php: the stored call is the call written, by identity/],
   ['a model call whose item is another call', 'thr-0061', (rows) => { rows[0].additional_content.output_items[0].id = 'fc_9'; }, /thr-0061\/php: the provider item is the call written, by identity/],
@@ -189,4 +198,15 @@ test('harness-thread-rows contract fails when the pinned place row is shrunk', (
   const row = document.cases.find((entry) => entry.id === 'thr-0065');
   row.place = row.place.slice(0, 1);
   assert.match(threadRowsFailures(document).join('\n'), /thr-0065: a pinned place row's rows are pinned/);
+});
+
+test('a Chat Completions tool call or a Bedrock toolUse kept beside a sealed item is its own item', () => {
+  const document = fixture();
+  everywhere(document, 'thr-0067', (rows) => {
+    rows[0].additional_content.content_blocks[0].calls = [
+      { id: 'other_1', type: 'function', function: { name: 'clock', arguments: '{"a":1}' } },
+      { toolUseId: 'other_2', name: 'clock', input: { a: 1 } },
+    ];
+  });
+  assert.deepEqual(threadRowsFailures(document).filter((failure) => failure.includes('names refused call')), []);
 });
