@@ -258,5 +258,64 @@ test('a sealing row keeps thinking text, an accepted call\'s item and a re-encod
   document.cases.push(copy);
   assert.deepEqual(threadRowsFailures(document).filter((failure) => failure.startsWith('thr-0998')), []);
   copy.rows.php = copy.rows.ts = copy.rows.py = copy.rows.php.replace('"thinking text"', '"other text"');
-  assert.match(threadRowsFailures(document).join('\n'), /thr-0998\/php: additional_content\.thinking is stored exactly as written/);
+  assert.match(threadRowsFailures(document).join('\n'), /thr-0998\/php: additional_content\.thinking is stored as written/);
+});
+
+// A sealing row nobody pinned, with extra calls and items written and the given values stored in every language.
+function sealingRow(document, { calls = [], items = [], stored = items, rowCalls = [], extra = {}, storedExtra = extra }) {
+  const copy = structuredClone(document.cases.find((entry) => entry.id === 'thr-0068'));
+  copy.id = 'thr-0997';
+  copy.input.tool_calls.push(...calls);
+  copy.input.additional_content.output_items.push(...items);
+  Object.assign(copy.input.additional_content, extra);
+  for (const language of LANGUAGES) {
+    const rows = JSON.parse(copy.rows[language]);
+    rows[0].tool_calls.push(...rowCalls);
+    rows[0].additional_content.output_items.push(...stored);
+    Object.assign(rows[0].additional_content, storedExtra);
+    copy.rows[language] = JSON.stringify(rows);
+  }
+  document.cases.push(copy);
+  return threadRowsFailures(document).filter((failure) => failure.startsWith('thr-0997'));
+}
+const item = (id, args) => ({ id: `fc_${id}`, type: 'function_call', status: 'completed', call_id: `call_${id}`, name: 'clock', arguments: args });
+
+for (const written of ['[]', '', 'null']) {
+  test(`an accepted call written as ${JSON.stringify(written)} keeps its item with the object it runs with`, () => {
+    const calls = [{ id: 'fc_e', name: 'clock', arguments: written, result_id: 'call_e' }];
+    const rowCalls = [{ id: 'fc_e', name: 'clock', arguments: {}, result_id: 'call_e', reasoning_id: null, reasoning_summary: null }];
+    assert.deepEqual(sealingRow(fixture(), { calls, rowCalls, items: [item('e', written)], stored: [item('e', '{}')] }), []);
+    assert.notDeepEqual(sealingRow(fixture(), { calls, rowCalls, items: [item('e', written)], stored: [item('e', ']')] }), []);
+  });
+}
+
+test('a list of plain values written beside the items is kept exactly, null entries included', () => {
+  assert.deepEqual(sealingRow(fixture(), { extra: { notes: ['a', 'b'], mixed: [null, 1, ['x']] } }), []);
+  assert.match(sealingRow(fixture(), { extra: { mixed: [null, 1, ['x']] }, storedExtra: { mixed: [null, 2, ['x']] } }).join('\n'), /mixed\[1\] is stored exactly as written/);
+});
+
+test('a single value or a wrapped item naming a refused call is kept sealed in place', () => {
+  const extra = { last: { id: 'fc_1', arguments: 'RAW-TEXT not json {' }, wrapped: { kind: 'x', inner: { id: 'z', call_id: 'call_1', input: 'RAW-TEXT not json {' } } };
+  const storedExtra = { last: { id: 'fc_1', arguments: ']' }, wrapped: { kind: 'x', inner: { id: 'z', call_id: 'call_1', input: ']' } } };
+  assert.deepEqual(sealingRow(fixture(), { extra, storedExtra }), []);
+  assert.match(sealingRow(fixture(), { extra, storedExtra: extra }).join('\n'), /additional_content\.last is stored as written/);
+  assert.match(sealingRow(fixture(), { extra, storedExtra: { ...storedExtra, wrapped: extra.wrapped } }).join('\n'), /additional_content\.wrapped is stored as written/);
+});
+
+for (const [name, written, stored] of [
+  ['an integer beyond 2^53 rounded', '{"n":12345678901234567891}', '{"n":12345678901234567890}'],
+  ['a number past the float range changed', '{"n":1e400}', '{"n":2e400}'],
+  ['a duplicate key collapsed', '{"a":1,"a":2}', '{"a":2}'],
+  ['keys reordered', '{"a":1,"b":2}', '{"b":2,"a":1}'],
+  ['the text stored as the object it encodes', '{"a":1}', { a: 1 }],
+  ['the text stored as a wrapper', '{"a":1}', { json: { a: 1 } }],
+]) {
+  test(`an unrelated item's argument text is not kept as written when ${name}`, () => {
+    assert.deepEqual(sealingRow(fixture(), { items: [item('x', written)] }), []);
+    assert.match(sealingRow(fixture(), { items: [item('x', written)], stored: [item('x', stored)] }).join('\n'), /output_items\[3\] names no refused call, so it is stored as written/);
+  });
+}
+
+test('an unrelated item\'s argument text re-encoded compactly is kept as written', () => {
+  assert.deepEqual(sealingRow(fixture(), { items: [item('x', '{ "a" : [1, "\\u00e9\\/"] }')], stored: [item('x', '{"a":[1,"é/"]}')] }), []);
 });
