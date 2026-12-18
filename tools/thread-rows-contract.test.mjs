@@ -41,6 +41,9 @@ for (const [name, id, edit, pattern] of [
   ['a JSON list with a value accepted', 'thr-0064', (rows) => { rows[0].tool_calls[0].arguments = {}; delete rows[0].tool_calls[0].arguments_malformed; rows[0].additional_content.output_items[0].arguments = '{}'; rows[1] = { runs: true, runs_with: {} }; }, /thr-0064\/php: raw argument text "\[1\]" is ruled to be refused \(runs true\)/],
   ['an empty argument text refused', 'thr-0057', (rows) => { rows[0].tool_calls[0].arguments = ']'; rows[0].tool_calls[0].arguments_malformed = true; rows[0].additional_content.output_items[0].arguments = ']'; rows[1] = { runs: false, runs_with: null }; }, /thr-0057\/php: raw argument text "" is ruled to run \(runs false\)/],
   ['an item linked by tool_use_id keeping part of the raw text', 'thr-0067', (rows) => { rows[0].additional_content.content_blocks.push({ type: 'tool_use', id: 'x', tool_use_id: 'toolu_1', name: 'clock', input: ']' }); rows[0].additional_content.content_blocks[1].note = 'kept: RAW-TEXT n'; }, /thr-0067\/php: the raw argument text of refused call "toolu_1" is stored/],
+  ['raw text kept as an object key', 'thr-0066', (rows) => { rows[0].additional_content.kept = { 'RAW-TEXT not json {': true }; }, /thr-0066\/php: the raw argument text of refused call "fc_1" is stored/],
+  ['a refused model call kept as an object key', 'thr-0064', (rows) => { rows[0].additional_content.kept = { '[1]': 1 }; }, /thr-0064\/php: the raw argument text of refused call "fc_1" is stored/],
+  ['an item linked by tool_call_id left unsealed', 'thr-0064', (rows) => { rows[0].additional_content.output_items.push({ id: 'x', type: 'function_call', tool_call_id: 'call_1', name: 'clock', arguments: '{"q":1}' }); }, /thr-0064\/php: item "x" names refused call "fc_1", so its arguments is "\]"/],
 ]) {
   test(`harness-thread-rows contract rejects ${name}, even when every language agrees`, () => {
     const document = fixture();
