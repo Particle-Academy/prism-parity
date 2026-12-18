@@ -1,0 +1,217 @@
+{
+  "format": "harness-provider-tools-v1",
+  "note": "A mode declares the provider tools a run may use; a run may narrow that list by name, never add to it. A fake model client records every request. Each language reports, per row, whether the run was refused (code and message), the provider tools in the request the harness handed its client (each entry as the declaration it passes), the number of requests, thread rows and run rows written. The oracle reads only that output.",
+  "languages": [
+    "php",
+    "ts",
+    "py"
+  ],
+  "mode": {
+    "name": "chat",
+    "provider_tools": [
+      {
+        "type": "web_fetch_20250910",
+        "name": "web_fetch",
+        "options": {
+          "max_uses": 3
+        }
+      },
+      {
+        "type": "web_search_20250305",
+        "name": "web_search",
+        "options": {
+          "max_uses": 2
+        }
+      }
+    ]
+  },
+  "refusal_code": "provider_tool_undeclared",
+  "malformed_message": "A run names the provider tools it keeps as a list of declared tool names.",
+  "rows": {
+    "declared_passes": {
+      "override": null,
+      "expected": {
+        "refused": false,
+        "provider_tools": [
+          {
+            "type": "web_fetch_20250910",
+            "name": "web_fetch",
+            "options": {
+              "max_uses": 3
+            }
+          },
+          {
+            "type": "web_search_20250305",
+            "name": "web_search",
+            "options": {
+              "max_uses": 2
+            }
+          }
+        ]
+      }
+    },
+    "off_by_default": {
+      "mode_provider_tools": null,
+      "override": null,
+      "expected": {
+        "refused": false,
+        "provider_tools": []
+      }
+    },
+    "narrow": {
+      "override": [
+        "web_search",
+        "web_fetch",
+        "web_search"
+      ],
+      "expected": {
+        "refused": false,
+        "provider_tools": [
+          {
+            "type": "web_fetch_20250910",
+            "name": "web_fetch",
+            "options": {
+              "max_uses": 3
+            }
+          },
+          {
+            "type": "web_search_20250305",
+            "name": "web_search",
+            "options": {
+              "max_uses": 2
+            }
+          }
+        ]
+      }
+    },
+    "narrow_empty": {
+      "override": [],
+      "expected": {
+        "refused": false,
+        "provider_tools": []
+      }
+    },
+    "undeclared": {
+      "override": [
+        "code_execution"
+      ],
+      "expected": {
+        "refused": true,
+        "message": "The provider tool [code_execution] is not declared by this mode. A run may narrow its mode's provider tools, never add one.",
+        "requests": 0,
+        "thread_rows": 0,
+        "run_rows": 0
+      }
+    },
+    "malformed_override": {
+      "override": [
+        {
+          "type": "web_fetch_20250910",
+          "name": "web_fetch",
+          "options": {
+            "max_uses": 3
+          }
+        }
+      ],
+      "expected": {
+        "refused": true,
+        "message": "A run names the provider tools it keeps as a list of declared tool names.",
+        "requests": 0,
+        "thread_rows": 0,
+        "run_rows": 0
+      }
+    }
+  },
+  "near_miss": [
+    {
+      "id": "trailing-space",
+      "override": [
+        "web_fetch "
+      ],
+      "expected": {
+        "refused": true,
+        "message": "The provider tool [web_fetch ] is not declared by this mode. A run may narrow its mode's provider tools, never add one.",
+        "requests": 0,
+        "thread_rows": 0,
+        "run_rows": 0
+      }
+    },
+    {
+      "id": "capitalised",
+      "override": [
+        "Web_Fetch"
+      ],
+      "expected": {
+        "refused": true,
+        "message": "The provider tool [Web_Fetch] is not declared by this mode. A run may narrow its mode's provider tools, never add one.",
+        "requests": 0,
+        "thread_rows": 0,
+        "run_rows": 0
+      }
+    },
+    {
+      "id": "cyrillic-es",
+      "override": [
+        "web_fetсh"
+      ],
+      "expected": {
+        "refused": true,
+        "message": "The provider tool [web_fetсh] is not declared by this mode. A run may narrow its mode's provider tools, never add one.",
+        "requests": 0,
+        "thread_rows": 0,
+        "run_rows": 0
+      }
+    },
+    {
+      "id": "type-not-name",
+      "override": [
+        "web_fetch_20250910"
+      ],
+      "expected": {
+        "refused": true,
+        "message": "The provider tool [web_fetch_20250910] is not declared by this mode. A run may narrow its mode's provider tools, never add one.",
+        "requests": 0,
+        "thread_rows": 0,
+        "run_rows": 0
+      }
+    }
+  ],
+  "echoed_name": {
+    "note": "The refusal message repeats the host-supplied name capped at 128 code points, then with every C0 and C1 control, DEL, U+061C, U+200E/U+200F, U+2028..U+202E, U+2066..U+2069 and U+FEFF written as \\uXXXX in lowercase hex.",
+    "vectors": [
+      {
+        "id": "newline",
+        "name": "web\nfetch",
+        "expected_message": "The provider tool [web\\u000afetch] is not declared by this mode. A run may narrow its mode's provider tools, never add one."
+      },
+      {
+        "id": "bidi-override",
+        "name": "web‮fetch",
+        "expected_message": "The provider tool [web\\u202efetch] is not declared by this mode. A run may narrow its mode's provider tools, never add one."
+      },
+      {
+        "id": "carriage-return-and-nul",
+        "name": "a\r\u0000b",
+        "expected_message": "The provider tool [a\\u000d\\u0000b] is not declared by this mode. A run may narrow its mode's provider tools, never add one."
+      },
+      {
+        "id": "line-separator-and-bom",
+        "name": " x﻿",
+        "expected_message": "The provider tool [\\u2028x\\ufeff] is not declared by this mode. A run may narrow its mode's provider tools, never add one."
+      },
+      {
+        "id": "astral-130",
+        "name": "🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧",
+        "expected_message": "The provider tool [🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧🔧] is not declared by this mode. A run may narrow its mode's provider tools, never add one."
+      },
+      {
+        "id": "ten-kilobytes",
+        "name_spec": {
+          "repeat": "a",
+          "count": 10240
+        },
+        "expected_message": "The provider tool [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa] is not declared by this mode. A run may narrow its mode's provider tools, never add one."
+      }
+    ]
+  }
+}
