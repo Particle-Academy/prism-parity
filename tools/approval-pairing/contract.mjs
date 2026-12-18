@@ -9,7 +9,8 @@ import { authoredColumnFailures } from '../authored-columns.mjs';
 const SELF_DECIDING = new Set(['altered_copy_after_approval', 'denial_after_run', 'concurrent_user', 'concurrent_text', 'approved_in_window', 'denied_in_window', 'denied_before_run', 'unsupplied_at_park_resume', 'unsupplied_at_park_new_message', 'unsupplied_after_copy_resume']);
 // G-493 (0.9.0): the rows whose call's tool no source supplied when its step parked, and the one answer each must
 // expect. A runner that runs the call once its tool is registered must fail the row, so the expectation itself is
-// pinned here: nothing ran, and the stored and the sent answer are exactly this text.
+// pinned here (nothing ran, and the stored and the sent answer are exactly this text), and every recorded outcome
+// must equal that pinned expectation.
 const UNSUPPLIED = new Map([
   ['unsupplied_at_park_resume', 'Tool call was not run because its tool is not offered'],
   ['unsupplied_at_park_new_message', 'Tool call was not run because a later step replaced it'],
@@ -78,6 +79,8 @@ export function approvalPairingFailures(document) {
       }
       if (row.supersede.endsWith('_resume') && !(expected.resume_refusals ?? []).includes('offer_probe_required')) {
         failures.push(`${row.id}: a resume of a host step with a call still undecided is refused with offer_probe_required (resume_refusals)`);
+      } else if (row.supersede.endsWith('_resume') && !isDeepStrictEqual(expected.resume_refusals, ['offer_probe_required'])) {
+        failures.push(`${row.id}: the row resumes once, refused with offer_probe_required and nothing else (resume_refusals ${JSON.stringify(expected.resume_refusals)})`);
       }
       // A refused resume writes nothing and sends nothing, so no call of the step can have an answer.
       if (row.supersede.endsWith('_resume') && (expected.resume_refusals ?? []).includes('offer_probe_required')) {
@@ -95,6 +98,8 @@ export function approvalPairingFailures(document) {
         }
       }
     }
+    // DENIAL WINS (0.8.0): a call approved then denied before any resume never runs.
+    if (row.supersede === 'denied_before_run' && !isDeepStrictEqual(row.expected?.ran, [])) failures.push(`${row.id}: a call denied before it runs never runs (expected.ran ${JSON.stringify(row.expected?.ran)})`);
     (row.rounds ?? []).forEach((round, r) => {
       const decided = new Set();
       for (const decision of round) {
@@ -136,5 +141,8 @@ export function approvalPairingFailures(document) {
       if (Array.isArray(ran) && !isDeepStrictEqual(ran, [...ran].sort((a, b) => a - b))) failures.push(`${row.id}: ${label}.ran is not sorted`);
     }
   }
+  // The deny-only rows cannot quietly leave the corpus: each host-step kind is present.
+  const kinds = new Set((document.cases ?? []).map((row) => row.supersede));
+  for (const kind of UNSUPPLIED.keys()) if (!kinds.has(kind)) failures.push(`the corpus has no ${kind} row: the host-step rows are required`);
   return [...failures, ...authoredColumnFailures(document)];
 }

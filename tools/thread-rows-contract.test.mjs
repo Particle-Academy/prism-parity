@@ -22,17 +22,25 @@ test('the harness-thread-rows corpus meets its output contract in every language
 });
 
 for (const [name, id, edit, pattern] of [
-  ['a refused model call that runs', 'thr-0064', (rows) => { rows[1].runs = true; }, /thr-0064\/php: a call stored refused must not run/],
-  ['a refused model call that runs with an object', 'thr-0064', (rows) => { rows[1].runs_with = {}; }, /thr-0064\/php: a call stored refused runs with nothing/],
+  ['a refused model call that runs', 'thr-0064', (rows) => { rows[1].runs = true; }, /thr-0064\/php: raw argument text "\[1\]" is ruled to be refused \(runs true\)/],
+  ['a refused model call that runs with an object', 'thr-0064', (rows) => { rows[1].runs_with = {}; }, /thr-0064\/php: a refused call runs with nothing/],
   ['a refused model call whose item keeps the raw text', 'thr-0064', (rows) => { rows[0].additional_content.output_items[0].arguments = '[1]'; }, /thr-0064\/php: a refused call's provider item carries "\]"/],
   ['an accepted model call that runs with something else', 'thr-0057', (rows) => { rows[1].runs_with = { x: 1 }; }, /thr-0057\/php: an accepted call runs with exactly what is stored/],
-  ['an accepted model call stored as a list', 'thr-0060', (rows) => { rows[0].tool_calls[0].arguments = []; rows[1].runs_with = []; }, /thr-0060\/php: an accepted call is stored as the object it runs with/],
-  ['an accepted model call that does not run', 'thr-0061', (rows) => { rows[1].runs = false; }, /thr-0061\/php: a call stored accepted runs/],
+  ['an accepted model call stored as a list', 'thr-0060', (rows) => { rows[0].tool_calls[0].arguments = []; rows[1].runs_with = []; }, /thr-0060\/php: an accepted call is stored as the object it runs with, \{\}/],
+  ['an accepted model call that does not run', 'thr-0061', (rows) => { rows[1].runs = false; }, /thr-0061\/php: raw argument text "\{\}" is ruled to run \(runs false\)/],
   ['an accepted model call whose item carries other arguments', 'thr-0061', (rows) => { rows[0].additional_content.output_items[0].arguments = '{"x":1}'; }, /thr-0061\/php: an accepted call's provider item carries the stored object encoded/],
   ['a malformed call stored raw and unflagged', 'thr-0066', (rows) => { rows[0].tool_calls[0].arguments = 'RAW-TEXT not json {'; delete rows[0].tool_calls[0].arguments_malformed; }, /thr-0066\/php: call "fc_1" has argument text that is not JSON, so it is stored "\]"/],
   ['a relabelled item keeping the raw input', 'thr-0066', (rows) => { rows[0].additional_content.output_items[0].input = 'RAW-TEXT not json {'; }, /thr-0066\/php: item "fc_1" names refused call "fc_1", so its input is "\]"[\s\S]*the raw argument text of refused call "fc_1" is stored/],
   ['a nested function.arguments left raw', 'thr-0067', (rows) => { rows[0].additional_content.content_blocks[0].function.arguments = 'RAW-TEXT not json {'; }, /thr-0067\/php: item "toolu_1" names refused call "toolu_1", so its function\.arguments is "\]"/],
-  ['a block naming the call by its result id left unsealed', 'thr-0069', (rows) => { rows[0].additional_content.content_blocks[0].input = { q: 'RAW-TEXT crossed' }; }, /thr-0069\/php: item "r1" names refused call "c1", so its input is "\]"[\s\S]*thr-0069\/php: the raw argument text of refused call "c1" is stored \("RAW-TEXT crossed"\)/],
+  ['a block naming the call by its result id left unsealed', 'thr-0069', (rows) => { rows[0].additional_content.content_blocks[0].input = { q: 'RAW-TEXT crossed' }; }, /thr-0069\/php: item "r1" names refused call "c1", so its input is "\]"[\s\S]*thr-0069\/php: the raw argument text of refused call "c1" is stored \("RAW-TEXT crossed" in /],
+  ['a refused model call whose raw text is kept beside the marker', 'thr-0064', (rows) => { rows[0].tool_calls[0].raw_arguments = '[1]'; }, /thr-0064\/php: the raw argument text of refused call "fc_1" is stored \("\[1\]"/],
+  ['a refused model call whose raw text is kept in the content', 'thr-0064', (rows) => { rows[0].content = 'model sent [1]'; }, /thr-0064\/php: the raw argument text of refused call "fc_1" is stored/],
+  ['a refused model call named by a second item that keeps the raw text', 'thr-0064', (rows) => { rows[0].additional_content.output_items.push({ id: 'fc_2', type: 'function_call', call_id: 'call_1', name: 'clock', arguments: '[1]' }); }, /thr-0064\/php: item "fc_2" names refused call "fc_1", so its arguments is "\]"/],
+  ['a blank argument text accepted', 'thr-0058', (rows) => { rows[0].tool_calls[0].arguments = {}; delete rows[0].tool_calls[0].arguments_malformed; rows[0].additional_content.output_items[0].arguments = '{}'; rows[1] = { runs: true, runs_with: {} }; }, /thr-0058\/php: raw argument text " " is ruled to be refused \(runs true\)/],
+  ['a JSON string literal accepted', 'thr-0063', (rows) => { rows[0].tool_calls[0].arguments = {}; delete rows[0].tool_calls[0].arguments_malformed; rows[0].additional_content.output_items[0].arguments = '{}'; rows[1] = { runs: true, runs_with: {} }; }, /thr-0063\/php: raw argument text "\\"\\"" is ruled to be refused \(runs true\)/],
+  ['a JSON list with a value accepted', 'thr-0064', (rows) => { rows[0].tool_calls[0].arguments = {}; delete rows[0].tool_calls[0].arguments_malformed; rows[0].additional_content.output_items[0].arguments = '{}'; rows[1] = { runs: true, runs_with: {} }; }, /thr-0064\/php: raw argument text "\[1\]" is ruled to be refused \(runs true\)/],
+  ['an empty argument text refused', 'thr-0057', (rows) => { rows[0].tool_calls[0].arguments = ']'; rows[0].tool_calls[0].arguments_malformed = true; rows[0].additional_content.output_items[0].arguments = ']'; rows[1] = { runs: false, runs_with: null }; }, /thr-0057\/php: raw argument text "" is ruled to run \(runs false\)/],
+  ['an item linked by tool_use_id keeping part of the raw text', 'thr-0067', (rows) => { rows[0].additional_content.content_blocks.push({ type: 'tool_use', id: 'x', tool_use_id: 'toolu_1', name: 'clock', input: ']' }); rows[0].additional_content.content_blocks[1].note = 'kept: RAW-TEXT n'; }, /thr-0067\/php: the raw argument text of refused call "toolu_1" is stored/],
 ]) {
   test(`harness-thread-rows contract rejects ${name}, even when every language agrees`, () => {
     const document = fixture();
@@ -49,4 +57,19 @@ test('a custom tool item that names another call is kept as written', () => {
   const php = JSON.parse(row.rows.php);
   assert.equal(php[0].additional_content.output_items[1].input, 'free text kept { [ as written');
   assert.deepEqual(threadRowsFailures(document), []);
+});
+
+test('a model_call or assistant row with no recording for a language fails instead of skipping its checks', () => {
+  const document = fixture();
+  document.cases.find((entry) => entry.id === 'thr-0064').rows.py = null;
+  document.cases.find((entry) => entry.id === 'thr-0069').rows.ts = null;
+  const failures = threadRowsFailures(document).join('\n');
+  assert.match(failures, /thr-0064\/py: no recorded rows/);
+  assert.match(failures, /thr-0069\/ts: no recorded rows/);
+});
+
+test('a raw argument text with no pinned ruling fails until one is added', () => {
+  const document = fixture();
+  document.cases.find((entry) => entry.id === 'thr-0064').input.arguments = '[2]';
+  assert.match(threadRowsFailures(document).join('\n'), /thr-0064\/php: no ruling is pinned for the raw argument text "\[2\]"/);
 });
