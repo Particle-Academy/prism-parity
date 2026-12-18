@@ -165,6 +165,11 @@ jobs:
         run: node tools/run-gate.mjs nodeTests -- node --test tools/harness-coexistence/evidence-rules.test.mjs tools/harness-coexistence/legacy-report.test.mjs
       - name: Exact-ref cross-port authority, mutants, workers and published-old-worker evidence
         run: node tools/harness-coexistence/hosted.mjs
+      # After the hosted evidence and whatever its outcome: a red in either
+      # never hides the other's verdicts.
+      - name: The coexistence oracle judges every language and reports each verdict
+        if: ${{ !cancelled() }}
+        run: node tools/run-gate.mjs nodeTests -- node --test --test-reporter=tap tools/harness-coexistence/coexistence-oracle.test.mjs
       - name: Tool-list reference entry points retain the recorded mode ceiling
         run: node tools/run-gate.mjs harnessToolList -- php .harness-runtimes/approval-php/vendor/bin/phpunit --no-configuration --bootstrap .harness-runtimes/approval-php/vendor/autoload.php tools/harness-tool-list/ToolListReferenceTest.php
       - name: Preserve native receipts and logs

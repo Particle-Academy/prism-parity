@@ -44,3 +44,13 @@ test('published artifacts require both complete unchanged runtimes, all groups, 
   const copy=structuredClone(proof);mutate(copy);assert.throws(()=>requireEvidence('published-current-ports',JSON.stringify(copy)));
  }
 });
+
+test('coexistence proof must carry every revoked-child count; a reduced proof is refused',()=>{
+ const proof={languages:3,bootOrdersPerLanguage:6,agentsPerOrder:3,positiveHandlers:54,hostileRequestsRefused:162,foreignRegistriesRefused:54,collisionsRefused:90,boundActorHandoffs:54,approvalBoundaries:18,childAuthorityRefusals:18,childPolicyCases:54,legacyExtraActorDivergences:18,legacyChildPositiveControls:18,childResumeRevocations:18,childStepRevocations:36,childAnswerWriteFailures:18,topResolverFailures:18,childRecordLosses:36,skipped:0};
+ const encode=value=>'php: ORACLE PASS\nts: ORACLE PASS\npy: ORACLE PASS\n'+JSON.stringify({proof:value,reports:{php:Array(6).fill({}),ts:Array(6).fill({}),py:Array(6).fill({})}});
+ assert.equal(requireEvidence('coexistence',encode(proof)),true);
+ for(const key of ['childResumeRevocations','childStepRevocations','childAnswerWriteFailures','topResolverFailures','childRecordLosses']){
+  const reduced=structuredClone(proof);delete reduced[key];
+  assert.throws(()=>requireEvidence('coexistence',encode(reduced)),undefined,key);
+ }
+});

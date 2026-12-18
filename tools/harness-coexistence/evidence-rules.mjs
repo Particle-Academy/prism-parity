@@ -13,7 +13,7 @@ export function requireEvidence(name,output) {
   assert.deepEqual(Object.keys(last.reports).sort(),['php','py','ts']);
   for(const report of Object.values(last.reports))assert.equal((report.rows??report).length,count);
  }else if(name==='coexistence'){
-  assert.deepEqual(last.proof,{languages:3,bootOrdersPerLanguage:6,agentsPerOrder:3,positiveHandlers:54,hostileRequestsRefused:162,foreignRegistriesRefused:54,collisionsRefused:90,boundActorHandoffs:54,approvalBoundaries:18,childAuthorityRefusals:18,childPolicyCases:54,legacyExtraActorDivergences:18,legacyChildPositiveControls:18,skipped:0});
+  assert.deepEqual(last.proof,{languages:3,bootOrdersPerLanguage:6,agentsPerOrder:3,positiveHandlers:54,hostileRequestsRefused:162,foreignRegistriesRefused:54,collisionsRefused:90,boundActorHandoffs:54,approvalBoundaries:18,childAuthorityRefusals:18,childPolicyCases:54,legacyExtraActorDivergences:18,legacyChildPositiveControls:18,childResumeRevocations:18,childStepRevocations:36,childAnswerWriteFailures:18,topResolverFailures:18,childRecordLosses:36,skipped:0});
   assert.deepEqual(Object.keys(last.reports).sort(),['php','py','ts']);
   for(const rows of Object.values(last.reports))assert.equal(rows.length,6);
  }else if(name==='production-mutants'){

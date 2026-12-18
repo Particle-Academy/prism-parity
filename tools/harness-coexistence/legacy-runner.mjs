@@ -17,7 +17,7 @@ await session.usingCapability('fixture',{enabled:true});await session.tasks().ad
 const requests=[];
 const runtime=new pkg.AgentRuntime({modes:new pkg.ModeRegistry({default:'chat',modes:{chat:{system_prompt:'Frozen instructions',tools:['tock','tick'],max_steps:2,provider_options:{temperature:0.25}}}}),tools:new pkg.ToolRegistry().registerMany([{name:'tick',description:'Fixed tool',handle:()=> 'unused'},{name:'tock',description:'Second tool',handle:()=> 'unused'}]),client:async request=>{
   assert.equal(Object.hasOwn(request,'maxOutputTokens'),false);
-  requests.push(JSON.stringify({...request,tools:request.tools.map(({handle,...value})=>value)}));
+  requests.push(JSON.stringify({...request,tools:request.tools.map(({handle,parameters,...value})=>parameters==null?value:{...value,parameters})}));
   return{text:`answer:${requests.length}`,finishReason:'stop',costUsd:0};
 }});
 await runtime.send(session,'first');await runtime.send(session,'second');assert.equal(requests.length,2);
