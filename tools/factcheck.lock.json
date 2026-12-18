@@ -240,7 +240,7 @@
       }
     },
     "prism-py": {
-      "version": "v0.8.0",
+      "version": "v0.12.0",
       "census": {
         "decision": 1,
         "local-link": 3
@@ -258,11 +258,11 @@
       }
     },
     "prism-ts": {
-      "version": "v0.8.0",
+      "version": "v0.13.0",
       "census": {
         "npm-script": 12,
         "decision": 1,
-        "local-link": 6
+        "local-link": 7
       }
     },
     "prism-workspace": {
