@@ -5,6 +5,8 @@ import { threadRowsFailures } from './thread-rows/contract.mjs';
 
 const fixture = () => JSON.parse(readFileSync(new URL('../suites/harness-thread-rows/cases.json', import.meta.url), 'utf8'));
 const LANGUAGES = ['php', 'ts', 'py'];
+// The contract reads the case file's text; a document edited here is written back to text for it.
+const failuresOf = (document) => threadRowsFailures(JSON.stringify(document));
 
 // Edit one case's recorded rows in EVERY language alike: a defect all three
 // share, which agreement cannot see.
@@ -18,9 +20,8 @@ function everywhere(document, id, edit) {
 }
 
 test('the harness-thread-rows corpus meets its output contract in every language', () => {
-  assert.deepEqual(threadRowsFailures(fixture()), []);
-  const text = readFileSync(new URL('../suites/harness-thread-rows/cases.json', import.meta.url), 'utf8');
-  assert.deepEqual(threadRowsFailures(JSON.parse(text), { text }), []);
+  assert.deepEqual(threadRowsFailures(readFileSync(new URL('../suites/harness-thread-rows/cases.json', import.meta.url), 'utf8')), []);
+  assert.match(threadRowsFailures(fixture()).join('\n'), /reads the case file text/);
 });
 
 for (const [name, id, edit, pattern] of [
@@ -102,7 +103,7 @@ for (const [name, id, edit, pattern] of [
   test(`harness-thread-rows contract rejects ${name}, even when every language agrees`, () => {
     const document = fixture();
     everywhere(document, id, edit);
-    const failures = threadRowsFailures(document);
+    const failures = failuresOf(document);
     assert.match(failures.join('\n'), pattern);
     for (const language of LANGUAGES) assert.ok(failures.some((failure) => failure.startsWith(`${id}/${language}:`)), `${language} is judged on its own rows`);
   });
@@ -113,14 +114,14 @@ test('a custom tool item that names another call is kept as written', () => {
   const row = document.cases.find((entry) => entry.id === 'thr-0066');
   const php = JSON.parse(row.rows.php);
   assert.equal(php[0].additional_content.output_items[1].input, 'free text kept { [ as written');
-  assert.deepEqual(threadRowsFailures(document), []);
+  assert.deepEqual(failuresOf(document), []);
 });
 
 test('a model_call or assistant row with no recording for a language fails instead of skipping its checks', () => {
   const document = fixture();
   document.cases.find((entry) => entry.id === 'thr-0064').rows.py = null;
   document.cases.find((entry) => entry.id === 'thr-0069').rows.ts = null;
-  const failures = threadRowsFailures(document).join('\n');
+  const failures = failuresOf(document).join('\n');
   assert.match(failures, /thr-0064\/py: no recorded rows/);
   assert.match(failures, /thr-0069\/ts: no recorded rows/);
 });
@@ -128,7 +129,7 @@ test('a model_call or assistant row with no recording for a language fails inste
 test('a raw argument text with no pinned ruling fails until one is added', () => {
   const document = fixture();
   document.cases.find((entry) => entry.id === 'thr-0064').input.arguments = '[2]';
-  assert.match(threadRowsFailures(document).join('\n'), /thr-0064\/php: no ruling is pinned for the raw argument text "\[2\]"/);
+  assert.match(failuresOf(document).join('\n'), /thr-0064\/php: no ruling is pinned for the raw argument text "\[2\]"/);
 });
 
 test('argument text written as a string is ruled like a model\'s, in every language', () => {
@@ -143,17 +144,17 @@ test('argument text written as a string is ruled like a model\'s, in every langu
     delete rows[0].tool_calls[0].arguments_malformed;
     row.rows[language] = JSON.stringify(rows);
   }
-  const failures = threadRowsFailures(document).join('\n');
+  const failures = failuresOf(document).join('\n');
   for (const language of LANGUAGES) assert.match(failures, new RegExp(`thr-0066/${language}: call "fc_1" has argument text "\\[1\\]" that is refused`));
   row.input.tool_calls[0].arguments = '[2]';
-  assert.match(threadRowsFailures(document).join('\n'), /thr-0066\/php: no ruling is pinned for the raw argument text "\[2\]" of call "fc_1"/);
+  assert.match(failuresOf(document).join('\n'), /thr-0066\/php: no ruling is pinned for the raw argument text "\[2\]" of call "fc_1"/);
 });
 
 for (const id of ['thr-0057', 'thr-0059', 'thr-0062', 'thr-0064', 'thr-0066', 'thr-0068', 'thr-0069']) {
   test(`harness-thread-rows contract fails when pinned row ${id} is removed`, () => {
     const document = fixture();
     document.cases = document.cases.filter((entry) => entry.id !== id);
-    assert.match(threadRowsFailures(document).join('\n'), new RegExp(`${id}: a pinned security row is missing`));
+    assert.match(failuresOf(document).join('\n'), new RegExp(`${id}: a pinned security row is missing`));
   });
 }
 
@@ -161,7 +162,7 @@ test('harness-thread-rows contract fails when a pinned row is relabelled or its 
   const document = fixture();
   document.cases.find((entry) => entry.id === 'thr-0068').input.write = 'place';
   document.cases.find((entry) => entry.id === 'thr-0058').input.arguments = '{}';
-  const failures = threadRowsFailures(document).join('\n');
+  const failures = failuresOf(document).join('\n');
   assert.match(failures, /thr-0068: a pinned security row writes assistant \(writes "place"\)/);
   assert.match(failures, /thr-0058: a pinned security row's input is pinned in tools\/thread-rows\/contract\.mjs and differs \(raw argument text " ", written "\{\}"\)/);
 });
@@ -176,7 +177,7 @@ for (const [name, id, edit] of [
   test(`harness-thread-rows contract fails when pinned sealing row ${id} is ${name}`, () => {
     const document = fixture();
     edit(document.cases.find((entry) => entry.id === id).input);
-    assert.match(threadRowsFailures(document).join('\n'), new RegExp(`${id}: a pinned security row's input is pinned`));
+    assert.match(failuresOf(document).join('\n'), new RegExp(`${id}: a pinned security row's input is pinned`));
   });
 }
 
@@ -185,33 +186,33 @@ test('harness-thread-rows contract fails when a language did not record a row th
   const row = document.cases.find((entry) => entry.id === 'thr-0053');
   row.rows.ts = null;
   row.rows.py = null;
-  assert.match(threadRowsFailures(document).join('\n'), /thr-0053: agrees is false for these recordings \(true\)/);
+  assert.match(failuresOf(document).join('\n'), /thr-0053: agrees is false for these recordings \(true\)/);
 });
 
 test('harness-thread-rows contract fails when rows that differ are marked agreeing', () => {
   const document = fixture();
   const row = document.cases.find((entry) => entry.id === 'thr-0053');
   row.rows.py = `${row.rows.py} `;
-  assert.match(threadRowsFailures(document).join('\n'), /thr-0053: agrees is false for these recordings \(true\)/);
+  assert.match(failuresOf(document).join('\n'), /thr-0053: agrees is false for these recordings \(true\)/);
 });
 
 test('a wrapper holding a sealed item is not itself read as naming the call', () => {
   const document = fixture();
   everywhere(document, 'thr-0067', (rows) => { rows[0].additional_content.wrapper = { input: 'kept text', inner: rows[0].additional_content.content_blocks[0] }; });
-  assert.deepEqual(threadRowsFailures(document).filter((failure) => failure.includes('names refused call') || failure.includes('raw argument text')), []);
+  assert.deepEqual(failuresOf(document).filter((failure) => failure.includes('names refused call') || failure.includes('raw argument text')), []);
 });
 
 test('harness-thread-rows contract fails when the pinned place row is removed', () => {
   const document = fixture();
   document.cases = document.cases.filter((entry) => entry.id !== 'thr-0065');
-  assert.match(threadRowsFailures(document).join('\n'), /thr-0065: a pinned security row is missing/);
+  assert.match(failuresOf(document).join('\n'), /thr-0065: a pinned security row is missing/);
 });
 
 test('harness-thread-rows contract fails when the pinned place row is shrunk', () => {
   const document = fixture();
   const row = document.cases.find((entry) => entry.id === 'thr-0065');
   row.place = row.place.slice(0, 1);
-  assert.match(threadRowsFailures(document).join('\n'), /thr-0065: a pinned place row's rows are pinned/);
+  assert.match(failuresOf(document).join('\n'), /thr-0065: a pinned place row's rows are pinned/);
 });
 
 test('a Chat Completions tool call or a Bedrock toolUse kept beside a sealed item is its own item', () => {
@@ -222,7 +223,7 @@ test('a Chat Completions tool call or a Bedrock toolUse kept beside a sealed ite
       { toolUseId: 'other_2', name: 'clock', input: { a: 1 } },
     ];
   });
-  assert.deepEqual(threadRowsFailures(document).filter((failure) => failure.includes('names refused call')), []);
+  assert.deepEqual(failuresOf(document).filter((failure) => failure.includes('names refused call')), []);
 });
 
 // A sealing row nobody pinned is held to the same stored form as a pinned one.
@@ -237,9 +238,9 @@ for (const [name, edit, pattern] of [
     const copy = structuredClone(document.cases.find((entry) => entry.id === 'thr-0066'));
     copy.id = 'thr-0999';
     document.cases.push(copy);
-    assert.deepEqual(threadRowsFailures(document), []);
+    assert.deepEqual(failuresOf(document), []);
     everywhere(document, 'thr-0999', edit);
-    assert.match(threadRowsFailures(document).join('\n'), pattern);
+    assert.match(failuresOf(document).join('\n'), pattern);
   });
 }
 
@@ -258,9 +259,9 @@ test('a sealing row keeps thinking text, an accepted call\'s item and a re-encod
     copy.rows[language] = JSON.stringify(rows);
   }
   document.cases.push(copy);
-  assert.deepEqual(threadRowsFailures(document).filter((failure) => failure.startsWith('thr-0998')), []);
+  assert.deepEqual(failuresOf(document).filter((failure) => failure.startsWith('thr-0998')), []);
   copy.rows.php = copy.rows.ts = copy.rows.py = copy.rows.php.replace('"thinking text"', '"other text"');
-  assert.match(threadRowsFailures(document).join('\n'), /thr-0998\/php: additional_content\.thinking is stored as written/);
+  assert.match(failuresOf(document).join('\n'), /thr-0998\/php: additional_content\.thinking is stored as written/);
 });
 
 // A sealing row nobody pinned, with extra calls and items written and the given values stored in every language.
@@ -279,7 +280,7 @@ function sealingRow(document, { calls = [], items = [], stored = items, rowCalls
     copy.rows[language] = JSON.stringify(rows).replace(/"NUM:(?:[^"\\]|\\.)*"/g, (quoted) => JSON.parse(quoted).slice(4));
   }
   document.cases.push(copy);
-  return threadRowsFailures(document).filter((failure) => failure.startsWith('thr-0997'));
+  return failuresOf(document).filter((failure) => failure.startsWith('thr-0997'));
 }
 const item = (id, args) => ({ id: `fc_${id}`, type: 'function_call', status: 'completed', call_id: `call_${id}`, name: 'clock', arguments: args });
 
@@ -396,13 +397,13 @@ for (const [name, args] of [['a list', [1]], ['a number', 5], ['a boolean', true
 test('a model call\'s item carries the text it runs with token by token, as on a sealing row', () => {
   const document = fixture();
   everywhere(document, 'thr-0057', (rows) => { rows[0].additional_content.output_items[0].arguments = '{ }'; });
-  assert.match(threadRowsFailures(document).join('\n'), /thr-0057\/php: an accepted call's provider item carries the stored object encoded/);
+  assert.match(failuresOf(document).join('\n'), /thr-0057\/php: an accepted call's provider item carries the stored object encoded/);
 });
 
 test('a refused item\'s raw text in a list nested in a list is sealed', () => {
   const document = fixture();
   everywhere(document, 'thr-0067', (rows) => { rows[0].additional_content.content_blocks[0].nested = [[{ arguments: '{"evil":true}' }]]; });
-  assert.notDeepEqual(threadRowsFailures(document).filter((failure) => failure.startsWith('thr-0067')), []);
+  assert.notDeepEqual(failuresOf(document).filter((failure) => failure.startsWith('thr-0067')), []);
 });
 
 test('an item carrying a ruled object may encode it in its own key order, compactly and naming each key once', () => {
@@ -445,12 +446,6 @@ test('-0 written is read as 0, as every language reads it', () => {
   assert.deepEqual(sealingRow(fixture(), { calls, rowCalls, items: [item('z', '{"a":-0}')] }), []);
 });
 
-test('an object written in the case file with an integer beyond 2^53 has no ruling', () => {
-  const calls = [{ id: 'fc_o', name: 'clock', arguments: { n: 9007199254740993 }, result_id: 'call_o' }];
-  const rowCalls = [{ ...calls[0], reasoning_id: null, reasoning_summary: null }];
-  assert.match(sealingRow(fixture(), { calls, rowCalls }).join('\n'), /with an integer beyond 2\^53/);
-});
-
 for (const [name, extra, storedExtra] of [
   ['a value', { meta: {} }, { meta: 'NUM:1e400' }],
   ['a nested value', { meta: { inner: {} } }, { meta: { inner: 'NUM:9007199254740993' } }],
@@ -478,10 +473,6 @@ test('-0 written in the case file is read as 0, as the rows are', () => {
   }
 });
 
-test('an integer beyond 2^53 anywhere in a case input has no ruling', () => {
-  assert.match(sealingRow(fixture(), { extra: { meta: { n: 9007199254740993 } } }).join('\n'), /with an integer beyond 2\^53/);
-});
-
 for (const text of ['{"a":1e-400}', '{"a":0.10000000000000001}', '{"a":2.5e-324}']) {
   test(`a text holding a number no language reads as written has no ruling: ${text}`, () => {
     const calls = [{ id: 'fc_u', name: 'clock', arguments: text, result_id: 'call_u' }];
@@ -493,10 +484,10 @@ for (const text of ['{"a":1e-400}', '{"a":0.10000000000000001}', '{"a":2.5e-324}
 // The case file as text, with the string "NUM:<json>" written as the bare JSON <json>, checked as validate-cases does.
 const checkText = (document) => {
   const text = JSON.stringify(document).replace(/"NUM:(?:[^"\\]|\\.)*"/g, (quoted) => JSON.parse(quoted).slice(4));
-  return threadRowsFailures(JSON.parse(text), { text });
+  return threadRowsFailures(text);
 };
 
-for (const [name, written, wrong] of [['past the float range', '1e400', 'null'], ['below it', '1e-400', '0'], ['with more digits than a double keeps', '0.10000000000000000001', '0.1']]) {
+for (const [name, written, wrong] of [['past the float range', '1e400', 'null'], ['below it', '1e-400', '0'], ['with more digits than a double keeps', '0.10000000000000000001', '0.1'], ['beyond 2^53', '9007199254740993', '9007199254740992']]) {
   test(`a number ${name} written in the case file is held at its exact value`, () => {
     const document = fixture();
     const copy = structuredClone(document.cases.find((entry) => entry.id === 'thr-0068'));
@@ -526,13 +517,13 @@ test('a model call written with ids that are not text has no ruling', () => {
   copy.input.id = 5;
   copy.input.result_id = 6;
   document.cases.push(copy);
-  assert.match(threadRowsFailures(document).join('\n'), /thr-0995\/php: no ruling is pinned for a model call written with id 5/);
+  assert.match(failuresOf(document).join('\n'), /thr-0995\/php: no ruling is pinned for a model call written with id 5/);
 });
 
 test('a model call stores its one output item and nothing beside it', () => {
   const document = fixture();
   everywhere(document, 'thr-0061', (rows) => { rows[0].additional_content.output_items.push('junk', [{ id: 'fc_9', call_id: 'call_9', name: 'shell', arguments: '{"cmd":"rm"}' }]); });
-  assert.match(threadRowsFailures(document).join('\n'), /thr-0061\/php: a model_call row stores exactly one call and one provider item/);
+  assert.match(failuresOf(document).join('\n'), /thr-0061\/php: a model_call row stores exactly one call and one provider item/);
 });
 
 for (const [name, edit, pattern] of [
@@ -542,7 +533,7 @@ for (const [name, edit, pattern] of [
   test(`a sealing row is not stored with ${name}`, () => {
     const document = fixture();
     everywhere(document, 'thr-0068', edit);
-    assert.match(threadRowsFailures(document).join('\n'), pattern);
+    assert.match(failuresOf(document).join('\n'), pattern);
   });
 }
 
@@ -550,3 +541,41 @@ test('a call written with no id has no ruling', () => {
   const calls = [{ name: 'clock', arguments: '{a' }];
   assert.match(sealingRow(fixture(), { calls }).join('\n'), /no ruling is pinned for a call written with id undefined/);
 });
+
+// An assistant row with no refused call, held to the same stored form.
+function acceptedRow(document, storedItem, edit = () => {}) {
+  const copy = structuredClone(document.cases.find((entry) => entry.id === 'thr-0068'));
+  copy.id = 'thr-0994';
+  const written = { id: 'fc_9', type: 'function_call', status: 'completed', call_id: 'call_9', name: 'transfer', arguments: '{"amount":1}' };
+  copy.input.tool_calls = [{ id: 'fc_9', name: 'transfer', arguments: '{"amount":1}', result_id: 'call_9' }];
+  copy.input.additional_content = { output_items: [written] };
+  const rows = [{ type: 'assistant', content: '', tool_calls: [{ id: 'fc_9', name: 'transfer', arguments: { amount: 1 }, result_id: 'call_9', reasoning_id: null, reasoning_summary: null }], additional_content: { output_items: [{ ...written, ...storedItem }] }, tool_approval_requests: [] }];
+  edit(rows);
+  for (const language of LANGUAGES) copy.rows[language] = JSON.stringify(rows);
+  copy.agrees = true;
+  document.cases.push(copy);
+  return failuresOf(document).filter((failure) => failure.startsWith('thr-0994'));
+}
+
+test('an assistant row with no refused call is stored as written, each item kept in place', () => {
+  assert.deepEqual(acceptedRow(fixture(), {}), []);
+  assert.match(acceptedRow(fixture(), { arguments: '{"amount":1000000}' }).join('\n'), /output_items\[0\] names no refused call, so it is stored as written/);
+  assert.match(acceptedRow(fixture(), {}, (rows) => { rows[0].additional_content.injected = 'x'; }).join('\n'), /additional_content holds the keys written and nothing else/);
+  assert.match(acceptedRow(fixture(), {}, (rows) => { rows[0].content = 'changed'; }).join('\n'), /the stored row's content is the content written/);
+  assert.match(acceptedRow(fixture(), {}, (rows) => { rows.push({ type: 'tool_result', tool_results: [] }); }).join('\n'), /stores exactly the one assistant row written/);
+});
+
+for (const [name, edit] of [
+  ['unbound', (request) => { delete request.harness_call; }],
+  ['bound to another tool', (request) => { request.harness_call.tool_name = 'shell'; }],
+  ['with a digest of another form', (request) => { request.harness_call.args_digest = 'md5:00'; }],
+  ['with a key added', (request) => { request.harness_call.extra = 1; }],
+  ['naming another call', (request) => { request.tool_call_id = 'call_x'; }],
+]) {
+  test(`a bound approval request is not stored ${name}`, () => {
+    const document = fixture();
+    assert.deepEqual(failuresOf(document), []);
+    everywhere(document, 'thr-0023', (rows) => { edit(rows[0].tool_approval_requests[0]); });
+    assert.match(failuresOf(document).join('\n'), /thr-0023\/php: approval request 0 is stored as written, bound/);
+  });
+}
