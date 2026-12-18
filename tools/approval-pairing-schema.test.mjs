@@ -65,6 +65,8 @@ for (const [name, mutate, pattern] of [
   ['a denial before the run answered with a stored result everywhere', (document) => { const row = document.cases.find((entry) => entry.supersede === 'denied_before_run'); for (const outcome of [row.expected, row.result.php, row.result.ts, row.result.py]) outcome.outcomes = ['ok']; }, /each call is answered with the denial \(expected\.outcomes \["ok"\]\)/],
   ['one language recording a run of a call denied in the window', (document) => { const row = document.cases.find((entry) => entry.supersede === 'denied_in_window'); row.result.py = { ...row.result.py, free: 1 }; row.agrees = false; }, /py's recorded outcome differs from the pinned expectation/],
   ['an unsupplied-at-park row where another tool runs', (document) => { document.cases.find((entry) => entry.supersede === 'unsupplied_at_park_resume').expected.free = 1; }, /an unsupplied-at-park row expects no other tool to run/],
+  ['an unsupplied-at-park row relabelled out of its pin', (document) => { const row = document.cases.find((entry) => entry.supersede === 'unsupplied_at_park_resume'); row.supersede = 'altered_copy_after_approval'; }, /the corpus has no unsupplied_at_park_resume row/],
+  ['a corpus with no denial-in-the-window row', (document) => { document.cases = document.cases.filter((entry) => entry.supersede !== 'denied_in_window'); }, /the corpus has no denied_in_window row/],
 ]) test(`harness-approval-pairing contract rejects ${name}`, () => {
   const document = fixture(); mutate(document); assert.match(approvalPairingFailures(document).join('\n'), pattern);
 });

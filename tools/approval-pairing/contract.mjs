@@ -137,5 +137,9 @@ export function approvalPairingFailures(document) {
       if (row.agrees !== agrees) failures.push(`${row.id}: agreement does not match the recorded outcomes`);
     }
   }
+  // The deny-only and denial rows cannot quietly leave the corpus, or be relabelled out of their pins: each such kind
+  // is present.
+  const kinds = new Set((document.cases ?? []).map((row) => row.supersede));
+  for (const kind of [...UNSUPPLIED.keys(), ...DENIED_BEFORE_RUN]) if (!kinds.has(kind)) failures.push(`the corpus has no ${kind} row: the host-step and denial rows are required`);
   return failures;
 }
