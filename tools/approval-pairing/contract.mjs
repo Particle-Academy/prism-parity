@@ -65,6 +65,16 @@ export function approvalPairingFailures(document) {
       const expected = row.expected ?? {};
       const probeRefused = (expected.decision_refusals ?? []).includes('offer_probe_required');
       if (!isDeepStrictEqual(expected.ran, [])) failures.push(`${row.id}: an unsupplied-at-park row expects nothing to run`);
+      // Every such row parks on a host step, which has no offer the harness recorded, so it can only be denied: the
+      // approval the row records is refused, nothing of it is recorded, and a resume with the call still undecided is
+      // refused too. Pinned here so an expectation cannot quietly return to "approval accepted".
+      if (!probeRefused) failures.push(`${row.id}: a host step can only be denied, so the row expects its approval refused with offer_probe_required (decision_refusals)`);
+      if (!Array.isArray(expected.decided) || expected.decided.length !== calls || expected.decided.some((decision) => decision !== null)) {
+        failures.push(`${row.id}: a host step can only be denied, so the row expects no decision recorded for any call (decided all null)`);
+      }
+      if (row.supersede.endsWith('_resume') && !(expected.resume_refusals ?? []).includes('offer_probe_required')) {
+        failures.push(`${row.id}: a resume of a host step with a call still undecided is refused with offer_probe_required (resume_refusals)`);
+      }
       for (const [column, what] of [['outcomes', 'stored'], ['wire_outcomes', 'sent']]) {
         const answers = expected[column];
         if (!Array.isArray(answers) || answers.length !== calls || answers.some((answer) => answer !== unsupplied && answer !== null)) {

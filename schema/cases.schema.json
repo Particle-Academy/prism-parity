@@ -9262,7 +9262,7 @@
           "$ref": "#/$defs/securityCase"
         }
       ],
-      "$comment": "No result or agrees column: an outcome written beside the expectation is not a recording. A per-language result may only come back with a recorder and a provenance ledger (tools/row-provenance.mjs); until then each port checks its behaviour against expected in its own corpus test."
+      "$comment": "No result or agrees column: an outcome written beside the expectation is not a recording. A per-language result may only come back with a recorder and a provenance ledger (the row-provenance check); until then each port checks its behaviour against expected in its own corpus test."
     },
     "harnessAgentBindingDocument": {
       "type": "object",
@@ -9468,7 +9468,7 @@
           "$ref": "#/$defs/securityCase"
         }
       ],
-      "$comment": "No result or agrees column: an outcome written beside the expectation is not a recording. A per-language result may only come back with a recorder and a provenance ledger (tools/row-provenance.mjs); until then each port checks its behaviour against expected in its own corpus test."
+      "$comment": "No result or agrees column: an outcome written beside the expectation is not a recording. A per-language result may only come back with a recorder and a provenance ledger (the row-provenance check); until then each port checks its behaviour against expected in its own corpus test."
     },
     "harnessToolPolicyDocument": {
       "type": "object",
@@ -11052,7 +11052,7 @@
           "$ref": "#/$defs/securityCase"
         }
       ],
-      "$comment": "No result or agrees column: an outcome written beside the expectation is not a recording. A per-language result may only come back with a recorder and a provenance ledger (tools/row-provenance.mjs); until then each port checks its behaviour against expected in its own corpus test."
+      "$comment": "No result or agrees column: an outcome written beside the expectation is not a recording. A per-language result may only come back with a recorder and a provenance ledger (the row-provenance check); until then each port checks its behaviour against expected in its own corpus test."
     },
     "harnessApprovalPairingDocument": {
       "type": "object",
