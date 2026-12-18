@@ -46,14 +46,19 @@ import { isDeepStrictEqual } from 'node:util';
 // - a sealing row stores exactly the one assistant row written, with the
 //   additional_content keys written and nothing else;
 // - the place row thr-0065 is pinned whole, and in every language each call id
-//   is sent in one call and answered by one result;
+//   is sent in one call, with an object of arguments, and answered by one
+//   result;
+// - a model_call row's stored row has a stored row's keys only (an assistant
+//   row, no content, no approval requests) and core's decision is
+//   { runs, runs_with } alone; its item is a completed function_call; a
+//   refused written call keeps its result id;
 // - `agrees` is true exactly when all three languages recorded the same rows,
 //   and a row a language did not record (null) never agrees;
 // - every language has a recorded value for these rows: a null slot is not
 //   recorded, and fails rather than skipping the checks.
 const SEALED = ']';
 const LANGUAGES = ['php', 'ts', 'py'];
-const ARGUMENT_FIELDS = ['arguments', 'input', 'partial_json'];
+const ARGUMENT_FIELDS = ['arguments', 'input', 'partial_json', 'args', 'parameters'];
 // The keys a stored call record has; a refused call keeps nothing else (no copy of its raw text beside the marker).
 const CALL_KEYS = new Set(['id', 'name', 'arguments', 'arguments_malformed', 'result_id', 'reasoning_id', 'reasoning_summary']);
 // The keys of the one output item a model call stores.
@@ -172,8 +177,12 @@ function linkValues(item) {
 
 // A nested object with an id of its own and an argument field is an item, judged by itself: its links are not its
 // parent's. Any other nested object is part of its parent.
-const hasArgumentField = (value) => ARGUMENT_FIELDS.some((key) => Object.hasOwn(value, key));
-const isOwnItem = (value) => Object.hasOwn(value, 'id') && hasArgumentField(value);
+// An item's own id: `id`, or Bedrock's `toolUseId`. Its arguments sit at its top level or under `function` (the Chat
+// Completions shape).
+const OWN_ID_KEYS = ['id', 'toolUseId'];
+const hasArgumentField = (value) => ARGUMENT_FIELDS.some((key) => Object.hasOwn(value, key))
+  || (isObject(value.function) && ARGUMENT_FIELDS.some((key) => Object.hasOwn(value.function, key)));
+const isOwnItem = (value) => OWN_ID_KEYS.some((key) => Object.hasOwn(value, key)) && hasArgumentField(value);
 
 function valueStrings(value, out = []) {
   if (typeof value === 'string') out.push(value);
@@ -190,8 +199,9 @@ function deepArgumentFields(item, path = '') {
   for (const [key, value] of Object.entries(item)) {
     const at = path === '' ? key : `${path}.${key}`;
     if (ARGUMENT_FIELDS.includes(key)) fields.push([at, value]);
-    else if (isObject(value)) fields.push(...deepArgumentFields(value, at));
-    else if (Array.isArray(value)) value.forEach((entry, index) => { if (isObject(entry)) fields.push(...deepArgumentFields(entry, `${at}[${index}]`)); });
+    // A nested item of its own (an id and an argument field) is judged by itself, not as part of this one.
+    else if (isObject(value)) { if (!isOwnItem(value)) fields.push(...deepArgumentFields(value, at)); }
+    else if (Array.isArray(value)) value.forEach((entry, index) => { if (isObject(entry) && !isOwnItem(entry)) fields.push(...deepArgumentFields(entry, `${at}[${index}]`)); });
   }
   return fields;
 }
@@ -227,6 +237,9 @@ function modelCallFailures(where, input, rows) {
   const extra = Object.keys(call).filter((key) => !CALL_KEYS.has(key));
   if (extra.length > 0) failures.push(`${where}: the stored call keeps no field beyond the record's own (${JSON.stringify(extra)})`);
   if (call.reasoning_id !== null || call.reasoning_summary !== null) failures.push(`${where}: no reasoning was written, so the stored call's reasoning fields are null`);
+  if (item?.type !== 'function_call' || item?.status !== 'completed') failures.push(`${where}: the provider item is a completed function_call (type ${JSON.stringify(item?.type)}, status ${JSON.stringify(item?.status)})`);
+  if (!isDeepStrictEqual(Object.keys(decision).sort(), ['runs', 'runs_with'])) failures.push(`${where}: core's decision is { runs, runs_with } and nothing else (${JSON.stringify(Object.keys(decision))})`);
+  if (!isDeepStrictEqual(Object.keys(stored).sort(), [...STORED_ROW_KEYS].sort()) || stored.type !== 'assistant' || stored.content !== '' || !isDeepStrictEqual(stored.tool_approval_requests, [])) failures.push(`${where}: the stored row is an assistant row with no content and no approval requests, and a stored row's keys only (${JSON.stringify(Object.keys(stored))})`);
   const itemExtra = Object.keys(item ?? {}).filter((key) => !OUTPUT_ITEM_KEYS.has(key));
   if (itemExtra.length > 0) failures.push(`${where}: the provider item keeps only an output item's own keys (${JSON.stringify(itemExtra)})`);
   if (item?.id !== input.id || item?.call_id !== input.result_id) failures.push(`${where}: the provider item is the call written, by identity: id ${JSON.stringify(input.id)} and call_id ${JSON.stringify(input.result_id)} (item ${JSON.stringify(item?.id)} and ${JSON.stringify(item?.call_id)})`);
@@ -272,6 +285,7 @@ function sealFailures(where, input, rows) {
     if (!refused(storedCall)) continue;
     const extra = Object.keys(storedCall).filter((key) => !CALL_KEYS.has(key));
     if (extra.length > 0) failures.push(`${where}: refused call ${JSON.stringify(inputCall.id)} keeps no field beyond the record's own (${JSON.stringify(extra)})`);
+    if (storedCall.result_id !== (inputCall.result_id ?? null)) failures.push(`${where}: refused call ${JSON.stringify(inputCall.id)} keeps the result id written, ${JSON.stringify(inputCall.result_id ?? null)} (stored ${JSON.stringify(storedCall.result_id)})`);
     if (storedCall.name !== inputCall.name) failures.push(`${where}: refused call ${JSON.stringify(inputCall.id)} keeps the tool written, ${JSON.stringify(inputCall.name)} (stored ${JSON.stringify(storedCall.name)})`);
     for (const key of ['reasoning_id', 'reasoning_summary']) {
       const written = inputCall[key] ?? null;
@@ -326,6 +340,9 @@ function sentOnceFailures(where, place, text) {
     const sent = rows.flatMap((row) => (isObject(row) && Array.isArray(row.tool_calls) ? row.tool_calls : [])).filter((call) => call?.id === id).length;
     const answered = rows.flatMap((row) => (isObject(row) && Array.isArray(row.tool_results) ? row.tool_results : [])).filter((result) => result?.tool_call_id === id).length;
     if (sent !== 1) failures.push(`${where}: call id ${JSON.stringify(id)} is sent in exactly one call (sent ${sent})`);
+    for (const call of rows.flatMap((row) => (isObject(row) && Array.isArray(row.tool_calls) ? row.tool_calls : [])).filter((entry) => entry?.id === id)) {
+      if (!isObject(call.arguments)) failures.push(`${where}: call id ${JSON.stringify(id)} is sent with an object of arguments (sent ${JSON.stringify(call.arguments)})`);
+    }
     if (answered !== 1) failures.push(`${where}: call id ${JSON.stringify(id)} is answered by exactly one result (answered ${answered})`);
   }
   return failures;

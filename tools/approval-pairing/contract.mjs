@@ -158,6 +158,8 @@ export function approvalPairingFailures(document) {
     }
     // A row with a supersede or a later step records one refusal entry per round, so the count check above always runs.
     if ((row.supersede !== undefined || row.later !== undefined) && row.expected && !Array.isArray(row.expected.refusals)) failures.push(`${row.id}: a row with a supersede or a later step records refusals`);
+    // A pinned row's scenario is its own: no later step is added to a host-step, in-window or denial row.
+    if ((UNSUPPLIED.has(row.supersede) || IN_WINDOW.has(row.supersede) || DENIED_BEFORE_RUN.has(row.supersede)) && row.later !== undefined) failures.push(`${row.id}: a pinned host-step, in-window or denial row has no later step`);
     (row.rounds ?? []).forEach((round, r) => {
       const decided = new Set();
       for (const decision of round) {
