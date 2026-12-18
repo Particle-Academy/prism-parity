@@ -128,7 +128,7 @@ const EXPECTED_SENT = new Map([
 ]);
 
 // What each place and in_run row is given, as the SHA-256 of its place (or in_run) value written as {"place":…} (or
-// {"in_run":…}) with every number as written: the sent pin above holds only for this input, so editing a row's input
+// {"in_run":…}), compactly, with every number in the digits the case file writes it with (2 and 2.0 differ): the sent pin above holds only for this input, so editing a row's input
 // without recording it again fails.
 const EXPECTED_GIVEN = new Map([
   ['thr-0018', '3c4a0d106f934645f04885151f8a5b0584e5584ce4d51308154f40b4e4aafb73'],
@@ -176,7 +176,17 @@ const EXPECTED_GIVEN = new Map([
   ['thr-0080', '072f3172c5f3a4beefa69d8178dc3d32d651f48f3b6a8dbc00cbd0b1ebc0f0aa'],
 ]);
 // The pinned rows a language has not recorded yet, by id: every other pinned row is recorded in every language.
+// Once one is recorded its entry here is removed, or the gate fails.
 const UNRECORDED = new Map([['thr-0078', ['py']], ['thr-0079', ['py']]]);
+// JSON text for a value read with each number kept as its source text, compactly.
+const SOURCE = Symbol('number source');
+const sourceParse = (text) => JSON.parse(text, (key, value, context) => (typeof value === 'number' ? { [SOURCE]: context.source } : value));
+function sourceStringify(value) {
+  if (value !== null && typeof value === 'object' && Object.hasOwn(value, SOURCE)) return value[SOURCE];
+  if (Array.isArray(value)) return `[${value.map(sourceStringify).join(',')}]`;
+  if (value !== null && typeof value === 'object') return `{${Object.entries(value).map(([key, inner]) => `${JSON.stringify(key)}:${sourceStringify(inner)}`).join(',')}}`;
+  return JSON.stringify(value);
+}
 
 // How many calls and results each place row sends: a call or result a view drops, or one it adds, fails.
 const SENT_COUNTS = new Map([
@@ -926,10 +936,15 @@ export function threadRowsFailures(text) {
     if (!row) failures.push(`${id}: a pinned request row is missing`);
     else if (!Array.isArray(row.place) && !isObject(row.in_run)) failures.push(`${id}: a pinned request row is a place or in_run row`);
   }
+  const sourceCases = sourceParse(text).cases;
+  for (const [id, languages] of UNRECORDED) for (const language of languages) {
+    const text = byId.get(id)?.rows?.[language];
+    if (text !== null && text !== undefined) failures.push(`${id}/${language}: is recorded, so it is no longer listed as unrecorded in tools/thread-rows/contract.mjs`);
+  }
   for (const [at, row] of (document.cases ?? []).entries()) {
     if (!Array.isArray(row.place) && !isObject(row.in_run)) continue;
-    const exactRow = exactCases[at];
-    const given = createHash('sha256').update(exactStringify(Array.isArray(row.place) ? { place: exactRow.place } : { in_run: exactRow.in_run }), 'utf8').digest('hex');
+    const sourceRow = sourceCases[at];
+    const given = createHash('sha256').update(sourceStringify(Array.isArray(row.place) ? { place: sourceRow.place } : { in_run: sourceRow.in_run }), 'utf8').digest('hex');
     const pinnedGiven = EXPECTED_GIVEN.get(row.id);
     if (pinnedGiven === undefined) failures.push(`${row.id}: what this row is given is pinned in tools/thread-rows/contract.mjs (sha256 ${given})`);
     else if (given !== pinnedGiven) failures.push(`${row.id}: this row is given the pinned input (sha256 ${pinnedGiven}; written ${given})`);

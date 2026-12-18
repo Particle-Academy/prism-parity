@@ -727,3 +727,19 @@ test('a place row with no pinned input fails until one is added', () => {
   document.cases.push(copy);
   assert.match(failuresOf(document).join('\n'), /thr-0993: what this row is given is pinned/);
 });
+
+test('a number in a request row\'s input is pinned in the digits it is written with', () => {
+  const text = readFileSync(new URL('../suites/harness-thread-rows/cases.json', import.meta.url), 'utf8');
+  const at = text.indexOf('"position": 2', text.indexOf('"id": "thr-0018"'));
+  assert.ok(at > 0);
+  const edited = `${text.slice(0, at)}"position": 2.0${text.slice(at + '"position": 2'.length)}`;
+  assert.match(threadRowsFailures(edited).join('\n'), /thr-0018: this row is given the pinned input/);
+});
+
+test('a row listed as unrecorded in a language fails once that language records it', () => {
+  const document = fixture();
+  const row = document.cases.find((entry) => entry.id === 'thr-0078');
+  row.rows.py = row.rows.php;
+  row.agrees = true;
+  assert.match(failuresOf(document).join('\n'), /thr-0078\/py: is recorded, so it is no longer listed as unrecorded/);
+});
