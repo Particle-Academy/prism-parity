@@ -39,15 +39,19 @@ import { isDeepStrictEqual } from 'node:util';
 //   one output item with only an output item's own keys, and carries its
 //   arguments in `arguments` alone; a call's reasoning fields stay null when
 //   none was written;
-// - a sealed item is sealed at any depth: every argument field inside it is
-//   "]"; a nested object without an id of its own is part of its parent (its
-//   links name the call for the parent), and one with an id and an argument
-//   field is an item judged by itself;
-// - a sealing row stores exactly the one assistant row written, with the
-//   additional_content keys written and nothing else;
-// - the place row thr-0065 is pinned whole, and in every language each call id
-//   is sent in one call, with an object of arguments, and answered by one
-//   result;
+// - every assistant row written with a call core refuses (a sealing row,
+//   pinned or not) stores exactly the one assistant row written, with the
+//   additional_content keys written and nothing else; every item written is
+//   stored in its place; an item naming no refused call is stored exactly as
+//   written, and an item naming one is stored exactly as written with every
+//   argument field, at any depth, "]" and nothing added;
+// - beyond that, any item anywhere in a row that names a refused call carries
+//   "]" in every argument field (a nested object without an id of its own is
+//   part of its parent; one with an id and an argument field is an item
+//   judged by itself);
+// - the place row thr-0065 is pinned whole, and every language's rows for it
+//   are pinned whole too: each call id sent in one call, with the object it
+//   runs with, and answered by one result;
 // - a model_call row's stored row has a stored row's keys only (an assistant
 //   row, no content, no approval requests) and core's decision is
 //   { runs, runs_with } alone; its item is a completed function_call; a
@@ -79,7 +83,7 @@ const PINNED = new Map([
   ['thr-0062', { input: modelCall('0') }],
   ['thr-0063', { input: modelCall('""') }],
   ['thr-0064', { input: modelCall('[1]') }],
-  ['thr-0065', { place: [
+  ['thr-0065', { sent: [{"type": "user", "content": "What time is it?", "additional_content": [], "additional_attributes": []}, {"type": "assistant", "content": "", "tool_calls": [{"id": "c1", "name": "clock", "arguments": {}, "result_id": null, "reasoning_id": null, "reasoning_summary": null}, {"id": "c2", "name": "clock", "arguments": {}, "result_id": null, "reasoning_id": null, "reasoning_summary": null}], "additional_content": {}, "tool_approval_requests": []}, {"type": "tool_result", "tool_results": [{"tool_call_id": "c1", "tool_name": "clock", "args": {}, "result": "noon", "tool_call_result_id": null, "artifacts": []}, {"tool_call_id": "c2", "tool_name": "clock", "args": {}, "result": "noon", "tool_call_result_id": null, "artifacts": []}], "tool_approval_responses": []}], place: [
     { type: 'user', content: 'What time is it?', additional_content: [], additional_attributes: [], harness: true },
     { type: 'assistant', content: '', tool_calls: [{ id: 'c1', name: 'clock', arguments: '0', result_id: null, reasoning_id: null, reasoning_summary: null }, { id: 'c2', name: 'clock', arguments: 'null', result_id: null, reasoning_id: null, reasoning_summary: null }], additional_content: {}, tool_approval_requests: [], harness: true },
     { type: 'tool_result', tool_results: [{ tool_call_id: 'c1', tool_name: 'clock', args: {}, result: 'noon', tool_call_result_id: null, artifacts: [] }, { tool_call_id: 'c2', tool_name: 'clock', args: {}, result: 'noon', tool_call_result_id: null, artifacts: [] }], tool_approval_responses: [], harness: true },
@@ -256,7 +260,7 @@ function modelCallFailures(where, input, rows) {
     if (!isDeepStrictEqual(call.arguments, ruled.with)) failures.push(`${where}: an accepted call is stored as the object it runs with, ${JSON.stringify(ruled.with)} (stored ${JSON.stringify(call.arguments)})`);
     if (!isDeepStrictEqual(decision.runs_with, ruled.with)) failures.push(`${where}: an accepted call runs with exactly what is stored, ${JSON.stringify(ruled.with)} (runs_with ${JSON.stringify(decision.runs_with)})`);
     let carried;
-    try { carried = JSON.parse(item?.arguments); } catch { carried = undefined; }
+    try { carried = typeof item?.arguments === 'string' && item.arguments === item.arguments.trim() ? JSON.parse(item.arguments) : undefined; } catch { carried = undefined; }
     if (!isDeepStrictEqual(carried, ruled.with)) failures.push(`${where}: an accepted call's provider item carries the stored object encoded (arguments ${JSON.stringify(item?.arguments)})`);
   }
   return failures;
@@ -372,12 +376,16 @@ export function threadRowsFailures(document) {
     if (!row) { failures.push(`${id}: a pinned security row is missing`); continue; }
     if (pin.place) {
       if (!isDeepStrictEqual(row.place, pin.place)) failures.push(`${id}: a pinned place row's rows are pinned in tools/thread-rows/contract.mjs and differ`);
-      for (const language of LANGUAGES) failures.push(...sentOnceFailures(`${id}/${language}`, row.place, row.rows?.[language]));
+      for (const language of LANGUAGES) {
+        failures.push(...sentOnceFailures(`${id}/${language}`, row.place, row.rows?.[language]));
+        let sent;
+        try { sent = JSON.parse(row.rows?.[language]); } catch { sent = undefined; }
+        if (!isDeepStrictEqual(sent, pin.sent)) failures.push(`${id}/${language}: the rows sent are pinned in tools/thread-rows/contract.mjs and differ`);
+      }
       continue;
     }
     if (row.input?.write !== pin.input.write) failures.push(`${id}: a pinned security row writes ${pin.input.write} (writes ${JSON.stringify(row.input?.write)})`);
     else if (!isDeepStrictEqual(row.input, pin.input)) failures.push(`${id}: a pinned security row's input is pinned in tools/thread-rows/contract.mjs and differs${pin.input.write === 'model_call' && row.input?.arguments !== pin.input.arguments ? ` (raw argument text ${JSON.stringify(pin.input.arguments)}, written ${JSON.stringify(row.input?.arguments)})` : ''}`);
-    if (pin.sealing) for (const language of LANGUAGES) failures.push(...keptInPlaceFailures(`${id}/${language}`, row.input, row.rows?.[language]));
   }
   for (const row of document.cases ?? []) {
     if (!isObject(row.rows)) continue;
@@ -398,6 +406,8 @@ export function threadRowsFailures(document) {
       try { rows = JSON.parse(text); } catch { failures.push(`${row.id}/${language}: the recorded rows are not JSON`); continue; }
       const where = `${row.id}/${language}`;
       failures.push(...(input.write === 'model_call' ? modelCallFailures(where, input, rows) : sealFailures(where, input, rows)));
+      // A sealing row, pinned or not: written with a call core refuses.
+      if (input.write === 'assistant' && (input.tool_calls ?? []).some((call) => typeof call?.arguments === 'string' && ruledVerdict(call.arguments)?.runs === false)) failures.push(...keptInPlaceFailures(where, input, text));
     }
   }
   return failures;
