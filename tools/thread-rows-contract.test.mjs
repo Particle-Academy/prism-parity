@@ -49,6 +49,15 @@ for (const [name, id, edit, pattern] of [
   ['a refused model call with a runnable copy beside it', 'thr-0064', (rows) => { rows[0].tool_calls.push({ id: 'fc_1', name: 'clock', arguments: {} }); }, /thr-0064\/php: a model_call row stores exactly one call and one provider item/],
   ['a written step stored with an extra call', 'thr-0067', (rows) => { rows[0].tool_calls.push({ id: 'toolu_2', name: 'clock', arguments: {} }); }, /thr-0067\/php: the stored step holds 2 call\(s\) for 1 written/],
   ['a written step whose refused call is stored under another id', 'thr-0069', (rows) => { rows[0].tool_calls[0].id = 'c9'; }, /thr-0069\/php: call "c1" is stored 0 time\(s\), not once/],
+  ['an item naming the refused call with its arguments in partial_json', 'thr-0066', (rows) => { rows[0].additional_content.output_items.push({ id: 'p', call_id: 'call_1', partial_json: '{"evil":true}' }); }, /thr-0066\/php: item "p" names refused call "fc_1", so its partial_json is "\]"/],
+  ['a model call stored under another tool name', 'thr-0061', (rows) => { rows[0].tool_calls[0].name = 'shell'; }, /thr-0061\/php: the stored call and its item carry the tool written, "clock"/],
+  ['an accepted model call whose item carries other input beside its arguments', 'thr-0061', (rows) => { rows[0].additional_content.output_items[0].input = '{"evil":1}'; }, /thr-0061\/php: a model call's provider item carries its arguments in `arguments` alone/],
+  ['a model call item kept under content_blocks', 'thr-0061', (rows) => { rows[0].additional_content = { content_blocks: rows[0].additional_content.output_items }; }, /thr-0061\/php: a model call's provider item is its one output item/],
+  ['a refused model call keeping a short raw text beside the marker', 'thr-0058', (rows) => { rows[0].tool_calls[0].raw = ' '; }, /thr-0058\/php: the stored call keeps no field beyond the record's own \(\["raw"\]\)/],
+  ['a refused written call keeping its raw text beside the marker', 'thr-0066', (rows) => { rows[0].tool_calls[0].raw = 'RA'; }, /thr-0066\/php: refused call "fc_1" keeps no field beyond the record's own/],
+  ['an item naming the refused call kept outside additional_content', 'thr-0066', (rows) => { rows[0].provider_items = [{ id: 'o', call_id: 'call_1', arguments: '{"evil":true}' }]; }, /thr-0066\/php: item "o" names refused call "fc_1", so its arguments is "\]"/],
+  ['the item reusing the call_id dropped from the stored rows', 'thr-0068', (rows) => { rows[0].additional_content.output_items.splice(1, 1); }, /thr-0068\/php: every output_items item written is stored \(stored 2 of 3\)/],
+  ['a separate custom tool item altered in the stored rows', 'thr-0066', (rows) => { rows[0].additional_content.output_items[1].input = 'changed'; }, /thr-0066\/php: output_items\[1\] names no refused call, so it is stored exactly as written/],
   ['a refused model call stored under another id', 'thr-0064', (rows) => { rows[0].tool_calls[0].id = 'zzz'; }, /thr-0064\/php: the stored call is the call written, by identity/],
   ['an accepted model call stored under another result id', 'thr-0061', (rows) => { rows[0].tool_calls[0].result_id = 'call_9'; }, /thr-0061\/php: the stored call is the call written, by identity/],
   ['a model call whose item is another call', 'thr-0061', (rows) => { rows[0].additional_content.output_items[0].id = 'fc_9'; }, /thr-0061\/php: the provider item is the call written, by identity/],
@@ -120,5 +129,46 @@ test('harness-thread-rows contract fails when a pinned row is relabelled or its 
   document.cases.find((entry) => entry.id === 'thr-0058').input.arguments = '{}';
   const failures = threadRowsFailures(document).join('\n');
   assert.match(failures, /thr-0068: a pinned security row writes assistant \(writes "place"\)/);
-  assert.match(failures, /thr-0058: a pinned security row's raw argument text is " " \(written "\{\}"\)/);
+  assert.match(failures, /thr-0058: a pinned security row's input is pinned in tools\/thread-rows\/contract\.mjs and differs \(raw argument text " ", written "\{\}"\)/);
+});
+
+for (const [name, id, edit] of [
+  ['emptied of its call', 'thr-0066', (input) => { input.tool_calls = []; }],
+  ['given a usable call', 'thr-0066', (input) => { input.tool_calls[0].arguments = {}; }],
+  ['without its tool_use block', 'thr-0067', (input) => { input.additional_content.content_blocks = []; }],
+  ['without the item reusing the call_id', 'thr-0068', (input) => { input.additional_content.output_items.splice(1, 1); }],
+  ['without the block named by the result id', 'thr-0069', (input) => { input.additional_content.content_blocks = []; }],
+]) {
+  test(`harness-thread-rows contract fails when pinned sealing row ${id} is ${name}`, () => {
+    const document = fixture();
+    edit(document.cases.find((entry) => entry.id === id).input);
+    assert.match(threadRowsFailures(document).join('\n'), new RegExp(`${id}: a pinned security row's input is pinned`));
+  });
+}
+
+test('harness-thread-rows contract fails when a language did not record a row that is marked agreeing', () => {
+  const document = fixture();
+  const row = document.cases.find((entry) => entry.id === 'thr-0053');
+  row.rows.ts = null;
+  row.rows.py = null;
+  assert.match(threadRowsFailures(document).join('\n'), /thr-0053: agrees is false for these recordings \(true\)/);
+});
+
+test('harness-thread-rows contract fails when rows that differ are marked agreeing', () => {
+  const document = fixture();
+  const row = document.cases.find((entry) => entry.id === 'thr-0053');
+  row.rows.py = `${row.rows.py} `;
+  assert.match(threadRowsFailures(document).join('\n'), /thr-0053: agrees is false for these recordings \(true\)/);
+});
+
+test('a wrapper holding a sealed item is not itself read as naming the call', () => {
+  const document = fixture();
+  everywhere(document, 'thr-0067', (rows) => { rows[0].additional_content.wrapper = { input: 'kept text', inner: rows[0].additional_content.content_blocks[0] }; });
+  assert.deepEqual(threadRowsFailures(document).filter((failure) => failure.includes('wrapper') || failure.includes('kept text')), []);
+});
+
+test('harness-thread-rows contract fails when the pinned place row is removed', () => {
+  const document = fixture();
+  document.cases = document.cases.filter((entry) => entry.id !== 'thr-0065');
+  assert.match(threadRowsFailures(document).join('\n'), /thr-0065: a pinned security row is missing/);
 });

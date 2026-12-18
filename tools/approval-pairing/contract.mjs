@@ -16,6 +16,7 @@ const UNSUPPLIED = new Map([
   ['unsupplied_after_copy_resume', 'Tool call was not run because its tool is not offered'],
 ]);
 const IN_WINDOW = new Set(['approved_in_window', 'denied_in_window']);
+const IN_WINDOW_TURN = { awaiting_approval: true, pending: 0, decided_awaiting_resume: true, stopped_because: null };
 const DENIED_BEFORE_RUN = new Set(['denied_in_window', 'denied_before_run']);
 const DENIED = 'User denied tool execution';
 
@@ -48,6 +49,8 @@ export function approvalPairingFailures(document) {
       const hasTurn = Object.hasOwn(outcome, 'turn');
       if (inWindow && !hasTurn) failures.push(`${row.id}: an in-window row records turn (${label})`);
       if (!inWindow && hasTurn) failures.push(`${row.id}: only an in-window row records turn (${label})`);
+      // The turn a host decides in: still awaiting approval, nothing pending, a decision awaiting resume, no stop reason.
+      if (inWindow && hasTurn && !isDeepStrictEqual(outcome.turn, IN_WINDOW_TURN)) failures.push(`${row.id}: an in-window row's turn is ${JSON.stringify(IN_WINDOW_TURN)} (${label}.turn ${JSON.stringify(outcome.turn)})`);
     }
     // `wire_outcomes` (0.9.0) is read only on the G-493 rows: required there, in `expected` and in every recorded
     // outcome, and on no other row. Their expectation must say the call never ran and was answered exactly once, as
@@ -66,6 +69,7 @@ export function approvalPairingFailures(document) {
       const answered = Array(calls).fill(unsupplied);
       if (!isDeepStrictEqual(expected.ran, [])) failures.push(`${row.id}: an unsupplied-at-park row expects nothing to run`);
       if (expected.free !== 0) failures.push(`${row.id}: an unsupplied-at-park row expects no other tool to run (free ${JSON.stringify(expected.free)})`);
+      if (!isDeepStrictEqual(expected.decided, Array(calls).fill(true))) failures.push(`${row.id}: an unsupplied-at-park row approves each call, so only the missing tool keeps it from running (decided ${JSON.stringify(expected.decided)})`);
       if (expected.approvals !== calls) failures.push(`${row.id}: an unsupplied-at-park row issues one approval per call (approvals ${JSON.stringify(expected.approvals)})`);
       if (!isDeepStrictEqual(expected.outcomes, answered)) failures.push(`${row.id}: an unsupplied-at-park row expects each call's stored answer to be ${JSON.stringify(unsupplied)}`);
       if (!isDeepStrictEqual(expected.wire_outcomes, answered)) failures.push(`${row.id}: an unsupplied-at-park row expects each call's sent answer to be ${JSON.stringify(unsupplied)}`);
