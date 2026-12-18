@@ -679,3 +679,25 @@ test('an accepted call is never sent as refused', () => {
   everywhere(document, row.id, (rows) => { const call = callsOf(rows).find((c) => c.arguments_malformed !== true && Object.keys(c.arguments).length > 0); call.arguments = ']'; call.arguments_malformed = true; });
   assert.match(failuresOf(document).join('\n'), new RegExp(`${row.id}/php: call .* sent is the next call placed`));
 });
+
+for (const [name, id, edit] of [
+  ['a call answered with another step\'s result', 'thr-0050', (rows) => { resultsOf(rows)[0].result = 'r1'; }],
+  ['a later result sent where the first is', 'thr-0041', (rows) => { for (const result of resultsOf(rows)) if (result.result === 'Sunny in Paris') result.result = 'Rainy in Paris'; }],
+  ['a call that ran said to have been replaced', 'thr-0070', (rows) => { resultsOf(rows)[1].result = 'Tool call was not run because a later step replaced it'; }],
+  ['a result id rewritten', 'thr-0074', (rows) => { const calls = callsOf(rows); calls[calls.length - 1].result_id = 'call_attacker'; const results = resultsOf(rows); results[results.length - 1].tool_call_result_id = 'call_attacker'; }],
+  ['an approval request removed', 'thr-0018', (rows) => { for (const row of rows) { if (row.type === 'assistant') row.tool_approval_requests = []; if (row.type === 'tool_result') row.tool_approval_responses = []; } }],
+]) {
+  test(`harness-thread-rows contract pins what each place row sends: ${name}`, () => {
+    const document = fixture();
+    everywhere(document, id, edit);
+    assert.match(failuresOf(document).join('\n'), new RegExp(`${id}/php: this row sends the pinned request`));
+  });
+}
+
+test('a place row with no pinned request fails until one is added', () => {
+  const document = fixture();
+  const copy = structuredClone(document.cases.find((entry) => entry.id === 'thr-0070'));
+  copy.id = 'thr-0992';
+  document.cases.push(copy);
+  assert.match(failuresOf(document).join('\n'), /thr-0992\/php: what this row sends is pinned/);
+});

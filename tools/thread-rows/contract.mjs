@@ -80,6 +80,53 @@ const modelCall = (text) => ({ write: 'model_call', id: 'fc_1', result_id: 'call
 // The rows a request view refuses, each with the one code it refuses with in every language. A request view refuses
 // nothing else: any other row recorded as refused fails.
 const REFUSING = new Map([['thr-0049', 'duplicate_tool_call_id']]);
+// What each place and in_run row sends, byte for byte, as the SHA-256 of its recorded text: the rows the view sends,
+// with every id, result, approval and order. The checks below say why a request is right; this says which one it is,
+// so a view that answers a call with another step's result, drops a call that ran, or rewrites an approval fails.
+const EXPECTED_SENT = new Map([
+  ['thr-0018', '4cad7b0f20ce2b94541838ab858d4be24c45f282a54e66e5747dacab8e1813ef'],
+  ['thr-0019', '2fd5f31ab03ad8d3ef95e5b323a0efa49e0caf761d48f3bf14cc4b283c4473eb'],
+  ['thr-0020', 'ad6bb2f0cface9282c3eb448189c1a6d9acfa2508fec1ffc14250b6ddfde692a'],
+  ['thr-0021', '0371954693e64fffedb8d9186cd2897d35795edb40fd2d9c3c54e62be79b3995'],
+  ['thr-0024', '87dea63846df648eb53fa8c3af138600218ade5b75b65f96a21b0fd0b0615db8'],
+  ['thr-0028', 'febc121e6466a65e2dc16508ba9204934f4b64bd2d58276d2580ff1d80b67e60'],
+  ['thr-0030', 'a8855e6352dce8986508c335ecd58d19c16a01154a8dda6cee6732f731c1bc2f'],
+  ['thr-0031', '048b74735b5e736d8bbb67e0915d1fdb12a44f1ca33e673b145120cd16a74e0e'],
+  ['thr-0032', '3faa43e62d4dafabce7a99364601cb4c8c4f7cf5d9109d3bfbcc4460e6f91d89'],
+  ['thr-0033', 'fad8274d39117c9e47ee743ec6f271b17bb933cd6f2ba720ba249d9e1fdd86a2'],
+  ['thr-0036', 'e7449a3f78ab9aa4fd8750917cd2e517be85057f1c94c63aa2a59624ed2cb9b0'],
+  ['thr-0037', '4e8262b7960d3129561cd08a6c384dbb235f4aa390bfbea70a54c8d34003eb23'],
+  ['thr-0038', '6235caccba038ce516bdb31f3cf191e1f82530fbb9a697c4f742081e5abd07df'],
+  ['thr-0039', '856965ef6ee894dc362d6fe48a1ad4233a586eaef7ef42cf5fc5323ae272206d'],
+  ['thr-0040', '59f9cb9d37db36993ca982acde38d964b28e7136227055f4ce50ddf521471798'],
+  ['thr-0041', '2ccf0fbaee4d73cdd8c3aea9d2cd829f03016491a08d96bf56fa4bb1375326f9'],
+  ['thr-0042', 'a939b6320c8b06797c7611fb92c83734cb77681111045de0482653ef52f37ec9'],
+  ['thr-0043', 'a939b6320c8b06797c7611fb92c83734cb77681111045de0482653ef52f37ec9'],
+  ['thr-0044', '97fd473d2fb83991ab7c3487357f747ea340b10edaca95e1a1e5ee770f42e553'],
+  ['thr-0045', '72114657634b65e84bf72a6c0a7d90817ce84d6dc9d7426627fc2b148dae7af0'],
+  ['thr-0046', '72114657634b65e84bf72a6c0a7d90817ce84d6dc9d7426627fc2b148dae7af0'],
+  ['thr-0047', '50aaa4503a310c2ed5516144a651e97b3c5d3615b391cbd8b2ddf44eaf24222b'],
+  ['thr-0048', '80321f8d3177e3af48233c152346e8852df6dcf5b64044ecc00f2b307755bfa0'],
+  ['thr-0050', '3b866888e45158f0cc9d0475bf605026bb366ee5de0fe7b1dfccafaae21a8c3d'],
+  ['thr-0051', 'be5c0c920d6a67a97ccb1db8c7a5793aa0bffa057d59af5643fb40d912bc5d52'],
+  ['thr-0052', '4fe7e5b197fea5e494ade31b2495965dc30567f4c8723845d79cf5bcda72e3da'],
+  ['thr-0053', 'd1cb97a0440cce56c5cc851545449ee47f83307498d7d40ce1d1e05e8c2cc6d8'],
+  ['thr-0054', '409da0011ec49589fff6db4b6eace5a2a788b10710870701a59796cca744bc4b'],
+  ['thr-0055', 'c52a13b38689d130a254ad4088d98c991f318dc48455aff6d34d00e15962ed33'],
+  ['thr-0056', 'a106ec7c50c60943d446ebf952e81c6b4ddff03700904706071a4e5bf153eff1'],
+  ['thr-0065', '3a5221ebcbb8bb17012553851b6c91435aa8e12fc62eb0992e4bd921ef8e5abb'],
+  ['thr-0070', '9a1fd16dd4b31ed09c09a7613534c1fd99f5d105beb49fe1a78c6bad99138f30'],
+  ['thr-0071', 'ea3b1bad587dc32de9a2ea33712ea9b8c3049654b0477638105ce646a1f24c86'],
+  ['thr-0072', '530bd0e28bc3627ec3f27c113824895d3de9aa5a3f5b5c324c46b7898891280f'],
+  ['thr-0073', '53466ce3202bae8cd4fe8e3b403f9e12b1861cd155ca17151276e46da4f1186b'],
+  ['thr-0074', '989f5a0853da5eda39a9b99b488d6af2a3dd332c80b29cb57e2440a18b00f467'],
+  ['thr-0075', 'eb09c48c8d1c72dae2b84f54997cb6d94fc5b3fbee8afdfc455114f3c05e7d10'],
+  ['thr-0076', '8bd36f3031e918aed174ba754a0dce2df48c98b3947f889b2bb8086ce2db9dd2'],
+  ['thr-0077', 'd2f55fab092760ffd1dd55f755828265f2b7f14cb39f73d94290a448c1c01303'],
+  ['thr-0078', '79f9fe34a295ba43a0fca7fbbd925bfa0e22598a8874fc15fe7fb8bfcbecda3b'],
+  ['thr-0080', 'ca6e3d93a7018822495c4ad5e5f600a1caea670b6ad0a828307736c472610f8b'],
+]);
+
 // How many calls and results each place row sends: a call or result a view drops, or one it adds, fails.
 const SENT_COUNTS = new Map([
   ['thr-0018', { calls: 2, results: 1 }],
@@ -200,7 +247,7 @@ function wireCandidate(id, n) {
 function placedCallFailures(where, place, rows) {
   const failures = [];
   const placed = (Array.isArray(place) ? place : []).flatMap((row) => (row?.type === 'assistant' && Array.isArray(row.tool_calls) ? row.tool_calls : [])).filter(isObject);
-  // Placed results by stored call id, in order: the k-th call placed under an id is answered by the k-th result under it.
+  // Placed results by stored call id, in order; each answers at most one sent call.
   const placedResults = new Map();
   for (const row of Array.isArray(place) ? place : []) {
     if (row?.type !== 'tool_result') continue;
@@ -248,7 +295,7 @@ function placedCallFailures(where, place, rows) {
         const sent = sentAs.get(result?.tool_call_id);
         // The text of a result placed for this call (by its stored id and the arguments it runs with), each used once;
         // or a fixed text a view sends for a call it closed or replaced.
-        const candidates = sent === undefined ? [] : (placedResults.get(sent.source.id) ?? []).filter((placedResult) => !usedResults.has(placedResult) && isDeepStrictEqual(exactParse(JSON.stringify(placedResult.args ?? {})), runsWith(sent.source) === SEALED ? {} : runsWith(sent.source)) && isDeepStrictEqual(exactParse(JSON.stringify(placedResult.result)), result.result));
+        const candidates = sent === undefined ? [] : (placedResults.get(sent.source.id) ?? []).filter((placedResult) => !usedResults.has(placedResult) && (placedResult.args === undefined || isDeepStrictEqual(placedResult.args, {}) || isDeepStrictEqual(exactParse(JSON.stringify(placedResult.args)), runsWith(sent.source) === SEALED ? {} : runsWith(sent.source))) && isDeepStrictEqual(exactParse(JSON.stringify(placedResult.result)), result.result));
         if (candidates.length > 0) usedResults.add(candidates[0]);
         if (sent !== undefined && candidates.length === 0 && !VIEW_TEXTS.has(result.result)) failures.push(`${where}: result for ${JSON.stringify(result.tool_call_id)} carries the result placed for its call (sent ${exactStringify(result.result)})`);
         if (typeof result?.tool_call_id === 'string') emitted.add(result.tool_call_id);
@@ -835,6 +882,12 @@ export function threadRowsFailures(text) {
       try { value = exactParse(text); } catch { failures.push(`${row.id}/${language}: the recorded rows are not JSON`); continue; }
       if (hasDuplicateKeys(text)) { failures.push(`${row.id}/${language}: the recorded rows name a key twice in one object`); continue; }
       failures.push(...viewFailures(row, language, value));
+      if (!REFUSING.has(row.id) && !STORED_IDS.has(row.id)) {
+        const pinned = EXPECTED_SENT.get(row.id);
+        const digest = createHash('sha256').update(text, 'utf8').digest('hex');
+        if (pinned === undefined) failures.push(`${row.id}/${language}: what this row sends is pinned in tools/thread-rows/contract.mjs (sha256 ${digest})`);
+        else if (digest !== pinned) failures.push(`${row.id}/${language}: this row sends the pinned request (sha256 ${pinned}; recorded ${digest})`);
+      }
     }
   }
   return failures;
