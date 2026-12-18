@@ -2,7 +2,7 @@
     "id": "mcp-frame-header",
     "title": "MCP result frame header: server-chosen values cannot change its structure",
     "kind": "security-corpus",
-    "pins": "The frame header is the line that tells the model where a tool result came from and which id closes it. Its values are chosen by the remote server. Every value is escaped by one rule, so a server-chosen value never ends an attribute, adds an id, or starts a new line, and every consumer that reads the header (the model, or an application parser) reads only what the client wrote. The rule is the same in all three languages, so the same name gives the same header everywhere and byte-level comparisons of frames keep their meaning.",
+    "pins": "The frame header is the line that tells the model where a tool result came from and which id closes it. Its values are chosen by the remote server. Every value is escaped by one rule, so a server-chosen value never ends an attribute, adds an id, or starts a new line, and every consumer that reads the header (the model, or an application parser) reads its structure as the client wrote it, with each server-chosen value inside it as escaped text; the bidi controls the scope names are the one deliberate exception. The rule is the same in all three languages, so the same name gives the same header everywhere and byte-level comparisons of frames keep their meaning.",
     "scope": "The header line ResultGuard writes, for success and isError results, with framing on. The body is deliberately not escaped (the per-call nonce is what stops a result closing its frame early; decision 0014). Invisible bidi controls are pinned as NOT escaped. The ToolCallFailed text PHP puts before the frame names the tool through Legible::name and is outside this suite.",
     "construction": "PHP runs a real RemoteTool and ResultGuard with only the protocol reply substituted. TS and Python run their real Client listTools and callTool over an injected transport. Names are given as code point lists so a lone surrogate can be stated; PHP receives a surrogate as its three-byte encoding, the only form in which it can reach PHP (its JSON decoder refuses one on the wire, so in PHP it can only come from application configuration). A high surrogate written directly before a low one is refused by the contract, because it is one character in TS and Python and two in PHP. One normalisation is applied to all three raw outputs: cut to the opening tag, take the header line, replace its own trailing id with NONCE, and require exactly one frame closed by that id. Predictions were written from the rule before any implementation was run.",
     "findings": "All 13 rows agree with the predictions written from the rule, in all three languages. Agreement here says the three apply one rule; it does not say the rule is sufficient, which is why the bidi and body rows state what is deliberately left alone.",
@@ -13,7 +13,7 @@
     },
     "discrimination": {
         "status": "probed",
-        "note": "Each package's tests for this rule fail when its escaping is removed, and this corpus then reports the affected rows as differing from their predictions."
+        "note": "Each package's tests for this rule include cases that fail against a build that does not apply the rule in full, and this corpus, run against such a build, reports the affected rows as differing from their predictions."
     },
     "implementations": {
         "php": {

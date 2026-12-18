@@ -92,7 +92,7 @@
       "id": "mfh-0003",
       "title": "forged id attribute",
       "since": "0.1.52",
-      "notes": "Attacker-chosen name that looks like an id attribute. It stays text inside the name attribute, and the header carries exactly one id, the one the client chose.",
+      "notes": "Attacker-chosen name that looks like an id attribute. It stays escaped text inside the tool attribute, so the only id attribute in the header is the one that closes the frame.",
       "given": {
         "kind": "header",
         "server": [
@@ -152,7 +152,7 @@
       "id": "mfh-0004",
       "title": "line breaks in the tool name",
       "since": "0.1.52",
-      "notes": "Hostile: a newline, carriage return or Unicode line/paragraph separator in a name is escaped, so the header is always exactly one line.",
+      "notes": "Hostile: a newline, carriage return, U+2028 or U+2029 in the tool name is escaped, so none of them breaks the header onto another line.",
       "given": {
         "kind": "header",
         "server": [
