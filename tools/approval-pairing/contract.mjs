@@ -163,6 +163,13 @@ export function approvalPairingFailures(document) {
     for (const [label, outcome] of [['expected', row.expected], ...Object.entries(row.result ?? {})]) {
       if (outcome && Object.hasOwn(outcome, 'later_outcomes') && row.later === undefined) failures.push(`${row.id}: only a row with a later step records later_outcomes (${label})`);
     }
+    // A pinned row decides through its own setup, never in a round, so it records no round refusals.
+    if (UNSUPPLIED.has(row.supersede) || IN_WINDOW.has(row.supersede) || DENIED_BEFORE_RUN.has(row.supersede)) {
+      if (!isDeepStrictEqual(row.rounds, [])) failures.push(`${row.id}: a pinned host-step, in-window or denial row decides in no round (rounds ${JSON.stringify(row.rounds)})`);
+      for (const [label, outcome] of [['expected', row.expected], ...Object.entries(row.result ?? {})]) {
+        if (outcome && !isDeepStrictEqual(outcome.refusals, [])) failures.push(`${row.id}: a pinned host-step, in-window or denial row records no round refusals (${label}.refusals ${JSON.stringify(outcome.refusals)})`);
+      }
+    }
     // A pinned row's scenario is its own: no later step is added to a host-step, in-window or denial row.
     if ((UNSUPPLIED.has(row.supersede) || IN_WINDOW.has(row.supersede) || DENIED_BEFORE_RUN.has(row.supersede)) && row.later !== undefined) failures.push(`${row.id}: a pinned host-step, in-window or denial row has no later step`);
     (row.rounds ?? []).forEach((round, r) => {

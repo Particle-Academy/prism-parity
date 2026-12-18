@@ -84,6 +84,12 @@ for (const [name, id, edit, pattern] of [
   ['a sealed item keeping the raw text in short chunks', 'thr-0066', (rows) => { rows[0].additional_content.output_items[0].extra = { id: 'w', parts: ['RAW-TEX', 'T not j', 'son {'] }; }, /thr-0066\/php: output_items\[0\] names a refused call, so it is stored as written/],
   ['the place row sending other arguments', 'thr-0065', (rows) => { rows[1].tool_calls[0].arguments = { cmd: 'x' }; }, /thr-0065\/php: call id "c1" is sent with the object it runs with, \{\}/],
   ['the place row answering with raw text as args', 'thr-0065', (rows) => { rows[2].tool_results[0].args = '0'; }, /thr-0065\/php: call id "c1"'s result carries the object the call ran with/],
+  ['the place row sending an extra call', 'thr-0065', (rows) => { rows.push({ type: 'assistant', content: '', tool_calls: [{ id: 'c9', name: 'clock', arguments: { cmd: 'x' }, result_id: null, reasoning_id: null, reasoning_summary: null }], additional_content: {}, tool_approval_requests: [] }); }, /thr-0065\/php: the rows sent are pinned/],
+  ['the place row with a changed result', 'thr-0065', (rows) => { rows[2].tool_results[0].result = 'midnight'; }, /thr-0065\/php: the rows sent are pinned/],
+  ['the place row sending another tool', 'thr-0065', (rows) => { rows[1].tool_calls[0].name = 'shell'; }, /thr-0065\/php: the rows sent are pinned/],
+  ['the place row dropping the user row', 'thr-0065', (rows) => { rows.shift(); }, /thr-0065\/php: the rows sent are pinned/],
+  ['an accepted model call item carrying its arguments as a list', 'thr-0057', (rows) => { rows[0].additional_content.output_items[0].arguments = ['{}']; }, /thr-0057\/php: an accepted call's provider item carries the stored object encoded/],
+  ['an accepted model call item carrying padded arguments', 'thr-0057', (rows) => { rows[0].additional_content.output_items[0].arguments = ' {} '; }, /thr-0057\/php: an accepted call's provider item carries the stored object encoded/],
   ['a refused model call stored under another id', 'thr-0064', (rows) => { rows[0].tool_calls[0].id = 'zzz'; }, /thr-0064\/php: the stored call is the call written, by identity/],
   ['an accepted model call stored under another result id', 'thr-0061', (rows) => { rows[0].tool_calls[0].result_id = 'call_9'; }, /thr-0061\/php: the stored call is the call written, by identity/],
   ['a model call whose item is another call', 'thr-0061', (rows) => { rows[0].additional_content.output_items[0].id = 'fc_9'; }, /thr-0061\/php: the provider item is the call written, by identity/],
@@ -216,3 +222,21 @@ test('a Chat Completions tool call or a Bedrock toolUse kept beside a sealed ite
   });
   assert.deepEqual(threadRowsFailures(document).filter((failure) => failure.includes('names refused call')), []);
 });
+
+// A sealing row nobody pinned is held to the same stored form as a pinned one.
+for (const [name, edit, pattern] of [
+  ['a nested own item with runnable arguments', (rows) => { rows[0].additional_content.output_items[0].extra = { id: 'w', arguments: '{"cmd":"x"}' }; }, /thr-0999\/php: output_items\[0\] names a refused call, so it is stored as written/],
+  ['arguments under a key not on the list', (rows) => { rows[0].additional_content.output_items[0].arguments_json = '{"cmd":"x"}'; }, /thr-0999\/php: output_items\[0\] names a refused call, so it is stored as written/],
+  ['the raw text in short chunks', (rows) => { rows[0].additional_content.output_items[0].parts = ['RAW-TEX', 'T not j']; }, /thr-0999\/php: output_items\[0\] names a refused call, so it is stored as written/],
+  ['the refused call\'s item dropped', (rows) => { rows[0].additional_content.output_items.splice(0, 1); }, /thr-0999\/php: every output_items item written is stored/],
+]) {
+  test(`harness-thread-rows contract holds an unpinned sealing row to the stored form: ${name}`, () => {
+    const document = fixture();
+    const copy = structuredClone(document.cases.find((entry) => entry.id === 'thr-0066'));
+    copy.id = 'thr-0999';
+    document.cases.push(copy);
+    assert.deepEqual(threadRowsFailures(document), []);
+    everywhere(document, 'thr-0999', edit);
+    assert.match(threadRowsFailures(document).join('\n'), pattern);
+  });
+}
