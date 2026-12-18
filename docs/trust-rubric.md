@@ -169,6 +169,34 @@ manifest diff.
 node tools/trust-rubric.mjs --names    # print every flagged value and its marks
 ```
 
+## 9. Every value must come from a recorded run — ENFORCED
+
+A per-language value in a corpus is a measurement of that language. A value no
+run of that language produced is not one, and a row built from it cannot agree.
+
+**Why.** A value copied from another language, or written by the script that
+pins the expectation, passes every comparison: the rows are consistent with
+each other, which is all a comparison can see. Only a value a run of that
+language produced says what that language does.
+
+**Checked** by `tools/row-provenance.mjs`, for every suite that keeps a
+`provenance.json` beside its cases (and `harness-thread-rows` must). For each
+row and language the ledger says one of:
+
+- `recorded`: the value is in a committed artifact,
+  `recordings/<suite>/<language>-<sha>.json`, which names its language, the
+  recorder, the repository and the commit it was produced from, and the ledger
+  holds the value's sha256;
+- `expected` (php only): a pinned expectation, with what produced it, waiting
+  for a build that has the change;
+- `unrecorded`: the value is `null`.
+
+A row whose languages are not all `recorded` cannot say `agrees: true`, and a
+fully recorded row says `agrees` exactly when the values are byte-identical.
+Values are written from artifacts by `tools/apply-recordings.mjs`, never by
+hand. The `provenance` gate requires at least one recorded value, so an empty
+ledger cannot pass.
+
 ---
 
 ## Running it

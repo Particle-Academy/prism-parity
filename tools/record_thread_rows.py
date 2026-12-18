@@ -16,7 +16,9 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +36,7 @@ from prism_harness import (  # noqa: E402
 from prism_harness.plans.thread_facts import approval_decisions  # noqa: E402
 from prism_harness.thread_rows import (  # noqa: E402
     answering_step,
+    as_ran,
     bound_step,
     call_results,
     ended_approval_ids,
@@ -41,10 +44,24 @@ from prism_harness.thread_rows import (  # noqa: E402
     owned_rows,
     paired_requests,
     pending_approval_ids,
-    placed_view,
+    placed_rows,
     started_row,
     step_calls,
 )
+from prism_harness.tool_arguments import usable_arguments  # noqa: E402
+from prism_harness.errors import HarnessError  # noqa: E402
+
+try:  # a build with wire ids
+    from prism_harness.wire_ids import with_wire_ids  # noqa: E402
+except ModuleNotFoundError as missing:  # pragma: no cover - an earlier build
+    # Only the module itself missing reads as an earlier build; an error inside it stops the run.
+    if missing.name != "prism_harness.wire_ids":
+        raise
+    with_wire_ids = None
+
+
+class NotRecordable(Exception):
+    """A case this recorder does not produce (it is left out of a recording)."""
 
 
 def rows_for(case: dict[str, Any]) -> list[Any]:
@@ -83,14 +100,32 @@ def rows_for(case: dict[str, Any]) -> list[Any]:
             for approval in case["approvals"]
         ]
 
+    if "in_run" in case:
+        # 0.10.0: a case the REAL runtime runs. This recorder reads rows; a
+        # port records an in_run case from its own corpus test.
+        raise NotRecordable("in_run")
+
     if "fold" in case:
         return thread_view(case["fold"])
 
     if "place" in case:
         # 0.5.1 (G-387 round 15): the rows AS STORED, ``harness: true`` on a
         # row the harness wrote, positions 1-based by index; what a provider
-        # is sent (the harness's own placement, then the fold).
-        return placed_view(case["place"])
+        # is sent (the harness's own placement, then the fold), as a READER
+        # takes it: a tail step's open calls are left open.
+        # 0.10.0: what is SENT, every call under a wire id no earlier row of
+        # the request used (as the port's corpus test reads it), on a build
+        # that has wire ids; a request the harness refuses to send is recorded
+        # as the refusal, {"refused": "<code>"}.
+        if with_wire_ids is None:
+            return placed_rows(case["place"])
+        try:
+            return with_wire_ids(placed_rows(case["place"]))
+        except HarnessError as refused:
+            # Only the refusal a request view makes is recorded; any other error stops the run.
+            if refused.code != "duplicate_tool_call_id":
+                raise
+            return {"refused": refused.code}
 
     spec = case["input"]
 
@@ -143,27 +178,65 @@ def rows_for(case: dict[str, Any]) -> list[Any]:
             )
         ]
 
+    if spec["write"] == "model_call":
+        # 0.9.0: a model call as the thread STORES it (what ran: the object
+        # core runs it with, or the marker, flagged), with its OpenAI
+        # function_call item carrying the raw text as the provider sent it;
+        # then core's own decision: whether it runs, and with what.
+        usable = usable_arguments(spec["arguments"])
+        return [
+            as_ran(
+                assistant_row(
+                    "",
+                    [
+                        ToolCallInput(
+                            id=spec["id"],
+                            name=spec["tool"],
+                            arguments=spec["arguments"],
+                            result_id=spec["result_id"],
+                        )
+                    ],
+                    {
+                        "output_items": [
+                            {
+                                "id": spec["id"],
+                                "type": "function_call",
+                                "status": "completed",
+                                "arguments": spec["arguments"],
+                                "call_id": spec["result_id"],
+                                "name": spec["tool"],
+                            }
+                        ]
+                    },
+                )
+            ),
+            {"runs": usable is not None, "runs_with": usable},
+        ]
+
     if spec["write"] == "assistant":
         # ``bind`` (0.5.1): the step as the thread stores it, each request
-        # bound to its call (``harness_call``).
+        # bound to its call (``harness_call``). Each call stored as what ran,
+        # in the row and its tool-call items (0.9.0, as the thread writes it).
         bind = bound_step if spec.get("bind") else (lambda row: row)
         return [
             bind(
-                assistant_row(
-                    spec["content"],
-                    [
-                        ToolCallInput(
-                            id=call["id"],
-                            name=call["name"],
-                            arguments=call["arguments"],
-                            result_id=call.get("result_id"),
-                            reasoning_id=call.get("reasoning_id"),
-                            reasoning_summary=call.get("reasoning_summary"),
-                        )
-                        for call in spec["tool_calls"]
-                    ],
-                    spec["additional_content"],
-                    spec["approval_requests"],
+                as_ran(
+                    assistant_row(
+                        spec["content"],
+                        [
+                            ToolCallInput(
+                                id=call["id"],
+                                name=call["name"],
+                                arguments=call["arguments"],
+                                result_id=call.get("result_id"),
+                                reasoning_id=call.get("reasoning_id"),
+                                reasoning_summary=call.get("reasoning_summary"),
+                            )
+                            for call in spec["tool_calls"]
+                        ],
+                        spec["additional_content"],
+                        spec["approval_requests"],
+                    )
                 )
             )
         ]
@@ -203,22 +276,55 @@ def string_end(text: str, quote: int) -> int:
     raise ValueError("Unterminated string in the case file.")
 
 
+def record(document: dict[str, Any], to: str) -> int:
+    """Write a run artifact (tools/row-provenance.mjs): what this build produced
+    for every row it produces, named by the commit it was produced from. The
+    case file is not touched; tools/apply-recordings.mjs takes values from it."""
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(HARNESS), *args], capture_output=True, text=True, check=True).stdout.strip()
+
+    sha = git("rev-parse", "HEAD")
+    dirty = git("status", "--porcelain", "--untracked-files=no", "--", "src")
+    project = tomllib.loads((HARNESS / "pyproject.toml").read_text(encoding="utf-8"))["project"]["name"]
+    if len(sha) != 40 or dirty:
+        print(f"The harness at {HARNESS} must be a clean git checkout to record from.", file=sys.stderr)
+        return 3
+    rows: dict[str, str] = {}
+    skipped: list[str] = []
+    for case in document["cases"]:
+        try:
+            rows[case["id"]] = encode(rows_for(case))
+        except NotRecordable:
+            skipped.append(case["id"])
+    artifact = {"language": "py", "recorder": "tools/record_thread_rows.py --record", "repo": project, "sha": sha, "rows": rows}
+    Path(to).write_text(json.dumps(artifact, ensure_ascii=False, indent=4) + "\n", encoding="utf-8", newline="")
+    print(f"Recorded {len(rows)} py row set(s) from {project} {sha}; not produced here: {', '.join(skipped) or 'none'}.", file=sys.stderr)
+    return 0
+
+
 def main() -> int:
     check = "--check" in sys.argv
     path = ROOT / "suites" / "harness-thread-rows" / "cases.json"
     raw = path.read_text(encoding="utf-8")
     document = json.loads(raw)
+    if "--record" in sys.argv:
+        return record(document, sys.argv[sys.argv.index("--record") + 1])
     stale: list[str] = []
 
     for case in document["cases"]:
-        produced = encode(rows_for(case))
+        try:
+            produced = encode(rows_for(case))
+        except NotRecordable:
+            continue
 
         if case["rows"]["py"] != produced:
             stale.append(case["id"])
 
         at = raw.index(f'"id": "{case["id"]}"')
         quote = raw.index('"py": ', at) + len('"py": ')
-        raw = raw[:quote] + encode(produced) + raw[string_end(raw, quote) :]
+        # A row not recorded yet carries ``"py": null``.
+        end = quote + len("null") if raw.startswith("null", quote) else string_end(raw, quote)
+        raw = raw[:quote] + encode(produced) + raw[end:]
 
         agrees = produced == case["rows"]["php"] and produced == case["rows"]["ts"]
         value_at = raw.index('"agrees": ', at) + len('"agrees": ')

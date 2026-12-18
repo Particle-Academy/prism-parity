@@ -23,7 +23,7 @@ jobs:
       # value and report it safe, destroying the evidence with the very defect
       # being looked for.
       - name: Cross-check coverage tests
-        run: node tools/run-gate.mjs nodeTests -- node --test --test-reporter=tap scripts/cross-check-coverage.test.mjs tools/name-hazards.test.mjs tools/embedding-decoding.test.mjs
+        run: node tools/run-gate.mjs nodeTests -- node --test --test-reporter=tap scripts/cross-check-coverage.test.mjs tools/name-hazards.test.mjs tools/row-provenance.test.mjs tools/recordings.test.mjs tools/embedding-decoding.test.mjs tools/harness-wire-ids/wire-id-vectors.test.mjs
 
       - name: Corpus guards
         run: node tools/run-gate.mjs guards -- node tools/guard-corpus.mjs
@@ -46,6 +46,11 @@ jobs:
       # reporting it green. See docs/trust-rubric.md.
       - name: Trust rubric
         run: node tools/run-gate.mjs rubric -- node tools/trust-rubric.mjs --report
+
+      # Rubric criterion 9: every per-language value of a ledgered suite came
+      # from a committed run artifact, or says plainly that it did not.
+      - name: Row provenance
+        run: node tools/run-gate.mjs provenance -- node tools/row-provenance.mjs
 
   goldens:
     name: Goldens match the reference

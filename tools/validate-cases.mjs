@@ -12,6 +12,8 @@ import { credentialScopeFailures } from './credential-scope/contract.mjs';
 import { perCallUrlGuardFailures } from './per-call-url-guard/contract.mjs';
 import { crossOriginRedirectFailures } from './cross-origin-redirect/contract.mjs';
 import { approvalPairingFailures } from './approval-pairing/contract.mjs';
+import { EXPECTED_ONLY, authoredColumnFailures } from './authored-columns.mjs';
+import { threadRowsFailures, unrecordedRows } from './thread-rows/contract.mjs';
 
 const repository = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -23,7 +25,8 @@ export function validateCases(root = repository) {
   let failures = 0;
   for (const suite of suites) {
     try {
-      const document = JSON.parse(readFileSync(join(root, 'suites', suite, 'cases.json'), 'utf8'));
+      const text = readFileSync(join(root, 'suites', suite, 'cases.json'), 'utf8');
+      const document = JSON.parse(text);
       const { valid: schemaValid, errors } = check(document);
       const semantic = suite === 'stream-failure-usage' ? failureUsageCaseFailures(document)
         : suite === 'provider-configuration' ? providerConfigurationFailures(document)
@@ -32,8 +35,12 @@ export function validateCases(root = repository) {
               : suite === 'credential-scope' ? credentialScopeFailures(document)
                 : suite === 'per-call-url-guard' ? perCallUrlGuardFailures(document)
                   : suite === 'cross-origin-redirect' ? crossOriginRedirectFailures(document)
-                    : suite === 'harness-approval-pairing' ? approvalPairingFailures(document) : [];
+                    : suite === 'harness-approval-pairing' ? approvalPairingFailures(document)
+                      : suite === 'harness-thread-rows' ? threadRowsFailures(text)
+                      : EXPECTED_ONLY.has(suite) ? authoredColumnFailures(document) : [];
       const valid = schemaValid && semantic.length === 0;
+      // A row a language has not recorded is named, with its reason, never passed over in silence.
+      if (suite === 'harness-thread-rows') for (const { id, language, reason } of unrecordedRows()) console.log(`    not recorded — ${id}/${language}: ${reason}`);
       if (valid) console.log(`  ok — ${suite}`);
       else {
         failures++;

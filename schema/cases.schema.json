@@ -1262,8 +1262,11 @@
           "type": "string"
         },
         "arguments": {
-          "type": "object",
-          "description": "Arbitrary tool arguments are stored and replayed as data."
+          "type": [
+            "object",
+            "string"
+          ],
+          "description": "Arbitrary tool arguments are stored and replayed as data. A string (0.9.0) is the raw text a host passes for a call, as the provider sent it."
         },
         "result_id": {
           "oneOf": [
@@ -1583,10 +1586,18 @@
               "type": "string"
             },
             "ts": {
-              "type": "string"
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "null when not yet recorded by that port (0.8.0); otherwise the rows that port produced."
             },
             "py": {
-              "type": "string"
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "null when not yet recorded by that port (0.8.0); otherwise the rows that port produced."
             }
           },
           "required": [
@@ -1629,6 +1640,97 @@
             "$ref": "#/$defs/harnessReadRow"
           },
           "description": "Rows AS STORED (0.5.1): each with its `type`, a row the harness wrote with `harness: true`; positions are 1-based. Placed as the replay places them (harness marks honoured, started rows out, interrupted and replaced outcomes in, the standing decision), then folded."
+        },
+        "in_run": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "prompt",
+            "model_steps",
+            "tool_results"
+          ],
+          "properties": {
+            "prompt": {
+              "type": "string"
+            },
+            "model_steps": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "tool_calls"
+                ],
+                "properties": {
+                  "tool_calls": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "tool_results": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "request": {
+              "type": "integer",
+              "minimum": 2
+            },
+            "approval_required": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true
+            },
+            "observe": {
+              "enum": [
+                "request",
+                "stored_ids"
+              ]
+            }
+          },
+          "oneOf": [
+            {
+              "required": [
+                "request"
+              ],
+              "not": {
+                "required": [
+                  "observe"
+                ],
+                "properties": {
+                  "observe": {
+                    "const": "stored_ids"
+                  }
+                }
+              }
+            },
+            {
+              "required": [
+                "observe"
+              ],
+              "properties": {
+                "observe": {
+                  "const": "stored_ids"
+                }
+              },
+              "not": {
+                "required": [
+                  "request"
+                ]
+              }
+            }
+          ],
+          "description": "0.10.0: a run driven by a fake model. Its model emits `model_steps` in order, each call is answered with `tool_results[<city argument>]`, and a call to a tool in `approval_required` needs approval, so the run stops at its request. With `request` (observe `request`, the default) the rows are the messages of that 1-based model request, written as rows, built from the run's own messages rather than from the stored history. With observe `stored_ids` the output is {call_ids, approval_tool_call_ids}: the tool call ids of the stored assistant rows and the tool_call_id of each stored approval request, in stored order."
         }
       },
       "required": [
@@ -1732,6 +1834,35 @@
               {
                 "required": [
                   "read"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "required": [
+            "in_run"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "input"
+                ]
+              },
+              {
+                "required": [
+                  "fold"
+                ]
+              },
+              {
+                "required": [
+                  "read"
+                ]
+              },
+              {
+                "required": [
+                  "place"
                 ]
               }
             ]
@@ -2496,6 +2627,35 @@
             "decisions"
           ],
           "description": "0.6.0 (G-387 round 16): the row the runtime stores when it answers the step at `position` of `stored` with `results` and `decisions`: only the results the step does not already hold (call id, tool name, canonical arguments, occurrence by occurrence), the step mark last; no row when nothing is left."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "0.9.0: a model call with raw arguments as the provider sent them. The rows are the assistant row the call is stored as (the call `id`/`result_id`/`tool` with `arguments`, and one OpenAI function_call output item {id, type: function_call, status: completed, arguments, call_id: result_id, name: tool} carrying the same raw value), then core's decision {runs, runs_with}: whether the handler runs and the object it gets (null when it does not run).",
+          "required": [
+            "write",
+            "id",
+            "result_id",
+            "tool",
+            "arguments"
+          ],
+          "properties": {
+            "write": {
+              "const": "model_call"
+            },
+            "id": {
+              "type": "string"
+            },
+            "result_id": {
+              "type": "string"
+            },
+            "tool": {
+              "type": "string"
+            },
+            "arguments": {
+              "description": "The raw arguments exactly as the provider sent them."
+            }
+          }
         }
       ]
     },
@@ -9163,7 +9323,6 @@
         "since": {},
         "notes": {},
         "skip": {},
-        "agrees": {},
         "global": {
           "type": "object",
           "additionalProperties": false,
@@ -9208,26 +9367,6 @@
         },
         "expected": {
           "$ref": "#/$defs/harnessAgentBindingOutcome"
-        },
-        "result": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "php",
-            "ts",
-            "py"
-          ],
-          "properties": {
-            "php": {
-              "$ref": "#/$defs/harnessAgentBindingOutcome"
-            },
-            "ts": {
-              "$ref": "#/$defs/harnessAgentBindingOutcome"
-            },
-            "py": {
-              "$ref": "#/$defs/harnessAgentBindingOutcome"
-            }
-          }
         }
       },
       "required": [
@@ -9236,15 +9375,14 @@
         "modes",
         "agents",
         "run",
-        "expected",
-        "result",
-        "agrees"
+        "expected"
       ],
       "allOf": [
         {
           "$ref": "#/$defs/securityCase"
         }
-      ]
+      ],
+      "$comment": "No result or agrees column: an outcome written beside the expectation is not a recording. A per-language result may only come back with a recorder and a provenance ledger (the row-provenance check); until then each port checks its behaviour against expected in its own corpus test."
     },
     "harnessAgentBindingDocument": {
       "type": "object",
@@ -9367,7 +9505,6 @@
         "since": {},
         "notes": {},
         "skip": {},
-        "agrees": {},
         "policy": {},
         "tools": {
           "type": "array",
@@ -9436,26 +9573,6 @@
         },
         "expected": {
           "$ref": "#/$defs/harnessToolPolicyOutcome"
-        },
-        "result": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "php",
-            "ts",
-            "py"
-          ],
-          "properties": {
-            "php": {
-              "$ref": "#/$defs/harnessToolPolicyOutcome"
-            },
-            "ts": {
-              "$ref": "#/$defs/harnessToolPolicyOutcome"
-            },
-            "py": {
-              "$ref": "#/$defs/harnessToolPolicyOutcome"
-            }
-          }
         }
       },
       "required": [
@@ -9464,15 +9581,14 @@
         "tools",
         "calls",
         "then",
-        "expected",
-        "result",
-        "agrees"
+        "expected"
       ],
       "allOf": [
         {
           "$ref": "#/$defs/securityCase"
         }
-      ]
+      ],
+      "$comment": "No result or agrees column: an outcome written beside the expectation is not a recording. A per-language result may only come back with a recorder and a provenance ledger (the row-provenance check); until then each port checks its behaviour against expected in its own corpus test."
     },
     "harnessToolPolicyDocument": {
       "type": "object",
@@ -10800,9 +10916,66 @@
           },
           "description": "Rows with `supersede` or `later` only (0.2.0): the code each round of decisions (`later.rounds`, then `rounds`) was refused with, or null when it was recorded."
         },
+        "decision_refusals": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "0.10.0, present only when non-empty: in order, the code of each batch of decisions the harness refused to record (an approval of a paused step with no offer the harness recorded is refused before it is recorded, `offer_probe_required`)."
+        },
+        "resume_refusals": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "0.10.0, present only when non-empty: in order, the code of each resume the harness refused to start (a resume of a paused step with no offer the harness recorded, a call still undecided, is refused before it writes anything, `offer_probe_required`)."
+        },
         "sent": {
           "type": "boolean",
           "description": "Rows with `supersede` `concurrent_user` or `concurrent_text` only (0.6.0, G-387 round 17): true when every request the fake model received answers every call of every step it carries, exactly once, in that step's own result run."
+        },
+        "turn": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "awaiting_approval",
+            "pending",
+            "decided_awaiting_resume",
+            "stopped_because"
+          ],
+          "properties": {
+            "awaiting_approval": {
+              "type": "boolean"
+            },
+            "pending": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "decided_awaiting_resume": {
+              "type": "boolean"
+            },
+            "stopped_because": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "description": "Rows with `supersede` `approved_in_window` or `denied_in_window` only (0.7.0): the turn the parking send's response reports, read before the resume."
+        },
+        "wire_outcomes": {
+          "type": "array",
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": "Rows with `supersede` `unsupplied_at_park_resume` or `unsupplied_at_park_new_message` or `unsupplied_after_copy_resume` only (0.9.0): for each call of the first step, in call order, the output it was given in the LAST request the fake model received that carried the call (read from the request bodies), or null when no request carried an output for it."
         }
       }
     },
@@ -10815,7 +10988,6 @@
         "since": {},
         "notes": {},
         "skip": {},
-        "agrees": {},
         "calls": {
           "type": "array",
           "minItems": 1,
@@ -10866,26 +11038,6 @@
         "expected": {
           "$ref": "#/$defs/harnessApprovalPairingOutcome"
         },
-        "result": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "php",
-            "ts",
-            "py"
-          ],
-          "properties": {
-            "php": {
-              "$ref": "#/$defs/harnessApprovalPairingOutcome"
-            },
-            "ts": {
-              "$ref": "#/$defs/harnessApprovalPairingOutcome"
-            },
-            "py": {
-              "$ref": "#/$defs/harnessApprovalPairingOutcome"
-            }
-          }
-        },
         "supersede": {
           "enum": [
             "assistant_tool_step",
@@ -10899,9 +11051,15 @@
             "host_result",
             "denial_after_run",
             "concurrent_user",
-            "concurrent_text"
+            "concurrent_text",
+            "approved_in_window",
+            "denied_in_window",
+            "denied_before_run",
+            "unsupplied_at_park_resume",
+            "unsupplied_at_park_new_message",
+            "unsupplied_after_copy_resume"
           ],
-          "description": "DECISION B (0.2.0): the row written after the park that supersedes the parked step, before the rounds. `new_message_failed` (0.3.0, G-404): a new message whose turn's provider request then fails. `altered_copy` / `altered_copy_after_approval` (0.4.0, G-387 round 15): a host copy of the parked step that keeps its approval requests and alters each call's `n` by +100, before the rounds, or after every pending approval was recorded approved (then one resume). `host_result` (0.5.0, G-387 round 16): a host records a result row (`host`) for the first gated call, before the rounds. `denial_after_run` (0.5.0): every pending approval recorded approved, one resume, then a host records a decision row denying each (reason `Too late.`). `concurrent_user` / `concurrent_text` (0.6.0, G-387 round 17): every pending approval recorded approved; WHILE the resume runs the first `echo` call, a host records ONE user row `A host row while the call runs.` (or ONE assistant text row `A host note while the call runs.`); then one more turn, prompt `later`."
+          "description": "DECISION B (0.2.0): the row written after the park that supersedes the parked step, before the rounds. `new_message_failed` (0.3.0): a new message whose turn's provider request then fails. `altered_copy` / `altered_copy_after_approval` (0.4.0): a host copy of the parked step that keeps its approval requests and alters each call's `n` by +100, before the rounds, or after every pending approval was recorded approved (then one resume). `host_result` (0.5.0): a host records a result row (`host`) for the first gated call, before the rounds. `denial_after_run` (0.5.0): every pending approval recorded approved, one resume, then a host records a decision row denying each (reason `Too late.`). `concurrent_user` / `concurrent_text` (0.6.0): every pending approval recorded approved; WHILE the resume runs the first `echo` call, a host records ONE user row `A host row while the call runs.` (or ONE assistant text row `A host note while the call runs.`); then one more turn, prompt `later`. `approved_in_window` / `denied_in_window` (0.7.0): a host records a decision (approve / deny) of every pending approval at RunFinished of the parking send, before it returns; an approval written this way is history, not a decision (0.11.0), and is answered with the history text; `turn` is read from that send's response; then one resume with an empty prompt. `denied_before_run` (0.8.0, denial wins): every pending approval recorded approved, then denied, through the session's decision path, both before any resume; then one resume. `unsupplied_at_park_resume` / `unsupplied_at_park_new_message` (0.9.0): echo is listed and gated but registered by no source while the step parks; the parking send's model reply is text, and a host records the step (the row's calls, one approval request `apr_<call id>` per call) through the session's thread; every pending approval is recorded approved through the session's decision path with no resume; echo is then registered; then one resume with an empty prompt, or a new message `Something else.`. `unsupplied_after_copy_resume` (0.9.0): as `unsupplied_at_park_resume`, but the host first records an answered `free` call `f1` with no arguments (user `Free first.`, the call, its result `free ok`, user `Now echo.`) and the parked step carries an exact copy of `f1` before the row's calls; `outcomes` is read in the parked step's segment, the second assistant row with tool calls."
         },
         "later": {
           "type": "object",
@@ -11007,15 +11165,14 @@
         "title",
         "calls",
         "rounds",
-        "expected",
-        "result",
-        "agrees"
+        "expected"
       ],
       "allOf": [
         {
           "$ref": "#/$defs/securityCase"
         }
-      ]
+      ],
+      "$comment": "No result or agrees column: an outcome written beside the expectation is not a recording. A per-language result may only come back with a recorder and a provenance ledger (the row-provenance check); until then each port checks its behaviour against expected in its own corpus test."
     },
     "harnessApprovalPairingDocument": {
       "type": "object",
