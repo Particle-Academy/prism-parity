@@ -569,27 +569,37 @@ test('results are placed by id and stored name, filling each group in row order;
 test('core minted ids: each vector is a response with a missing and an empty tool-call id, and a shape every minted id must meet', () => {
   const { minted } = vectors.core;
   assert.ok(typeof minted.note === 'string' && minted.note.length > 0, 'the minted section carries its note');
-  const patterns = { 'openai-chat': '^openai_[0-9A-HJKMNP-TV-Z]{26}$', mistral: '^[a-zA-Z0-9]{9}$' };
-  assert.deepEqual(minted.vectors.map(vector => vector.provider).sort(), Object.keys(patterns).sort(), 'Chat Completions and Mistral');
+  const ulid = '[0-9A-HJKMNP-TV-Z]{26}';
+  const patterns = { 'openai-chat': `^openai_${ulid}$`, mistral: '^[a-zA-Z0-9]{9}$', 'openai-responses': `^openai_${ulid}$`, anthropic: `^anthropic_${ulid}$` };
+  assert.deepEqual(minted.vectors.map(vector => vector.provider).sort(), Object.keys(patterns).sort(), 'Chat Completions, Mistral, Responses and Anthropic');
   for (const vector of minted.vectors) {
     assert.deepEqual(Object.keys(vector).sort(), ['delivery', 'expected', 'id', 'provider', 'response', 'title'], `${vector.id}: keys`);
     assert.deepEqual(vector.delivery.slice().sort(), ['complete', 'streamed'], `${vector.id}: both deliveries`);
     const calls = vector.response.tool_calls;
-    assert.ok(calls.some(entry => !Object.hasOwn(entry, 'id')), `${vector.id}: a call with no id`);
-    assert.ok(calls.some(entry => entry.id === ''), `${vector.id}: a call with an id of ""`);
-    assert.ok(calls.every(entry => typeof entry.function?.name === 'string' && typeof entry.function?.arguments === 'string'), `${vector.id}: calls in the provider's form`);
+    const minting = vector.provider === 'openai-responses' ? 'call_id' : 'id';
+    assert.ok(calls.some(entry => !Object.hasOwn(entry, minting)), `${vector.id}: a call with no ${minting}`);
+    assert.ok(calls.some(entry => entry[minting] === ''), `${vector.id}: a call with a ${minting} of ""`);
+    const providerForm = {
+      'openai-responses': entry => entry.type === 'function_call' && typeof entry.id === 'string' && entry.id !== '' && typeof entry.name === 'string' && typeof entry.arguments === 'string',
+      anthropic: entry => entry.type === 'tool_use' && typeof entry.name === 'string' && entry.input !== null && typeof entry.input === 'object' && !Array.isArray(entry.input),
+    }[vector.provider] ?? (entry => typeof entry.function?.name === 'string' && typeof entry.function?.arguments === 'string');
+    assert.ok(calls.every(providerForm), `${vector.id}: calls in the provider's form`);
     assert.deepEqual(Object.keys(vector.expected), ['shape'], `${vector.id}: a shape, not bytes`);
     const { shape } = vector.expected;
-    assert.deepEqual(Object.keys(shape).sort(), ['id_pattern', 'replay', 'unique_in_step'], `${vector.id}: shape keys`);
-    assert.equal(shape.id_pattern, patterns[vector.provider], `${vector.id}: the provider's id format`);
+    const patternKey = vector.provider === 'openai-responses' ? 'call_id_pattern' : 'id_pattern';
+    const shapeKeys = vector.provider === 'openai-responses' ? ['call_id_pattern', 'item_ids', 'replay', 'unique_in_step'] : ['id_pattern', 'replay', 'unique_in_step'];
+    assert.deepEqual(Object.keys(shape).sort(), shapeKeys, `${vector.id}: shape keys`);
+    assert.equal(shape[patternKey], patterns[vector.provider], `${vector.id}: the provider's id format`);
+    if (vector.provider === 'openai-responses') assert.deepEqual(shape.item_ids, calls.map(entry => entry.id), `${vector.id}: each call keeps its item id`);
     assert.equal(shape.unique_in_step, true, vector.id);
     assert.equal(shape.replay, 'sent', vector.id);
-    const pattern = new RegExp(shape.id_pattern);
+    const pattern = new RegExp(shape[patternKey]);
     assert.ok(!pattern.test(''), `${vector.id}: the pattern refuses an empty id`);
   }
-  const ulid = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
-  assert.match(`openai_${ulid}`, new RegExp(patterns['openai-chat']), 'a ULID after the provider prefix');
-  assert.match(`mistral_${ulid}`.slice(-9), new RegExp(patterns.mistral), 'the last nine characters, for Mistral');
+  const sample = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
+  assert.match(`openai_${sample}`, new RegExp(patterns['openai-chat']), 'a ULID after the provider prefix');
+  assert.match(`anthropic_${sample}`, new RegExp(patterns.anthropic), 'a ULID after the provider prefix, for Anthropic');
+  assert.match(`mistral_${sample}`.slice(-9), new RegExp(patterns.mistral), 'the last nine characters, for Mistral');
   assert.doesNotMatch(`openai_${'I'.repeat(26)}`, new RegExp(patterns['openai-chat']), 'Crockford base 32 only');
 });
 
