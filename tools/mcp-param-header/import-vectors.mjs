@@ -6,12 +6,12 @@
 // The file must hash to the sha256 given, so the rows imported are the rows
 // that were reviewed. Each vector row is:
 //   type        "string" | "integer" | "boolean", the schema type of `v`
-//   value_json  the argument as JSON text (`value` is accepted only where its
-//               JSON form is unambiguous: never a number with a fraction or
-//               beyond 2^53, whose text is what the row is about)
+//   value       the argument. Its EXACT source text in the file becomes the
+//               row's value_json, so 3.0, -0.0, 1.5e+300 and integers beyond
+//               2^53 reach each language as written; a parsed number would not
 //   one of      header: string | null, or refused: <code>   (all languages)
-//               by_language: { php, ts, py } of those       (with `note`)
-//   note        optional; required with by_language, saying why they differ
+//               outcomes: { php, ts, py } of those          (with `note`)
+//   note        required with outcomes, saying why the languages differ
 // Result columns start empty; `node tools/mcp-param-header.mjs <lang> --record`
 // fills them from native execution.
 import assert from 'node:assert/strict';
@@ -26,7 +26,16 @@ assert(path && /^[0-9a-f]{64}$/.test(sha256 ?? ''), 'Usage: node tools/mcp-param
 const bytes = readFileSync(path);
 const actual = createHash('sha256').update(bytes).digest('hex');
 assert.equal(actual, sha256, `vectors file hashes to ${actual}, not the sha256 given`);
-const vectors = JSON.parse(bytes.toString('utf8'));
+// Each row's `value`, as the characters the file holds for it. The reviver's
+// source text is what keeps a number's form; a structured value has none, and
+// re-encoding it loses nothing because it holds no numbers in these vectors.
+const sources = [];
+const vectors = JSON.parse(bytes.toString('utf8'), function (key, value, context) {
+  if (key === 'value' && this && typeof this === 'object' && 'type' in this) {
+    sources.push(context?.source !== undefined ? context.source : JSON.stringify(value));
+  }
+  return value;
+});
 assert(Array.isArray(vectors.rows) && vectors.rows.length > 0, 'vectors file has no rows');
 
 const languages = ['php', 'ts', 'py'];
@@ -35,7 +44,6 @@ const outcome = (row, where) => {
   assert('header' in row && (row.header === null || typeof row.header === 'string'), `${where}: no header or refused`);
   return { header: row.header };
 };
-const ambiguous = (value) => typeof value === 'number' && (!Number.isInteger(value) || !Number.isSafeInteger(value));
 const ascii = (text) => text.replace(/[^\x20-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
 const noteFor = (type, expected) => {
@@ -50,18 +58,16 @@ const version = readFileSync(join(root, 'VERSION'), 'utf8').trim();
 const cases = vectors.rows.map((row, index) => {
   const id = `mph-${String(index + 1).padStart(4, '0')}`;
   assert(['string', 'integer', 'boolean'].includes(row.type), `${id}: unknown type`);
-  let valueJson = row.value_json;
-  if (valueJson === undefined) {
-    assert(!ambiguous(row.value), `${id}: a number whose JSON text matters needs value_json`);
-    valueJson = JSON.stringify(row.value);
-  }
+  assert.equal(sources.length, vectors.rows.length, 'every row needs a value');
+  const valueJson = row.value_json ?? sources[index];
   assert.equal(typeof valueJson, 'string', `${id}: value_json must be JSON text`);
   JSON.parse(valueJson);
 
   const entry = { id, title: ascii(`${row.type} given ${valueJson}`).slice(0, 120), since: version };
-  if (row.by_language) {
+  const perLanguage = row.outcomes ?? row.by_language;
+  if (perLanguage) {
     assert(typeof row.note === 'string' && row.note.trim() !== '', `${id}: a per-language row needs a note`);
-    const byLanguage = Object.fromEntries(languages.map((language) => [language, outcome(row.by_language[language] ?? {}, `${id}/${language}`)]));
+    const byLanguage = Object.fromEntries(languages.map((language) => [language, outcome(perLanguage[language] ?? {}, `${id}/${language}`)]));
     Object.assign(entry, {
       notes: noteFor(row.type, byLanguage.php),
       given: { kind: 'mirror', type: row.type, value_json: valueJson },
