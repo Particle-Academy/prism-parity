@@ -109,7 +109,7 @@ def rows_for(case: dict[str, Any]) -> list[Any]:
         # 0.5.1 (G-387 round 15): the rows AS STORED, ``harness: true`` on a
         # row the harness wrote, positions 1-based by index; what a provider
         # is sent (the harness's own placement, then the fold), as a READER
-        # takes it: a tail step's open calls are left open (round 18).
+        # takes it: a tail step's open calls are left open.
         # 0.10.0: what is SENT, every call under a wire id no earlier row of
         # the request used (as the port's corpus test reads it), on a build
         # that has wire ids; a request the harness refuses to send is recorded
@@ -316,7 +316,7 @@ def main() -> int:
 
         at = raw.index(f'"id": "{case["id"]}"')
         quote = raw.index('"py": ', at) + len('"py": ')
-        # A row not recorded yet carries ``"py": null`` (round 18).
+        # A row not recorded yet carries ``"py": null``.
         end = quote + len("null") if raw.startswith("null", quote) else string_end(raw, quote)
         raw = raw[:quote] + encode(produced) + raw[end:]
 

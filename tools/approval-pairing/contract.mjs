@@ -7,7 +7,7 @@ import { authoredColumnFailures } from '../authored-columns.mjs';
 // twice in one round, `ran` is sorted, and (tools/authored-columns.mjs) no
 // case carries an authored result or agrees column.
 const SELF_DECIDING = new Set(['altered_copy_after_approval', 'denial_after_run', 'concurrent_user', 'concurrent_text', 'approved_in_window', 'denied_in_window', 'denied_before_run', 'unsupplied_at_park_resume', 'unsupplied_at_park_new_message', 'unsupplied_after_copy_resume']);
-// G-493 (0.9.0): the rows whose call's tool no source supplied when its step parked, and the one answer each must
+// 0.9.0: the rows whose call's tool no source supplied when its step parked, and the one answer each must
 // expect. A runner that runs the call once its tool is registered must fail the row, so the expectation itself is
 // pinned here (nothing ran, and the stored and the sent answer are exactly this text, or none where 0.10.0 says so).
 // No recorded outcome is kept in this corpus: each port checks its own runtime against the expectation.

@@ -41,7 +41,7 @@ export function rowsFor(testCase, m) {
   if (testCase.fold !== undefined) return m.threadView(testCase.fold);
 
   // Round 15: the rows as stored, placed and then folded: what the runtime
-  // SENDS (round 18: the request view, which drops a host row's provider
+  // SENDS (the request view, which drops a host row's provider
   // content that is not its own; the replay view is what readers see).
   if (testCase.place !== undefined) return m.requestView(asStored(m, testCase.place));
 
@@ -88,7 +88,7 @@ export function rowsFor(testCase, m) {
   }
 
   if (input.write === 'model_call') {
-    // 0.9.0 (G-472): as the runtime records a model call: the call as core
+    // 0.9.0: as the runtime records a model call: the call as core
     // decoded it ({} when refused), a refused call marked, then the row stored
     // as what ran; then core's own decision: whether it runs, and with what.
     const usable = m.usableArguments(input.arguments);
@@ -114,7 +114,7 @@ export function rowsFor(testCase, m) {
       input.additional_content,
       input.approval_requests,
     );
-    // 0.9.0 (G-503): a host call's arguments may be its raw text, passed
+    // 0.9.0: a host call's arguments may be its raw text, passed
     // through; the row is then the step as Thread.record() STORES it.
     row.tool_calls = row.tool_calls.map((call, at) => (typeof input.tool_calls[at].arguments === 'string' ? { ...call, arguments: input.tool_calls[at].arguments } : call));
     return [bind(m.storedAsRun(row))];
@@ -154,7 +154,7 @@ for (const testCase of document.cases) {
 
   const at = raw.indexOf(`"id": "${testCase.id}"`);
   const quote = raw.indexOf('"ts": ', at) + '"ts": '.length;
-  // A row not recorded yet carries `"ts": null` (round 18).
+  // A row not recorded yet carries `"ts": null`.
   const end = raw.startsWith('null', quote) ? quote + 'null'.length : stringEnd(raw, quote);
   raw = raw.slice(0, quote) + JSON.stringify(produced) + raw.slice(end);
 

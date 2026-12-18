@@ -242,7 +242,7 @@ function rows(array $case): array
     }
     if (isset($case['input'])) {
         return match (true) {
-            // 0.9.0 (G-472): a model's call with its raw arguments, as the
+            // 0.9.0: a model's call with its raw arguments, as the
             // provider sent them: the row it is stored as, then core's own
             // decision, whether it runs and the object its handler gets. The
             // reference's own corpus test makes the same conversion.
