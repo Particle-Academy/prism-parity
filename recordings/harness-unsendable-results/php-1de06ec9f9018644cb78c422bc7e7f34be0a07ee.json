@@ -1,0 +1,95 @@
+{
+    "language": "php",
+    "recorder": "tools/harness-unsendable-results/record-php.php",
+    "repo": "particle-academy/prism-harness",
+    "sha": "1de06ec9f9018644cb78c422bc7e7f34be0a07ee",
+    "dependencies": {
+        "particle-academy/prism": "3954a84272fe9bb1ba5022dec93c9d618b79cd57"
+    },
+    "rows": {
+        "sibling-not-utf8-text": {
+            "stored": {
+                "a": "a-ok",
+                "b": "The tool's result could not be serialised, so it was not recorded."
+            },
+            "sent": [
+                {
+                    "a": "a-ok",
+                    "b": "The tool's result could not be serialised, so it was not recorded."
+                },
+                {
+                    "a": "a-ok",
+                    "b": "The tool's result could not be serialised, so it was not recorded."
+                }
+            ],
+            "finished": true,
+            "ran": {
+                "alpha": 1,
+                "beta": 1
+            }
+        },
+        "sibling-resource": {
+            "stored": {
+                "a": "a-ok",
+                "b": "The tool's result could not be serialised, so it was not recorded."
+            },
+            "sent": [
+                {
+                    "a": "a-ok",
+                    "b": "The tool's result could not be serialised, so it was not recorded."
+                },
+                {
+                    "a": "a-ok",
+                    "b": "The tool's result could not be serialised, so it was not recorded."
+                }
+            ],
+            "finished": true,
+            "ran": {
+                "alpha": 1,
+                "beta": 1
+            }
+        },
+        "sibling-self-reference": {
+            "stored": {
+                "a": "a-ok",
+                "b": "The tool's result could not be serialised, so it was not recorded."
+            },
+            "sent": [
+                {
+                    "a": "a-ok",
+                    "b": "The tool's result could not be serialised, so it was not recorded."
+                },
+                {
+                    "a": "a-ok",
+                    "b": "The tool's result could not be serialised, so it was not recorded."
+                }
+            ],
+            "finished": true,
+            "ran": {
+                "alpha": 1,
+                "beta": 1
+            }
+        },
+        "void-result": {
+            "stored": {
+                "a": "a-ok",
+                "b": "Tool execution error: Invalid return type for tool : beta. Tools must return string.. This error occurred during tool execution, not due to invalid parameters."
+            },
+            "sent": [
+                {
+                    "a": "a-ok",
+                    "b": "Tool execution error: Invalid return type for tool : beta. Tools must return string.. This error occurred during tool execution, not due to invalid parameters."
+                },
+                {
+                    "a": "a-ok",
+                    "b": "Tool execution error: Invalid return type for tool : beta. Tools must return string.. This error occurred during tool execution, not due to invalid parameters."
+                }
+            ],
+            "finished": true,
+            "ran": {
+                "alpha": 1,
+                "beta": 1
+            }
+        }
+    }
+}

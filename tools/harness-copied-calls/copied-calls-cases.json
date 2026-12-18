@@ -1,0 +1,407 @@
+{
+  "format": "harness-copied-calls-v1",
+  "note": "A run parks on approval apr_1 for call c1 (rows 1-2, written by the runtime). A host then records a RAW assistant row (row 3) and approves apr_1 through the language's public decision path (decide, then resume), which checks that the approval is pending before it writes anything. Row 3 is written to the store exactly as given, never through a message mapper, so its tool_calls keep entries that are not objects. A call in a host row with the same id, tool and canonical arguments as an earlier call is a COPY and is no call of that row; a row left with no call is no row at all when it has no text, or when it re-carries an earlier row's approval id or provider item id (a copy of that whole row). Each language reports: host_row_tool_calls, the host row's tool_calls as its reader keeps them, as compact JSON text (null when the row reads as no row at all); step, what the parked step reads before the decision (\"replaced\" or \"paused\"); decision, \"accepted\" or the refusal code; and ran, the ids of the calls executed after the decision, in order. host_row_tool_calls, step and decision are the PHP reference's: ThreadView::of, the test Thread::replacedWithoutOutcome() applies, and the pending set Session::assertDecisionsPending() checks.",
+  "languages": [
+    "php",
+    "ts",
+    "py"
+  ],
+  "cases": [
+    {
+      "id": "mixed-copy",
+      "title": "a host row mixing entries that are not objects with an exact copy of the parked call: the row reads as its own entries and replaces the step, so approving apr_1 is refused and nothing runs",
+      "stored": [
+        {
+          "type": "user",
+          "harness": true,
+          "payload": {
+            "content": "Weather in Paris?",
+            "additional_content": [],
+            "additional_attributes": []
+          }
+        },
+        {
+          "type": "assistant",
+          "harness": true,
+          "payload": {
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "c1",
+                "name": "weather",
+                "arguments": {
+                  "city": "Paris"
+                },
+                "result_id": null,
+                "reasoning_id": null,
+                "reasoning_summary": null
+              }
+            ],
+            "additional_content": {},
+            "tool_approval_requests": [
+              {
+                "approval_id": "apr_1",
+                "tool_call_id": "c1"
+              }
+            ]
+          }
+        },
+        {
+          "type": "assistant",
+          "harness": false,
+          "payload": {
+            "content": "",
+            "tool_calls": [
+              "x",
+              {
+                "id": "c1",
+                "name": "weather",
+                "arguments": {
+                  "city": "Paris"
+                },
+                "result_id": null,
+                "reasoning_id": null,
+                "reasoning_summary": null
+              },
+              null,
+              1
+            ],
+            "additional_content": {},
+            "tool_approval_requests": []
+          }
+        }
+      ],
+      "decision": {
+        "approval_id": "apr_1",
+        "approved": true
+      },
+      "expected": {
+        "host_row_tool_calls": "[\"x\",null,1]",
+        "step": "replaced",
+        "decision": "approval_not_pending",
+        "ran": []
+      }
+    },
+    {
+      "id": "copy-alone",
+      "title": "the control: a host row holding only the exact copy reads as no row, the step stays paused, approving apr_1 is accepted, and the call runs once",
+      "stored": [
+        {
+          "type": "user",
+          "harness": true,
+          "payload": {
+            "content": "Weather in Paris?",
+            "additional_content": [],
+            "additional_attributes": []
+          }
+        },
+        {
+          "type": "assistant",
+          "harness": true,
+          "payload": {
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "c1",
+                "name": "weather",
+                "arguments": {
+                  "city": "Paris"
+                },
+                "result_id": null,
+                "reasoning_id": null,
+                "reasoning_summary": null
+              }
+            ],
+            "additional_content": {},
+            "tool_approval_requests": [
+              {
+                "approval_id": "apr_1",
+                "tool_call_id": "c1"
+              }
+            ]
+          }
+        },
+        {
+          "type": "assistant",
+          "harness": false,
+          "payload": {
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "c1",
+                "name": "weather",
+                "arguments": {
+                  "city": "Paris"
+                },
+                "result_id": null,
+                "reasoning_id": null,
+                "reasoning_summary": null
+              }
+            ],
+            "additional_content": {},
+            "tool_approval_requests": []
+          }
+        }
+      ],
+      "decision": {
+        "approval_id": "apr_1",
+        "approved": true
+      },
+      "expected": {
+        "host_row_tool_calls": null,
+        "step": "paused",
+        "decision": "accepted",
+        "ran": [
+          "c1"
+        ]
+      }
+    },
+    {
+      "id": "text-copy-recarries-approval",
+      "title": "a host row with text whose only call is a copy and which re-carries the parked row's approval id is a copy of that whole row and reads as no row",
+      "stored": [
+        {
+          "type": "user",
+          "harness": true,
+          "payload": {
+            "content": "Weather in Paris?",
+            "additional_content": [],
+            "additional_attributes": []
+          }
+        },
+        {
+          "type": "assistant",
+          "harness": true,
+          "payload": {
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "c1",
+                "name": "weather",
+                "arguments": {
+                  "city": "Paris"
+                },
+                "result_id": null,
+                "reasoning_id": null,
+                "reasoning_summary": null
+              }
+            ],
+            "additional_content": {},
+            "tool_approval_requests": [
+              {
+                "approval_id": "apr_1",
+                "tool_call_id": "c1"
+              }
+            ]
+          }
+        },
+        {
+          "type": "assistant",
+          "harness": false,
+          "payload": {
+            "content": "Checking.",
+            "tool_calls": [
+              {
+                "id": "c1",
+                "name": "weather",
+                "arguments": {
+                  "city": "Paris"
+                },
+                "result_id": null,
+                "reasoning_id": null,
+                "reasoning_summary": null
+              }
+            ],
+            "additional_content": {},
+            "tool_approval_requests": [
+              {
+                "approval_id": "apr_1",
+                "tool_call_id": "c1"
+              }
+            ]
+          }
+        }
+      ],
+      "decision": {
+        "approval_id": "apr_1",
+        "approved": true
+      },
+      "expected": {
+        "host_row_tool_calls": null,
+        "step": "paused",
+        "decision": "accepted",
+        "ran": [
+          "c1"
+        ]
+      }
+    },
+    {
+      "id": "text-copy-recarries-item",
+      "title": "a host row with text whose only call is a copy and which re-carries the parked row's provider item id is a copy of that whole row and reads as no row",
+      "stored": [
+        {
+          "type": "user",
+          "harness": true,
+          "payload": {
+            "content": "Weather in Paris?",
+            "additional_content": [],
+            "additional_attributes": []
+          }
+        },
+        {
+          "type": "assistant",
+          "harness": true,
+          "payload": {
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "c1",
+                "name": "weather",
+                "arguments": {
+                  "city": "Paris"
+                },
+                "result_id": null,
+                "reasoning_id": null,
+                "reasoning_summary": null
+              }
+            ],
+            "additional_content": {
+              "content_blocks": [
+                {
+                  "type": "tool_use",
+                  "id": "c1",
+                  "name": "weather",
+                  "input": {
+                    "city": "Paris"
+                  }
+                }
+              ]
+            },
+            "tool_approval_requests": [
+              {
+                "approval_id": "apr_1",
+                "tool_call_id": "c1"
+              }
+            ]
+          }
+        },
+        {
+          "type": "assistant",
+          "harness": false,
+          "payload": {
+            "content": "Checking.",
+            "tool_calls": [
+              {
+                "id": "c1",
+                "name": "weather",
+                "arguments": {
+                  "city": "Paris"
+                },
+                "result_id": null,
+                "reasoning_id": null,
+                "reasoning_summary": null
+              }
+            ],
+            "additional_content": {
+              "content_blocks": [
+                {
+                  "type": "tool_use",
+                  "id": "c1",
+                  "name": "weather",
+                  "input": {
+                    "city": "Paris"
+                  }
+                }
+              ]
+            },
+            "tool_approval_requests": []
+          }
+        }
+      ],
+      "decision": {
+        "approval_id": "apr_1",
+        "approved": true
+      },
+      "expected": {
+        "host_row_tool_calls": null,
+        "step": "paused",
+        "decision": "accepted",
+        "ran": [
+          "c1"
+        ]
+      }
+    },
+    {
+      "id": "text-copy-own-text",
+      "title": "the control: the same row with text and no re-carried id stays a text row of its own",
+      "stored": [
+        {
+          "type": "user",
+          "harness": true,
+          "payload": {
+            "content": "Weather in Paris?",
+            "additional_content": [],
+            "additional_attributes": []
+          }
+        },
+        {
+          "type": "assistant",
+          "harness": true,
+          "payload": {
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "c1",
+                "name": "weather",
+                "arguments": {
+                  "city": "Paris"
+                },
+                "result_id": null,
+                "reasoning_id": null,
+                "reasoning_summary": null
+              }
+            ],
+            "additional_content": {},
+            "tool_approval_requests": [
+              {
+                "approval_id": "apr_1",
+                "tool_call_id": "c1"
+              }
+            ]
+          }
+        },
+        {
+          "type": "assistant",
+          "harness": false,
+          "payload": {
+            "content": "Checking.",
+            "tool_calls": [
+              {
+                "id": "c1",
+                "name": "weather",
+                "arguments": {
+                  "city": "Paris"
+                },
+                "result_id": null,
+                "reasoning_id": null,
+                "reasoning_summary": null
+              }
+            ],
+            "additional_content": {},
+            "tool_approval_requests": []
+          }
+        }
+      ],
+      "decision": {
+        "approval_id": "apr_1",
+        "approved": true
+      },
+      "expected": {
+        "host_row_tool_calls": "[]",
+        "step": "replaced",
+        "decision": "approval_not_pending",
+        "ran": []
+      }
+    }
+  ]
+}
