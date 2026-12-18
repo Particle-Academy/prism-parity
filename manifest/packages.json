@@ -229,7 +229,7 @@
       "registry": "packagist",
       "name": "particle-academy/prism",
       "repository": "https://github.com/Particle-Academy/prism",
-      "version": "0.156.0",
+      "version": "0.156.1",
       "surface": {
         "capabilities": [
           "text",
@@ -297,7 +297,7 @@
       "kind": "runtime",
       "status": "published",
       "published": true,
-      "version": "0.2.0",
+      "version": "0.3.1",
       "catalog": "public"
     },
     "prism-acp-ts": {
@@ -310,7 +310,7 @@
       "kind": "runtime",
       "status": "published",
       "published": true,
-      "version": "0.49.0",
+      "version": "0.50.0",
       "catalog": "public"
     },
     "prism-acp-py": {
@@ -321,11 +321,10 @@
       "repository": "https://github.com/Particle-Academy/prism-acp-py",
       "family": "acp",
       "kind": "runtime",
-      "status": "planned",
-      "published": false,
-      "version": null,
-      "catalog": "hidden",
-      "catalog_reason": "Python port of prism-acp, in progress (G-440). The repository exists and its first release has not been published to PyPI; hidden from the public catalog until it is."
+      "status": "published",
+      "published": true,
+      "version": "0.1.0",
+      "catalog": "public"
     },
     "prism-agent-docs": {
       "language": "php",
