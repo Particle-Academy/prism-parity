@@ -19,6 +19,8 @@ function everywhere(document, id, edit) {
 
 test('the harness-thread-rows corpus meets its output contract in every language', () => {
   assert.deepEqual(threadRowsFailures(fixture()), []);
+  const text = readFileSync(new URL('../suites/harness-thread-rows/cases.json', import.meta.url), 'utf8');
+  assert.deepEqual(threadRowsFailures(JSON.parse(text), { text }), []);
 });
 
 for (const [name, id, edit, pattern] of [
@@ -487,3 +489,64 @@ for (const text of ['{"a":1e-400}', '{"a":0.10000000000000001}', '{"a":2.5e-324}
     assert.match(sealingRow(fixture(), { calls, rowCalls }).join('\n'), /no ruling is pinned for the raw argument text/);
   });
 }
+
+// The case file as text, with the string "NUM:<json>" written as the bare JSON <json>, checked as validate-cases does.
+const checkText = (document) => {
+  const text = JSON.stringify(document).replace(/"NUM:(?:[^"\\]|\\.)*"/g, (quoted) => JSON.parse(quoted).slice(4));
+  return threadRowsFailures(JSON.parse(text), { text });
+};
+
+for (const [name, written, wrong] of [['past the float range', '1e400', 'null'], ['below it', '1e-400', '0'], ['with more digits than a double keeps', '0.10000000000000000001', '0.1']]) {
+  test(`a number ${name} written in the case file is held at its exact value`, () => {
+    const document = fixture();
+    const copy = structuredClone(document.cases.find((entry) => entry.id === 'thr-0068'));
+    copy.id = 'thr-0996';
+    copy.input.tool_calls.push({ id: 'fc_n', name: 'clock', arguments: { a: `NUM:${written}` }, result_id: 'call_n' });
+    document.cases.push(copy);
+    const original = structuredClone(copy.rows);
+    const store = (value) => {
+      for (const language of LANGUAGES) {
+        const rows = JSON.parse(original[language]);
+        rows[0].tool_calls.push({ id: 'fc_n', name: 'clock', arguments: { a: `NUM:${value}` }, result_id: 'call_n', reasoning_id: null, reasoning_summary: null });
+        copy.rows[language] = JSON.stringify(rows).replace(/"NUM:(?:[^"\\]|\\.)*"/g, (quoted) => JSON.parse(quoted).slice(4));
+      }
+    };
+    store(written);
+    assert.deepEqual(checkText(document).filter((failure) => failure.startsWith('thr-0996')), []);
+    store(wrong);
+    assert.match(checkText(document).join('\n'), /thr-0996\/php: call "fc_n" is stored with the arguments written/);
+  });
+}
+
+test('a model call written with ids that are not text has no ruling', () => {
+  const document = fixture();
+  const row = document.cases.find((entry) => entry.id === 'thr-0058');
+  const copy = structuredClone(row);
+  copy.id = 'thr-0995';
+  copy.input.id = 5;
+  copy.input.result_id = 6;
+  document.cases.push(copy);
+  assert.match(threadRowsFailures(document).join('\n'), /thr-0995\/php: no ruling is pinned for a model call written with id 5/);
+});
+
+test('a model call stores its one output item and nothing beside it', () => {
+  const document = fixture();
+  everywhere(document, 'thr-0061', (rows) => { rows[0].additional_content.output_items.push('junk', [{ id: 'fc_9', call_id: 'call_9', name: 'shell', arguments: '{"cmd":"rm"}' }]); });
+  assert.match(threadRowsFailures(document).join('\n'), /thr-0061\/php: a model_call row stores exactly one call and one provider item/);
+});
+
+for (const [name, edit, pattern] of [
+  ['additional_content as a number', (rows) => { rows[0].additional_content = 0; }, /additional_content is stored as an object/],
+  ['tool_calls as one call', (rows) => { rows[0].tool_calls = rows[0].tool_calls[0]; }, /keeps its calls as a list/],
+]) {
+  test(`a sealing row is not stored with ${name}`, () => {
+    const document = fixture();
+    everywhere(document, 'thr-0068', edit);
+    assert.match(threadRowsFailures(document).join('\n'), pattern);
+  });
+}
+
+test('a call written with no id has no ruling', () => {
+  const calls = [{ name: 'clock', arguments: '{a' }];
+  assert.match(sealingRow(fixture(), { calls }).join('\n'), /no ruling is pinned for a call written with id undefined/);
+});
