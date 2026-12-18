@@ -96,6 +96,14 @@ export function approvalPairingFailures(document) {
         if (outcome !== null && outcome !== undefined && !isDeepStrictEqual(outcome, row.expected)) failures.push(`${row.id}: ${language}'s recorded outcome differs from the pinned expectation`);
       }
     }
+    // A pinned row's scenario is its own: no later step is added to a host-step, in-window or denial row.
+    if ((UNSUPPLIED.has(row.supersede) || IN_WINDOW.has(row.supersede) || DENIED_BEFORE_RUN.has(row.supersede)) && row.later !== undefined) failures.push(`${row.id}: a pinned host-step, in-window or denial row has no later step`);
+    // An in-window row's recorded outcome equals its expectation, in every language.
+    if (IN_WINDOW.has(row.supersede)) {
+      for (const [language, outcome] of Object.entries(row.result ?? {})) {
+        if (outcome !== null && outcome !== undefined && !isDeepStrictEqual(outcome, row.expected)) failures.push(`${row.id}: ${language}'s recorded outcome differs from the pinned expectation`);
+      }
+    }
     (row.rounds ?? []).forEach((round, r) => {
       const decided = new Set();
       for (const decision of round) {
