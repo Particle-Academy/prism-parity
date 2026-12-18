@@ -17,9 +17,14 @@ import { isDeepStrictEqual } from 'node:util';
 //   never runs; any other text has no ruling here and fails until one is added;
 // - a refused call's raw argument text is stored nowhere: every provider item
 //   naming the call (by its id or its result id) carries "]" in every argument
-//   field (an item, in any row, names the call by id, call_id, tool_use_id or
-//   tool_call_id), and no stored string or object key contains the raw text,
-//   or any eight characters of it in a row;
+//   field (an item, in any row, names the call when any string value in it
+//   outside its argument fields is one of the call's identities), and no
+//   stored string or object key contains the raw text, or any eight characters
+//   of it in a row (a raw text under three characters is covered by the
+//   sealing check alone);
+// - a model_call row stores exactly one call and one item; a written step's
+//   calls are matched to the stored ones by id, and argument text written as
+//   a string is ruled like a model's;
 // - every language has a recorded value for these rows: a null slot is not
 //   recorded, and fails rather than skipping the checks.
 const SEALED = ']';
@@ -27,7 +32,6 @@ const LANGUAGES = ['php', 'ts', 'py'];
 const ARGUMENT_FIELDS = ['arguments', 'input'];
 const REFUSED_TEXTS = new Set([' ', '""', '[1]']);
 const EMPTY_TEXTS = new Set(['', 'null', '[]', '{}', '0']);
-const LINKS = ['id', 'call_id', 'tool_use_id', 'tool_call_id'];
 const FRAGMENT = 8;
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -82,10 +86,32 @@ function leakFailures(where, callId, rawTexts, rows) {
   return failures;
 }
 
+// An item names a call when any string value in it, at any depth and outside its argument fields, is one of the call's
+// identities (an id, call_id, tool_use_id or tool_call_id, or a nested or differently named link alike).
+function linkValues(item) {
+  const fields = new Set(ARGUMENT_FIELDS);
+  const out = [];
+  for (const [key, value] of Object.entries(item)) {
+    if (fields.has(key)) continue;
+    if (key === 'function' && isObject(value)) { for (const [inner, innerValue] of Object.entries(value)) if (inner !== 'arguments') valueStrings(innerValue, out); continue; }
+    valueStrings(value, out);
+  }
+  return out;
+}
+
+function valueStrings(value, out = []) {
+  if (typeof value === 'string') out.push(value);
+  else if (Array.isArray(value)) for (const item of value) valueStrings(item, out);
+  else if (isObject(value)) for (const item of Object.values(value)) valueStrings(item, out);
+  return out;
+}
+
+const namesCall = (identities) => (item) => linkValues(item).some((value) => identities.has(value));
+
 // Every provider item naming a refused call carries "]" in every argument field.
 function sealedItemFailures(where, callId, identities, rows) {
   const failures = [];
-  const named = (item) => LINKS.some((link) => typeof item[link] === 'string' && identities.has(item[link]));
+  const named = namesCall(identities);
   for (const row of (Array.isArray(rows) ? rows : []).filter(isObject)) {
     for (const item of providerItems(row).filter(named)) {
       for (const [field, value] of argumentFields(item)) {
@@ -101,6 +127,7 @@ function modelCallFailures(where, input, rows) {
   const [stored, decision] = Array.isArray(rows) ? rows : [];
   const call = stored?.tool_calls?.[0];
   if (!isObject(call) || !isObject(decision)) return [`${where}: a model_call row is the stored assistant row then core's decision`];
+  if (stored.tool_calls.length !== 1 || providerItems(stored).length !== 1 || rows.length !== 2) failures.push(`${where}: a model_call row stores exactly one call and one provider item, then core's decision`);
   const ruled = ruledVerdict(input.arguments);
   if (ruled === undefined) return [`${where}: no ruling is pinned for the raw argument text ${JSON.stringify(input.arguments)}; add one to tools/thread-rows/contract.mjs`];
   const item = providerItems(stored)[0];
@@ -126,16 +153,26 @@ function modelCallFailures(where, input, rows) {
 function sealFailures(where, input, rows) {
   const failures = [];
   const stored = (Array.isArray(rows) ? rows : []).filter((row) => isObject(row) && row.type === 'assistant');
+  const storedCalls = stored.flatMap((row) => row.tool_calls ?? []);
+  const inputCalls = input.tool_calls ?? [];
   const inputItems = providerItems(input);
-  for (const [index, inputCall] of (input.tool_calls ?? []).entries()) {
+  if (storedCalls.length !== inputCalls.length) failures.push(`${where}: the stored step holds ${storedCalls.length} call(s) for ${inputCalls.length} written`);
+  for (const inputCall of inputCalls) {
     const raw = inputCall?.arguments;
-    const storedCall = stored.flatMap((row) => row.tool_calls ?? [])[index];
-    if (notJsonAtAll(raw) && !refused(storedCall)) {
-      failures.push(`${where}: call ${JSON.stringify(inputCall.id)} has argument text that is not JSON, so it is stored "]" with arguments_malformed (stored ${JSON.stringify(storedCall?.arguments)})`);
+    const matching = storedCalls.filter((call) => call?.id === inputCall?.id);
+    if (matching.length !== 1) { failures.push(`${where}: call ${JSON.stringify(inputCall?.id)} is stored ${matching.length} time(s), not once`); continue; }
+    const [storedCall] = matching;
+    // Argument text written as a string is ruled like a model's: refused texts are stored "]" and flagged, accepted ones
+    // as the object they run with; a text no ruling covers fails until one is added.
+    if (typeof raw === 'string') {
+      const ruled = ruledVerdict(raw);
+      if (ruled === undefined) failures.push(`${where}: no ruling is pinned for the raw argument text ${JSON.stringify(raw)} of call ${JSON.stringify(inputCall.id)}; add one to tools/thread-rows/contract.mjs`);
+      else if (!ruled.runs && !refused(storedCall)) failures.push(`${where}: call ${JSON.stringify(inputCall.id)} has argument text ${JSON.stringify(raw)} that is refused, so it is stored "]" with arguments_malformed (stored ${JSON.stringify(storedCall?.arguments)})`);
+      else if (ruled.runs && !isDeepStrictEqual(storedCall?.arguments, ruled.with)) failures.push(`${where}: call ${JSON.stringify(inputCall.id)} is stored as the object it runs with, ${JSON.stringify(ruled.with)} (stored ${JSON.stringify(storedCall?.arguments)})`);
     }
     if (!refused(storedCall)) continue;
     const identities = new Set([inputCall.id, inputCall.result_id].filter((value) => typeof value === 'string' && value !== ''));
-    const named = (item) => LINKS.some((link) => typeof item[link] === 'string' && identities.has(item[link]));
+    const named = namesCall(identities);
     // The raw text the provider sent for this call, in the call and in every item naming it.
     const rawTexts = new Set([raw, ...inputItems.filter(named).flatMap((item) => argumentFields(item).flatMap(([, value]) => strings(value)))]);
     failures.push(...sealedItemFailures(where, inputCall.id, identities, rows));

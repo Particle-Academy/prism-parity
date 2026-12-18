@@ -156,7 +156,8 @@ export function approvalPairingFailures(document) {
       if (Array.isArray(ran) && !isDeepStrictEqual(ran, [...ran].sort((a, b) => a - b))) failures.push(`${row.id}: ${label}.ran is not sorted`);
     }
   }
-  // The deny-only and denial rows cannot quietly leave the corpus: each such kind is present.
+  // The deny-only and denial rows cannot quietly leave the corpus, or be relabelled out of their pins: each such kind
+  // is present.
   const kinds = new Set((document.cases ?? []).map((row) => row.supersede));
   for (const kind of [...UNSUPPLIED.keys(), ...DENIED_BEFORE_RUN]) if (!kinds.has(kind)) failures.push(`the corpus has no ${kind} row: the host-step and denial rows are required`);
   return [...failures, ...authoredColumnFailures(document)];

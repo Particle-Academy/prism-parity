@@ -83,6 +83,8 @@ for (const [name, mutate, pattern] of [
   ['an unsupplied-at-park row issuing a different number of approvals', (document) => { unsuppliedRow(document).expected.approvals = 2; }, /an unsupplied-at-park row issues one approval per call \(approvals 2\)/],
   ['a new-message host-step row with a refused resume', (document) => { document.cases.find((entry) => entry.supersede === 'unsupplied_at_park_new_message').expected.resume_refusals = ['offer_probe_required']; }, /apr-0034: only a row that resumes a host step records resume_refusals/],
   ['a row with no rounds expecting a round refusal', (document) => { unsuppliedRow(document).expected.refusals = ['approval_not_pending']; }, /apr-0033: a row with no rounds has no round refusals/],
+  ['an unsupplied-at-park row relabelled out of its pin', (document) => { const row = document.cases.find((entry) => entry.supersede === 'unsupplied_at_park_resume'); row.supersede = 'altered_copy_after_approval'; }, /the corpus has no unsupplied_at_park_resume row/],
+  ['a corpus with no denial-in-the-window row', (document) => { document.cases = document.cases.filter((entry) => entry.supersede !== 'denied_in_window'); }, /the corpus has no denied_in_window row/],
 ]) test(`harness-approval-pairing contract rejects ${name}`, () => {
   const document = fixture(); mutate(document); assert.match(approvalPairingFailures(document).join('\n'), pattern);
 });
