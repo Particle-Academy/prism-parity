@@ -52,7 +52,7 @@
       "id": "mfh-0002",
       "title": "quote in the tool name",
       "since": "0.1.52",
-      "notes": "Hostile: the tool name is chosen by the remote server. An unescaped quote ends the attribute and lets the rest of the name be read as header syntax.",
+      "notes": "Hostile: the tool name is chosen by the remote server. A quote in it is escaped, so the attribute holds the whole name and nothing in it is read as header syntax.",
       "given": {
         "kind": "header",
         "server": [
@@ -92,7 +92,7 @@
       "id": "mfh-0003",
       "title": "forged id attribute",
       "since": "0.1.52",
-      "notes": "Attacker-chosen name that adds a second id to the header. A parser that reads the first id, as a hand-written one may, would trust a nonce the server chose.",
+      "notes": "Attacker-chosen name that looks like an id attribute. It stays text inside the name attribute, and the header carries exactly one id, the one the client chose.",
       "given": {
         "kind": "header",
         "server": [
@@ -152,7 +152,7 @@
       "id": "mfh-0004",
       "title": "line breaks in the tool name",
       "since": "0.1.52",
-      "notes": "Hostile: a newline, carriage return or Unicode line/paragraph separator would split the header across lines and let the server write the next line of the frame.",
+      "notes": "Hostile: a newline, carriage return or Unicode line/paragraph separator in a name is escaped, so the header is always exactly one line.",
       "given": {
         "kind": "header",
         "server": [

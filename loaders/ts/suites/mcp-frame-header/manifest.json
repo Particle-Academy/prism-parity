@@ -2,10 +2,10 @@
     "id": "mcp-frame-header",
     "title": "MCP result frame header: server-chosen values cannot change its structure",
     "kind": "security-corpus",
-    "pins": "The frame header is the line that tells the model where a tool result came from and which id closes it. Its values are chosen by the remote server. If one language stops escaping a value, a server can end an attribute, add a second id, or break the header onto another line, and every consumer that reads the header (the model, or an application parser) is told something the server chose. If the languages drift apart, the same hostile name is safe in one and not in another, and byte-level comparisons of frames stop meaning anything.",
+    "pins": "The frame header is the line that tells the model where a tool result came from and which id closes it. Its values are chosen by the remote server. Every value is escaped by one rule, so a server-chosen value never ends an attribute, adds an id, or starts a new line, and every consumer that reads the header (the model, or an application parser) reads only what the client wrote. The rule is the same in all three languages, so the same name gives the same header everywhere and byte-level comparisons of frames keep their meaning.",
     "scope": "The header line ResultGuard writes, for success and isError results, with framing on. The body is deliberately not escaped (the per-call nonce is what stops a result closing its frame early; decision 0014). Invisible bidi controls are pinned as NOT escaped. The ToolCallFailed text PHP puts before the frame names the tool through Legible::name and is outside this suite.",
     "construction": "PHP runs a real RemoteTool and ResultGuard with only the protocol reply substituted. TS and Python run their real Client listTools and callTool over an injected transport. Names are given as code point lists so a lone surrogate can be stated; PHP receives a surrogate as its three-byte encoding, the only form in which it can reach PHP (its JSON decoder refuses one on the wire, so in PHP it can only come from application configuration). A high surrogate written directly before a low one is refused by the contract, because it is one character in TS and Python and two in PHP. One normalisation is applied to all three raw outputs: cut to the opening tag, take the header line, replace its own trailing id with NONCE, and require exactly one frame closed by that id. Predictions were written from the rule before any implementation was run.",
-    "findings": "All 13 rows agree with the predictions in all three languages after G-443. Before it, measured against prism-mcp 0.3.0 (79e3c2b), npm 0.4.0 and PyPI 0.3.0 sources: PHP was wrong on 10 of 13 rows, with no escaping at all (a quote, a forged id, the closing delimiter and a newline all changed the header's structure, and an app-chosen surrogate produced malformed UTF-8), and TS and Python were wrong on the same 5 rows (newline, controls, boundaries, lone surrogates, and the server name), and wrote the single quote differently from each other. Agreement here says the three apply one rule; it does not say the rule is sufficient, which is why the bidi and body rows state what is deliberately left alone.",
+    "findings": "All 13 rows agree with the predictions written from the rule, in all three languages. Agreement here says the three apply one rule; it does not say the rule is sufficient, which is why the bidi and body rows state what is deliberately left alone.",
     "pattern_doc": "docs/decisions/0014-consuming-untrusted-mcp-tools.md",
     "reference": "php",
     "comparison": {
@@ -13,7 +13,7 @@
     },
     "discrimination": {
         "status": "probed",
-        "note": "Each package's new tests fail against its unfixed source (PHP 8 of 10, TS 4 of 9, Python 4 of 9; the rest are controls or behaviour that package already had). Against the unfixed sources this corpus reports PHP wrong on 10 rows and each port on 5."
+        "note": "Each package's tests for this rule fail when its escaping is removed, and this corpus then reports the affected rows as differing from their predictions."
     },
     "implementations": {
         "php": {
