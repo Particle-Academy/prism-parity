@@ -495,10 +495,11 @@ function keptInPlaceFailures(where, input, text) {
   try { rows = exactParse(text); } catch { return []; }
   const failures = [];
   if (!Array.isArray(rows) || rows.length !== 1) failures.push(`${where}: a sealing row stores exactly the one assistant row written (stored ${Array.isArray(rows) ? rows.length : 'none'})`);
+  if (!isObject(rows?.[0]) || rows[0].type !== 'assistant') failures.push(`${where}: the row stored is the assistant row written (stored ${exactStringify(rows?.[0])?.slice(0, 80)})`);
   const stored = (Array.isArray(rows) ? rows : []).find((row) => isObject(row) && row.type === 'assistant');
   if (isObject(stored)) {
     if (!isDeepStrictEqual(Object.keys(stored).sort(), [...STORED_ROW_KEYS].sort())) failures.push(`${where}: the stored row has a stored assistant row's keys only (${JSON.stringify(Object.keys(stored))})`);
-    if (stored.content !== input.content) failures.push(`${where}: the stored row's content is the content written`);
+    if (stored.content !== (input.content ?? '')) failures.push(`${where}: the stored row's content is the content written`);
     failures.push(...approvalRequestFailures(where, input, stored));
     const writtenKeys = Object.keys(input.additional_content ?? {});
     // Kept as an object; an empty one may be stored as an empty list, as PHP encodes it.
@@ -572,6 +573,8 @@ export function threadRowsFailures(text) {
   let document;
   let exactCases;
   try { document = JSON.parse(text); exactCases = exactParse(text).cases; } catch { return ['the case file is not JSON']; }
+  // A key named twice is read as its last value here and may be read as its first elsewhere: no ruling.
+  if (hasDuplicateKeys(text)) return ['the case file names a key twice in one object'];
   const failures = [];
   const byId = new Map((document.cases ?? []).map((row) => [row.id, row]));
   for (const [id, pin] of PINNED) {
@@ -581,6 +584,7 @@ export function threadRowsFailures(text) {
       if (!isDeepStrictEqual(row.place, pin.place)) failures.push(`${id}: a pinned place row's rows are pinned in tools/thread-rows/contract.mjs and differ`);
       for (const language of LANGUAGES) {
         failures.push(...sentOnceFailures(`${id}/${language}`, row.place, row.rows?.[language]));
+        if (typeof row.rows?.[language] === 'string' && hasDuplicateKeys(row.rows[language])) failures.push(`${id}/${language}: the recorded rows name a key twice in one object`);
         let sent;
         try { sent = exactParse(row.rows?.[language]); } catch { sent = undefined; }
         if (!isDeepStrictEqual(sent, pin.sent)) failures.push(`${id}/${language}: the rows sent are pinned in tools/thread-rows/contract.mjs and differ`);
@@ -609,6 +613,8 @@ export function threadRowsFailures(text) {
       }
       let rows;
       try { rows = exactParse(text); } catch { failures.push(`${row.id}/${language}: the recorded rows are not JSON`); continue; }
+      // A key named twice is read here as its last value, and may be read elsewhere as its first.
+      if (hasDuplicateKeys(text)) { failures.push(`${row.id}/${language}: the recorded rows name a key twice in one object`); continue; }
       const where = `${row.id}/${language}`;
       failures.push(...(input.write === 'model_call' ? modelCallFailures(where, input, rows) : sealFailures(where, input, rows)));
       // Every assistant row written, sealing or not, is stored as written: each item kept in place.
