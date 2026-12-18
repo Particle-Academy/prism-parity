@@ -61,7 +61,8 @@ export function approvalPairingFailures(document) {
     }
     // 0.10.0: such a step can only be denied, so an approval may be refused before it is recorded
     // (`offer_probe_required`) and the call then has no answer at all. Either way nothing runs: each call is answered
-    // with this text, or with none, and none only when a batch of decisions was refused with that code.
+    // with this text, or with none, and none only when a batch of decisions was refused with that code and the row's
+    // resume was refused too (a new message always replaces the step and answers its calls).
     if (unsupplied !== undefined) {
       const calls = (row.calls ?? []).length;
       const expected = row.expected ?? {};
@@ -71,6 +72,7 @@ export function approvalPairingFailures(document) {
       // approval the row records is refused, nothing of it is recorded, and a resume with the call still undecided is
       // refused too. Pinned here so an expectation cannot quietly return to "approval accepted".
       if (!probeRefused) failures.push(`${row.id}: a host step can only be denied, so the row expects its approval refused with offer_probe_required (decision_refusals)`);
+      else if (!isDeepStrictEqual(expected.decision_refusals, ['offer_probe_required'])) failures.push(`${row.id}: the row records one batch of decisions, refused with offer_probe_required and nothing else (decision_refusals ${JSON.stringify(expected.decision_refusals)})`);
       if (!Array.isArray(expected.decided) || expected.decided.length !== calls || expected.decided.some((decision) => decision !== null)) {
         failures.push(`${row.id}: a host step can only be denied, so the row expects no decision recorded for any call (decided all null)`);
       }
@@ -87,8 +89,9 @@ export function approvalPairingFailures(document) {
         const answers = expected[column];
         if (!Array.isArray(answers) || answers.length !== calls || answers.some((answer) => answer !== unsupplied && answer !== null)) {
           failures.push(`${row.id}: an unsupplied-at-park row expects each call's ${what} answer to be ${JSON.stringify(unsupplied)} or none`);
-        } else if (answers.includes(null) && !probeRefused) {
-          failures.push(`${row.id}: an unsupplied-at-park row leaves a call unanswered only when its decisions were refused with offer_probe_required (${column})`);
+        } else if (answers.includes(null) && !(probeRefused && row.supersede.endsWith('_resume'))) {
+          // A new message always replaces the step, so its calls are answered; only a refused resume leaves them open.
+          failures.push(`${row.id}: an unsupplied-at-park row leaves a call unanswered only when its decisions were refused with offer_probe_required and its resume was refused (${column})`);
         }
       }
     }
