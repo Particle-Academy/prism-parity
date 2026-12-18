@@ -21,6 +21,10 @@ const UNSUPPLIED = new Map([
 const IN_WINDOW = new Set(['approved_in_window', 'denied_in_window']);
 const DENIED_BEFORE_RUN = new Set(['denied_in_window', 'denied_before_run']);
 const DENIED = 'User denied tool execution';
+// 0.11.0: only a decision recorded through the harness's decision path authorizes a call. An approval a host writes
+// into the thread (`approved_in_window`) is history: the call never runs and is answered with this text.
+const HOST_WRITTEN_APPROVAL = new Set(['approved_in_window']);
+const HISTORY = "Not run: this call's approval was recorded as history, not decided through the harness.";
 
 export function approvalPairingFailures(document) {
   const failures = [];
@@ -113,6 +117,15 @@ export function approvalPairingFailures(document) {
       if (!isDeepStrictEqual(outcome.decided, Array(calls).fill(false))) failures.push(`${row.id}: the denial is the decision the thread records (expected.decided ${JSON.stringify(outcome.decided)})`);
       if (!isDeepStrictEqual(outcome.outcomes, Array(calls).fill(DENIED))) failures.push(`${row.id}: each call is answered with the denial (expected.outcomes ${JSON.stringify(outcome.outcomes)})`);
     }
+    if (HOST_WRITTEN_APPROVAL.has(row.supersede)) {
+      const calls = (row.calls ?? []).length;
+      const outcome = row.expected ?? {};
+      if (calls < 1) failures.push(`${row.id}: a host-written approval row has at least one call, or it tests nothing`);
+      if (!isDeepStrictEqual(outcome.ran, [])) failures.push(`${row.id}: an approval a host writes into the thread never runs the call (expected.ran ${JSON.stringify(outcome.ran)})`);
+      if (outcome.free !== 0) failures.push(`${row.id}: nothing else runs either (expected.free ${JSON.stringify(outcome.free)})`);
+      if (!isDeepStrictEqual(outcome.decided, Array(calls).fill(false))) failures.push(`${row.id}: a host-written approval reads as a denial, not an approval (expected.decided ${JSON.stringify(outcome.decided)})`);
+      if (!isDeepStrictEqual(outcome.outcomes, Array(calls).fill(HISTORY))) failures.push(`${row.id}: each call is answered with the history text (expected.outcomes ${JSON.stringify(outcome.outcomes)})`);
+    }
     // Coherence: only a row that resumes can have its resume refused, and a row that records no rounds has no round
     // refusals.
     if (row.expected && Object.hasOwn(row.expected, 'resume_refusals') && !String(row.supersede ?? '').endsWith('_resume') && UNSUPPLIED.has(row.supersede)) failures.push(`${row.id}: only a row that resumes a host step records resume_refusals`);
@@ -170,6 +183,6 @@ export function approvalPairingFailures(document) {
   // The deny-only and denial rows cannot quietly leave the corpus, or be relabelled out of their pins: each such kind
   // is present.
   const kinds = new Set((document.cases ?? []).map((row) => row.supersede));
-  for (const kind of [...UNSUPPLIED.keys(), ...DENIED_BEFORE_RUN]) if (!kinds.has(kind)) failures.push(`the corpus has no ${kind} row: the host-step and denial rows are required`);
+  for (const kind of [...UNSUPPLIED.keys(), ...DENIED_BEFORE_RUN, ...HOST_WRITTEN_APPROVAL]) if (!kinds.has(kind)) failures.push(`the corpus has no ${kind} row: the host-step and denial rows are required`);
   return [...failures, ...authoredColumnFailures(document)];
 }
