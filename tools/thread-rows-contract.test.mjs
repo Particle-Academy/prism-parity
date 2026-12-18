@@ -417,7 +417,6 @@ test('an item carrying a ruled object may encode it in its own key order, compac
 for (const [name, written, kept] of [
   ['an integer beyond 2^53 rounded', '{"a":1,"a":9007199254740993}', '{"a":9007199254740992}'],
   ['a long integer rounded', '{"a":1,"a":12345678901234567891}', '{"a":12345678901234567000}'],
-  ['a number with more digits than a double keeps', '{"a":1,"a":0.10000000000000001}', '{"a":0.1}'],
 ]) {
   test(`an item carrying a ruled object keeps its numbers at their exact values: not ${name}`, () => {
     const calls = [{ id: 'fc_d', name: 'clock', arguments: written, result_id: 'call_d' }];
@@ -449,3 +448,42 @@ test('an object written in the case file with an integer beyond 2^53 has no ruli
   const rowCalls = [{ ...calls[0], reasoning_id: null, reasoning_summary: null }];
   assert.match(sealingRow(fixture(), { calls, rowCalls }).join('\n'), /with an integer beyond 2\^53/);
 });
+
+for (const [name, extra, storedExtra] of [
+  ['a value', { meta: {} }, { meta: 'NUM:1e400' }],
+  ['a nested value', { meta: { inner: {} } }, { meta: { inner: 'NUM:9007199254740993' } }],
+  ['an item', { list: [{}] }, { list: ['NUM:1e999'] }],
+]) {
+  test(`an empty object written is not kept as a number no double holds: ${name}`, () => {
+    assert.deepEqual(sealingRow(fixture(), { extra }), []);
+    assert.notDeepEqual(sealingRow(fixture(), { extra, storedExtra }), []);
+  });
+}
+
+test('a call written with an id that is not text has no ruling', () => {
+  const calls = [{ id: 7, name: 'clock', arguments: '{}', result_id: 8 }];
+  const rowCalls = [{ id: 7, name: 'clock', arguments: {}, result_id: 8, reasoning_id: null, reasoning_summary: null }];
+  const failures = sealingRow(fixture(), { calls, rowCalls }).join('\n');
+  assert.match(failures, /no ruling is pinned for a call written with id 7/);
+  assert.match(failures, /no ruling is pinned for a call written with result_id 8/);
+});
+
+test('-0 written in the case file is read as 0, as the rows are', () => {
+  const calls = [{ id: 'fc_o', name: 'clock', arguments: { a: -0 }, result_id: 'call_o', reasoning_summary: [-0] }];
+  for (const kept of ['0', '-0']) {
+    const rowCalls = [{ id: 'fc_o', name: 'clock', arguments: `NUM:{"a":${kept}}`, result_id: 'call_o', reasoning_id: null, reasoning_summary: `NUM:[${kept}]` }];
+    assert.deepEqual(sealingRow(fixture(), { calls, rowCalls }), []);
+  }
+});
+
+test('an integer beyond 2^53 anywhere in a case input has no ruling', () => {
+  assert.match(sealingRow(fixture(), { extra: { meta: { n: 9007199254740993 } } }).join('\n'), /with an integer beyond 2\^53/);
+});
+
+for (const text of ['{"a":1e-400}', '{"a":0.10000000000000001}', '{"a":2.5e-324}']) {
+  test(`a text holding a number no language reads as written has no ruling: ${text}`, () => {
+    const calls = [{ id: 'fc_u', name: 'clock', arguments: text, result_id: 'call_u' }];
+    const rowCalls = [{ id: 'fc_u', name: 'clock', arguments: { a: 0 }, result_id: 'call_u', reasoning_id: null, reasoning_summary: null }];
+    assert.match(sealingRow(fixture(), { calls, rowCalls }).join('\n'), /no ruling is pinned for the raw argument text/);
+  });
+}

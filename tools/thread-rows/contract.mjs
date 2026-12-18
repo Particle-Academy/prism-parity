@@ -97,7 +97,9 @@ const PINNED = new Map([
   ['thr-0069', { sealing: true, input: { write: 'assistant', content: '', tool_calls: [{ id: 'c1', name: 'clock', arguments: RAW, result_id: 'r1' }], additional_content: { content_blocks: [{ type: 'tool_use', id: 'r1', name: 'clock', input: { q: 'RAW-TEXT crossed' } }] }, approval_requests: [] } }],
 ]);
 
-const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const EXACT = Symbol('exact number');
+// A plain object: not a list, and not the marker exactParse reads an inexact number as.
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value) && !Object.hasOwn(value, EXACT);
 const refused = (call) => call?.arguments === SEALED && call?.arguments_malformed === true;
 
 function notJsonAtAll(text) {
@@ -147,7 +149,6 @@ function deepItems(row) {
 // JSON read with every number at its exact value: a number a double holds exactly (its shortest form names the same
 // decimal) stays a number, -0 read as 0; any other (beyond 2^53, past the float range, more digits than a double keeps)
 // is read as a marker of its exact decimal, so two texts read alike only when their numbers are the same values.
-const EXACT = Symbol('exact number');
 function exactDecimal(source) {
   const match = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(source);
   if (match === null) return source;
@@ -162,18 +163,30 @@ function exactValue(source) {
   if (Number.isFinite(number) && exactDecimal(String(number)) === exactDecimal(source)) return number === 0 ? 0 : number;
   return Object.freeze({ [EXACT]: exactDecimal(source) });
 }
-const exactParse = (text) => JSON.parse(text, (key, value, context) => (typeof value === 'number' ? exactValue(context?.source ?? String(value)) : value));
+const exactParse = (text) => JSON.parse(text, (key, value, context) => {
+  if (typeof value !== 'number') return value;
+  if (typeof context?.source !== 'string') throw new Error('this runtime does not give JSON.parse a number\'s source text, which the thread-rows contract needs');
+  return exactValue(context.source);
+});
 // JSON text for a value read by exactParse, each marker written as its exact decimal.
 function exactStringify(value) {
-  if (isObject(value) && Object.hasOwn(value, EXACT)) return value[EXACT];
+  if (value !== null && typeof value === 'object' && Object.hasOwn(value, EXACT)) return value[EXACT];
   if (Array.isArray(value)) return `[${value.map(exactStringify).join(',')}]`;
   if (isObject(value)) return `{${Object.entries(value).map(([key, inner]) => `${JSON.stringify(key)}:${exactStringify(inner)}`).join(',')}}`;
   return JSON.stringify(value);
 }
-// Whether JSON text holds a number past the float range, which no language reads as written.
-function hasNonFiniteNumber(text) {
+// Whether JSON text holds a number no language reads as written: past the float range, or a fraction (or exponent form)
+// a double does not hold exactly. An integer beyond 2^53 is read exactly by some languages and is not one of these.
+function hasUnreadableNumber(text) {
   let found = false;
-  try { JSON.parse(text, (key, value) => { if (typeof value === 'number' && !Number.isFinite(value)) found = true; return value; }); } catch { return false; }
+  try {
+    JSON.parse(text, (key, value, context) => {
+      if (typeof value !== 'number') return value;
+      const source = context?.source ?? String(value);
+      if (!Number.isFinite(value) || (!/^-?\d+$/.test(source) && exactDecimal(String(value)) !== exactDecimal(source))) found = true;
+      return value;
+    });
+  } catch { return false; }
   return found;
 }
 // Whether a value already read (an object written in the case file) holds an integer a double cannot hold exactly: it was
@@ -187,8 +200,8 @@ function ruledVerdict(text) {
   if (REFUSED_TEXTS.has(text)) return { runs: false, with: null };
   if (EMPTY_TEXTS.has(text)) return { runs: true, with: {} };
   if (notJsonAtAll(text)) return { runs: false, with: null };
-  // A number past the float range has no ruling: no language reads it as written.
-  if (hasNonFiniteNumber(text)) return undefined;
+  // A number no language reads as written has no ruling.
+  if (hasUnreadableNumber(text)) return undefined;
   let decoded;
   try { decoded = exactParse(text); } catch { return undefined; }
   return isObject(decoded) ? { runs: true, with: decoded } : undefined;
@@ -302,16 +315,16 @@ function modelCallFailures(where, input, rows) {
   if (item?.id !== input.id || item?.call_id !== input.result_id) failures.push(`${where}: the provider item is the call written, by identity: id ${JSON.stringify(input.id)} and call_id ${JSON.stringify(input.result_id)} (item ${JSON.stringify(item?.id)} and ${JSON.stringify(item?.call_id)})`);
   if (decision.runs !== ruled.runs) failures.push(`${where}: raw argument text ${JSON.stringify(input.arguments)} is ruled to ${ruled.runs ? 'run' : 'be refused'} (runs ${JSON.stringify(decision.runs)})`);
   if (!ruled.runs) {
-    if (!refused(call)) failures.push(`${where}: a refused call is stored "]" with arguments_malformed: true (stored ${JSON.stringify(call.arguments)})`);
-    if (decision.runs_with !== null) failures.push(`${where}: a refused call runs with nothing (runs_with ${JSON.stringify(decision.runs_with)})`);
+    if (!refused(call)) failures.push(`${where}: a refused call is stored "]" with arguments_malformed: true (stored ${exactStringify(call.arguments)})`);
+    if (decision.runs_with !== null) failures.push(`${where}: a refused call runs with nothing (runs_with ${exactStringify(decision.runs_with)})`);
     if (item?.arguments !== SEALED) failures.push(`${where}: a refused call's provider item carries "]" (arguments ${JSON.stringify(item?.arguments)})`);
     const identities = new Set([input.id, input.result_id].filter((value) => typeof value === 'string' && value !== ''));
     failures.push(...sealedItemFailures(where, input.id, identities, rows));
     failures.push(...leakFailures(where, input.id, [input.arguments], rows));
   } else {
     if (Object.hasOwn(call, 'arguments_malformed')) failures.push(`${where}: only a call stored as "]" is flagged arguments_malformed`);
-    if (!isDeepStrictEqual(call.arguments, ruled.with)) failures.push(`${where}: an accepted call is stored as the object it runs with, ${JSON.stringify(ruled.with)} (stored ${JSON.stringify(call.arguments)})`);
-    if (!isDeepStrictEqual(decision.runs_with, ruled.with)) failures.push(`${where}: an accepted call runs with exactly what is stored, ${JSON.stringify(ruled.with)} (runs_with ${JSON.stringify(decision.runs_with)})`);
+    if (!isDeepStrictEqual(call.arguments, ruled.with)) failures.push(`${where}: an accepted call is stored as the object it runs with, ${exactStringify(ruled.with)} (stored ${exactStringify(call.arguments)})`);
+    if (!isDeepStrictEqual(decision.runs_with, ruled.with)) failures.push(`${where}: an accepted call runs with exactly what is stored, ${exactStringify(ruled.with)} (runs_with ${exactStringify(decision.runs_with)})`);
     // The item carries the text the call runs with, compared token by token as on a sealing row.
     if (!carriesRun(item?.arguments, runOf(input.arguments, ruled))) failures.push(`${where}: an accepted call's provider item carries the stored object encoded (arguments ${JSON.stringify(item?.arguments)})`);
   }
@@ -327,6 +340,10 @@ function sealFailures(where, input, rows) {
   if (storedCalls.length !== inputCalls.length) failures.push(`${where}: the stored step holds ${storedCalls.length} call(s) for ${inputCalls.length} written`);
   for (const inputCall of inputCalls) {
     const raw = inputCall?.arguments;
+    // A call is named by text ids; one written with an id of another type names no item, so it has no ruling.
+    for (const key of ['id', 'result_id']) {
+      if (inputCall?.[key] !== undefined && inputCall?.[key] !== null && (typeof inputCall[key] !== 'string' || inputCall[key] === '')) failures.push(`${where}: no ruling is pinned for a call written with ${key} ${JSON.stringify(inputCall[key])}; a call's ids are non-empty text`);
+    }
     const matching = storedCalls.filter((call) => call?.id === inputCall?.id);
     if (matching.length !== 1) { failures.push(`${where}: call ${JSON.stringify(inputCall?.id)} is stored ${matching.length} time(s), not once`); continue; }
     const [storedCall] = matching;
@@ -335,14 +352,13 @@ function sealFailures(where, input, rows) {
     if (typeof raw === 'string') {
       const ruled = ruledVerdict(raw);
       if (ruled === undefined) failures.push(`${where}: no ruling is pinned for the raw argument text ${JSON.stringify(raw)} of call ${JSON.stringify(inputCall.id)}; add one to tools/thread-rows/contract.mjs`);
-      else if (!ruled.runs && !refused(storedCall)) failures.push(`${where}: call ${JSON.stringify(inputCall.id)} has argument text ${JSON.stringify(raw)} that is refused, so it is stored "]" with arguments_malformed (stored ${JSON.stringify(storedCall?.arguments)})`);
-      else if (ruled.runs && !isDeepStrictEqual(storedCall?.arguments, ruled.with)) failures.push(`${where}: call ${JSON.stringify(inputCall.id)} is stored as the object it runs with, ${JSON.stringify(ruled.with)} (stored ${JSON.stringify(storedCall?.arguments)})`);
+      else if (!ruled.runs && !refused(storedCall)) failures.push(`${where}: call ${JSON.stringify(inputCall.id)} has argument text ${JSON.stringify(raw)} that is refused, so it is stored "]" with arguments_malformed (stored ${exactStringify(storedCall?.arguments)})`);
+      else if (ruled.runs && !isDeepStrictEqual(storedCall?.arguments, ruled.with)) failures.push(`${where}: call ${JSON.stringify(inputCall.id)} is stored as the object it runs with, ${exactStringify(ruled.with)} (stored ${exactStringify(storedCall?.arguments)})`);
     }
     // Arguments written as an object are what the call runs with, and are stored as written.
     // Arguments written as anything but text, an object or nothing have no ruling, and fail until one is added.
-    else if (isObject(raw) && hasUnsafeInteger(raw)) failures.push(`${where}: no ruling is pinned for arguments written for call ${JSON.stringify(inputCall?.id)} with an integer beyond 2^53 (the case file rounds it when read); write the arguments as text`);
     else if (raw !== undefined && raw !== null && !isObject(raw)) failures.push(`${where}: no ruling is pinned for arguments of type ${Array.isArray(raw) ? 'list' : typeof raw} written for call ${JSON.stringify(inputCall?.id)}; add one to tools/thread-rows/contract.mjs`);
-    else if (!isDeepStrictEqual(storedCall?.arguments, raw ?? {})) failures.push(`${where}: call ${JSON.stringify(inputCall?.id)} is stored with the arguments written, ${JSON.stringify(raw ?? {})} (stored ${JSON.stringify(storedCall?.arguments)})`);
+    else if (!isDeepStrictEqual(storedCall?.arguments, raw ?? {})) failures.push(`${where}: call ${JSON.stringify(inputCall?.id)} is stored with the arguments written, ${exactStringify(raw ?? {})} (stored ${exactStringify(storedCall?.arguments)})`);
     if (!isObject(storedCall)) continue;
     // Every call record, refused or accepted, keeps the tool, result id and reasoning written, and nothing else.
     const label = refused(storedCall) ? 'refused call' : 'call';
@@ -423,7 +439,8 @@ const sameArgumentText = (got, written) => typeof got === 'string' && typeof wri
 // encoded. Anything else is kept as written, argument text compared by the JSON it encodes.
 function keptAsWritten(got, written, context, sealed = false) {
   if (Array.isArray(written)) return Array.isArray(got) && got.length === written.length && written.every((entry, at) => keptAsWritten(got[at], entry, context, sealed));
-  if (!isObject(written)) return got === written;
+  // A number, marker or other value is the same value (a marker by its exact decimal, never as an object).
+  if (!isObject(written)) return isDeepStrictEqual(got, written);
   if (!isObject(got) || !isDeepStrictEqual(Object.keys(got).sort(), Object.keys(written).sort())) return false;
   const ownItem = isOwnItem(written);
   // An own item is sealed exactly when it names a refused call; inside a sealed wrapper anything else stays sealed.
@@ -471,7 +488,6 @@ function keptInPlaceFailures(where, input, text) {
   // The accepted calls of the row, each with the JSON text of the object it runs with.
   const acceptedRuns = (input.tool_calls ?? []).flatMap((call) => {
     const ids = new Set([call?.id, call?.result_id].filter((value) => typeof value === 'string' && value !== ''));
-    if (isObject(call?.arguments) && hasUnsafeInteger(call.arguments)) return [];
     if (call?.arguments === undefined || call?.arguments === null || isObject(call?.arguments)) return [{ ids, run: encodedRun(call?.arguments ?? {}) }];
     if (typeof call?.arguments !== 'string') return [];
     const ruled = ruledVerdict(call.arguments);
@@ -513,10 +529,10 @@ function sentOnceFailures(where, place, text) {
     const written = place.flatMap((row) => row.tool_calls ?? []).find((call) => call.id === id)?.arguments;
     const runsWith = typeof written === 'string' ? ruledVerdict(written)?.with : written;
     for (const call of rows.flatMap((row) => (isObject(row) && Array.isArray(row.tool_calls) ? row.tool_calls : [])).filter((entry) => entry?.id === id)) {
-      if (!isObject(call.arguments) || !isDeepStrictEqual(call.arguments, runsWith)) failures.push(`${where}: call id ${JSON.stringify(id)} is sent with the object it runs with, ${JSON.stringify(runsWith)} (sent ${JSON.stringify(call.arguments)})`);
+      if (!isObject(call.arguments) || !isDeepStrictEqual(call.arguments, runsWith)) failures.push(`${where}: call id ${JSON.stringify(id)} is sent with the object it runs with, ${exactStringify(runsWith)} (sent ${exactStringify(call.arguments)})`);
     }
     for (const result of rows.flatMap((row) => (isObject(row) && Array.isArray(row.tool_results) ? row.tool_results : [])).filter((entry) => entry?.tool_call_id === id)) {
-      if (!isDeepStrictEqual(result.args, runsWith)) failures.push(`${where}: call id ${JSON.stringify(id)}'s result carries the object the call ran with, ${JSON.stringify(runsWith)} (args ${JSON.stringify(result.args)})`);
+      if (!isDeepStrictEqual(result.args, runsWith)) failures.push(`${where}: call id ${JSON.stringify(id)}'s result carries the object the call ran with, ${exactStringify(runsWith)} (args ${JSON.stringify(result.args)})`);
     }
     if (answered !== 1) failures.push(`${where}: call id ${JSON.stringify(id)} is answered by exactly one result (answered ${answered})`);
   }
@@ -549,8 +565,11 @@ export function threadRowsFailures(document) {
     if (row.agrees !== same) failures.push(`${row.id}: agrees is ${JSON.stringify(same)} for these recordings (${JSON.stringify(row.agrees)}); a row a language did not record never agrees`);
   }
   for (const row of document.cases ?? []) {
-    const input = row.input;
-    if (!isObject(input) || (input.write !== 'model_call' && input.write !== 'assistant')) continue;
+    if (!isObject(row.input) || (row.input.write !== 'model_call' && row.input.write !== 'assistant')) continue;
+    // The case file is read with plain JSON: an integer beyond 2^53 in it was rounded when read, so what was written is no
+    // longer known; anything else is read again as the rows are (-0 as 0).
+    if (hasUnsafeInteger(row.input)) { failures.push(`${row.id}: no ruling is pinned for an input with an integer beyond 2^53 (the case file rounds it when read); write it as text`); continue; }
+    const input = exactParse(JSON.stringify(row.input));
     for (const language of LANGUAGES) {
       const text = row.rows?.[language];
       if (typeof text !== 'string') {
