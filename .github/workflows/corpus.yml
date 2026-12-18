@@ -25,6 +25,18 @@ jobs:
       - name: Cross-check coverage tests
         run: node tools/run-gate.mjs nodeTests -- node --test --test-reporter=tap scripts/cross-check-coverage.test.mjs tools/name-hazards.test.mjs tools/embedding-decoding.test.mjs
 
+      # The empty-object oracle, judged on built reports: a stored empty
+      # object read back as a list, or an empty list read back as an object,
+      # fails.
+      - name: Empty-objects oracle tests
+        run: node tools/run-gate.mjs nodeTests -- node --test --test-reporter=tap tools/harness-empty-objects/empty-objects-oracle.test.mjs
+
+      # The copied-calls oracle, judged on built reports: a call that only a
+      # host row's copy carries running, or a host row read other than as its
+      # own entries, fails.
+      - name: Copied-calls oracle tests
+        run: node tools/run-gate.mjs nodeTests -- node --test --test-reporter=tap tools/harness-copied-calls/copied-calls-oracle.test.mjs
+
       - name: Corpus guards
         run: node tools/run-gate.mjs guards -- node tools/guard-corpus.mjs
 
