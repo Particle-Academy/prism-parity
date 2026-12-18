@@ -63,10 +63,12 @@ async function runCase(entry) {
   const decisionRefusals = [];
   const resumeRefusals = [];
   const pending = rows.pendingApprovalIds(await session().thread().readerRows());
-  try {
-    await recordDecisions(session(), pending.map(approvalId => ({ approvalId, approved: true, reason: null })));
-  } catch (error) {
-    decisionRefusals.push(code(error));
+  if (pending.length > 0) {
+    try {
+      await recordDecisions(session(), pending.map(approvalId => ({ approvalId, approved: true, reason: null })));
+    } catch (error) {
+      decisionRefusals.push(code(error));
+    }
   }
   try {
     await executor.send(session(), '');

@@ -119,10 +119,12 @@ function runSkillHeldCase(array $entry): array
         $resumeRefusals = [];
         $pending = skillHeldSession()->thread()->pendingApprovalIds();
         $session = skillHeldSession();
-        try {
-            (fn () => $this->recordDecisions(array_map(fn (string $id): ToolApprovalResponse => new ToolApprovalResponse($id, true), $pending)))->call($session);
-        } catch (RunNotPermitted $refused) {
-            $decisionRefusals[] = $refused->code();
+        if ($pending !== []) {
+            try {
+                (fn () => $this->recordDecisions(array_map(fn (string $id): ToolApprovalResponse => new ToolApprovalResponse($id, true), $pending)))->call($session);
+            } catch (RunNotPermitted $refused) {
+                $decisionRefusals[] = $refused->code();
+            }
         }
         skillHeldFresh();
         try {

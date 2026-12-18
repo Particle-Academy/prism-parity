@@ -2,9 +2,9 @@
     "language": "php",
     "recorder": "tools/harness-skill-held/record-php.php",
     "repo": "particle-academy/prism-harness",
-    "sha": "79ba1af21863f11eae74bb5d45c289f08877a884",
+    "sha": "b56e2162d01d7fac483bfe3b59deb64d132ca20a",
     "dependencies": {
-        "particle-academy/prism": "46bf5bcb9bc46d533295be4081cea81e60bcdf91"
+        "particle-academy/prism": "0e25af226ddea619374061e6e6824552150f8b5f"
     },
     "rows": {
         "model-call-before-read": {
