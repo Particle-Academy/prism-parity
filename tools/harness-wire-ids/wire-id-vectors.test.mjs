@@ -392,6 +392,7 @@ test('core: the refused vectors, and the code each is refused with', () => {
     ['core-anthropic-stored-tool-result-without-id', 'invalid_tool_call_id'],
     ['core-anthropic-appended-call-unusable-arguments', 'malformed_tool_call_arguments'],
     ['core-responses-appended-call-unusable-arguments', 'malformed_tool_call_arguments'],
+    ['core-anthropic-stored-block-holding-no-call-takes-no-result', 'duplicate_tool_call_id'],
     ...emptyId,
   ].sort());
 });
