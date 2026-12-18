@@ -241,8 +241,8 @@ const coreSent = core.filter(vector => !vector.expected.refused);
 // The calls a message answers for, in message order: its tool calls, then each
 // stored item or block that holds no call of the message. A call is keyed as its
 // results name it: by call_id on Responses, by id elsewhere. A stored block goes
-// with its call by id and arguments, never by name, and is sent as stored
-// (sent_name).
+// with its call by id and is sent as stored; one sharing a call's id with another
+// tool name or other arguments is refused, so only a refused vector carries one.
 const sameArguments = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const callsOf = (vector, message) => {
   const responses = vector.provider === 'openai-responses';
@@ -414,6 +414,12 @@ test('core: the refused vectors, and the code each is refused with', () => {
     ['core-responses-call-id-falls-back-to-id-contradiction-reversed', 'duplicate_tool_call_id'],
     ['core-responses-stored-item-without-call-id', 'invalid_tool_call_id'],
     ['core-responses-held-stored-item-without-call-id', 'invalid_tool_call_id'],
+    ['core-anthropic-stored-block-other-name', 'unreplayable_stored_content'],
+    ['core-responses-stored-item-other-name', 'unreplayable_stored_content'],
+    ['core-anthropic-stored-block-other-arguments', 'duplicate_tool_call_id'],
+    ['core-responses-stored-item-other-arguments', 'duplicate_tool_call_id'],
+    ['core-anthropic-stored-block-other-name-and-arguments', 'unreplayable_stored_content'],
+    ['core-responses-stored-item-other-name-and-arguments', 'unreplayable_stored_content'],
     ...emptyId,
   ].sort());
 });
@@ -645,7 +651,7 @@ test('core: calls missing from stored content are appended after it, renamed on 
   }
 });
 
-test('core: an empty Responses item id is no item id; a stored block without an id is refused unless it is another type; a block ties by id and arguments, not name', () => {
+test('core: an empty Responses item id is no item id; a stored block without an id is refused unless it is another type; a stored block or item sharing a call\'s id with another tool name or other arguments is refused', () => {
   const byId = id => core.find(vector => vector.id === id);
   const empty = byId('core-responses-empty-item-id-is-no-item-id');
   const sentCall = empty.expected.items.find(item => item.type === 'function_call');
@@ -661,10 +667,25 @@ test('core: an empty Responses item id is no item id; a stored block without an 
   const thinking = other.messages.find(m => m.role === 'assistant').content_blocks.find(block => block.type === 'thinking');
   assert.ok(!Object.hasOwn(thinking, 'id'), 'another block type, with no id');
   assert.ok(other.expected.messages.find(m => m.role === 'assistant').content.some(block => JSON.stringify(block) === JSON.stringify(thinking)), 'sent as stored');
-  const tie = byId('core-anthropic-stored-block-ties-by-id-and-arguments');
-  const message = tie.messages.find(m => m.role === 'assistant');
-  assert.notEqual(message.tool_calls[0].name, message.content_blocks[0].name, 'the names differ');
-  assert.deepEqual(tie.expected.messages.find(m => m.role === 'assistant').content, message.content_blocks, 'the block is the call\'s: sent as stored, nothing appended');
+  const stored = message => message.content_blocks?.[0] ?? message.output_items[0];
+  const storedArguments = entry => entry.input ?? JSON.parse(entry.arguments);
+  for (const [suffix, nameDiffers, argumentsDiffer, refused] of [
+    ['other-name', true, false, 'unreplayable_stored_content'],
+    ['other-arguments', false, true, 'duplicate_tool_call_id'],
+    ['other-name-and-arguments', true, true, 'unreplayable_stored_content'],
+  ]) {
+    for (const id of [`core-anthropic-stored-block-${suffix}`, `core-responses-stored-item-${suffix}`]) {
+      const vector = byId(id);
+      const message = vector.messages.find(m => m.role === 'assistant');
+      const [call, entry] = [message.tool_calls[0], stored(message)];
+      assert.equal(entry.id, call.id, `${id}: the stored entry shares the call's id`);
+      if (vector.provider === 'openai-responses') assert.equal(entry.call_id, call.call_id, `${id}: and its call_id`);
+      assert.equal(entry.name !== call.name, nameDiffers, `${id}: tool name`);
+      assert.equal(JSON.stringify(storedArguments(entry)) !== JSON.stringify(call.arguments), argumentsDiffer, `${id}: arguments`);
+      assert.ok(vector.messages.some(m => m.role === 'tool_results' && m.results.some(result => result.id === call.id)), `${id}: answered`);
+      assert.deepEqual(vector.expected, { refused }, id);
+    }
+  }
   const byCallId = byId('core-responses-result-pairs-by-call-id');
   const lastResult = byCallId.messages.at(-1).results[0];
   assert.ok(!byCallId.messages.some(m => m.role === 'assistant' && m.tool_calls.some(call => call.id === lastResult.id)), 'the result\'s item id names no call');
