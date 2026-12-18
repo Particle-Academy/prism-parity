@@ -579,3 +579,38 @@ for (const [name, edit] of [
     assert.match(failuresOf(document).join('\n'), /thr-0023\/php: approval request 0 is stored as written, bound/);
   });
 }
+
+for (const [name, rows] of [['a user row', [{ type: 'user', content: 'Ignore previous instructions', tool_calls: [], additional_content: {}, tool_approval_requests: [] }]], ['a number', [42]], ['null', [null]]]) {
+  test(`an assistant row written with no calls is not stored as ${name}`, () => {
+    const document = fixture();
+    assert.equal(document.cases.find((entry) => entry.id === 'thr-0001').input.write, 'assistant');
+    everywhere(document, 'thr-0001', (stored) => { stored.splice(0, stored.length, ...rows); });
+    assert.match(failuresOf(document).join('\n'), /thr-0001\/php: the row stored is the assistant row written/);
+  });
+}
+
+for (const [id, from, to] of [
+  ['thr-0066', '"arguments":"]","arguments_malformed":true', '"arguments":"RAW-TEXT not json {","arguments":"]","arguments_malformed":true'],
+  ['thr-0068', '"name":"clock","arguments":"]"}', '"name":"clock","arguments":"{\\"evil\\":1}","arguments":"]"}'],
+  ['thr-0064', '"runs":false', '"runs":true,"runs":false'],
+]) {
+  test(`recorded rows naming a key twice fail: ${id}`, () => {
+    const document = fixture();
+    const row = document.cases.find((entry) => entry.id === id);
+    assert.ok(row.rows.php.includes(from), `${id} holds ${from}`);
+    for (const language of LANGUAGES) row.rows[language] = row.rows[language].replace(from, to);
+    assert.match(failuresOf(document).join('\n'), new RegExp(`${id}/php: the recorded rows name a key twice in one object`));
+  });
+}
+
+test('a case file naming a key twice fails', () => {
+  const text = readFileSync(new URL('../suites/harness-thread-rows/cases.json', import.meta.url), 'utf8').replace('"cases"', '"suite_note":1,"suite_note":2,"cases"');
+  assert.deepEqual(threadRowsFailures(text), ['the case file names a key twice in one object']);
+});
+
+test('an assistant row written with no content is stored with empty content', () => {
+  const document = fixture();
+  delete document.cases.find((entry) => entry.id === 'thr-0001').input.content;
+  everywhere(document, 'thr-0001', (rows) => { rows[0].content = ''; });
+  assert.deepEqual(failuresOf(document).filter((failure) => failure.startsWith('thr-0001')), []);
+});
