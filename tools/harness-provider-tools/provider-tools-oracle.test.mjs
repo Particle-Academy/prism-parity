@@ -74,7 +74,7 @@ test('an undeclared, near-miss or malformed override is refused before anything 
 });
 
 test('the echoed name is capped and escaped exactly', () => {
-  failsWith(report => { report.echoed_name.newline.message = report.echoed_name.newline.message.replace('\\u000a', '\n'); }, /py\/echoed_name\/newline: the echoed name must be capped and escaped exactly/);
+  failsWith(report => { report.echoed_name.newline.message = report.echoed_name.newline.message.replaceAll('\\u000a', '\n'); }, /py\/echoed_name\/newline: the echoed name must be capped and escaped exactly/);
   failsWith(report => { report.echoed_name['ten-kilobytes'].message = report.echoed_name['ten-kilobytes'].message.replace('[', '[a'); }, /py\/echoed_name\/ten-kilobytes/);
   failsWith(report => { delete report.echoed_name['bidi-override']; }, /py\/echoed_name\/bidi-override: no report/);
 });
