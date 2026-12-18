@@ -244,11 +244,13 @@ const coreSent = core.filter(vector => !vector.expected.refused);
 // with its call by id and is sent as stored; one sharing a call's id with another
 // tool name or other arguments is refused, so only a refused vector carries one.
 const sameArguments = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// Unusable arguments (a string that is not a JSON object) go out empty.
+const wireArguments = value => (typeof value === 'string' ? {} : value);
 const callsOf = (vector, message) => {
   const responses = vector.provider === 'openai-responses';
   const calls = message.tool_calls.map(call => {
     const block = (message.content_blocks ?? []).find(entry => entry.type === 'tool_use' && entry.id === call.id && sameArguments(entry.input, call.arguments));
-    return { key: responses ? (call.call_id ?? call.id) : call.id, call_id: call.call_id, id: call.id, name: call.name, sent_name: block?.name ?? call.name, arguments: call.arguments };
+    return { key: responses ? (call.call_id ?? call.id) : call.id, call_id: call.call_id, id: call.id, name: call.name, sent_name: block?.name ?? call.name, arguments: wireArguments(call.arguments) };
   });
   for (const item of message.output_items ?? []) {
     if (item.type === 'function_call' && !message.tool_calls.some(call => call.call_id === item.call_id)) calls.push({ key: item.call_id, call_id: item.call_id, id: item.id, name: item.name, sent_name: item.name, arguments: JSON.parse(item.arguments) });
@@ -390,8 +392,14 @@ test('core: the refused vectors, and the code each is refused with', () => {
     ['core-anthropic-result-block-of-other-kind', 'duplicate_tool_call_id'],
     ['core-anthropic-stored-tool-use-without-id', 'invalid_tool_call_id'],
     ['core-anthropic-stored-tool-result-without-id', 'invalid_tool_call_id'],
-    ['core-anthropic-appended-call-unusable-arguments', 'malformed_tool_call_arguments'],
-    ['core-responses-appended-call-unusable-arguments', 'malformed_tool_call_arguments'],
+    ['core-anthropic-unusable-arguments-unanswered', 'malformed_tool_call_arguments'],
+    ['core-responses-unusable-arguments-unanswered', 'malformed_tool_call_arguments'],
+    ['core-anthropic-unusable-arguments-claimed-same-name-other-arguments', 'malformed_tool_call_arguments'],
+    ['core-responses-unusable-arguments-claimed-same-name-other-arguments', 'malformed_tool_call_arguments'],
+    ['core-anthropic-unusable-arguments-claimed-other-name', 'malformed_tool_call_arguments'],
+    ['core-responses-unusable-arguments-claimed-other-name', 'malformed_tool_call_arguments'],
+    ['core-anthropic-unusable-arguments-claimed-same-name-other-unreadable-text', 'malformed_tool_call_arguments'],
+    ['core-responses-unusable-arguments-claimed-same-name-other-unreadable-text', 'malformed_tool_call_arguments'],
     ['core-anthropic-stored-block-holding-no-call-takes-no-result', 'duplicate_tool_call_id'],
     ['core-repeated-id-across-steps-contradiction-anthropic', 'duplicate_tool_call_id'],
     ['core-repeated-id-across-steps-contradiction-openai-chat', 'duplicate_tool_call_id'],
@@ -631,7 +639,7 @@ test('core minted ids: each vector is a response with a missing and an empty too
   assert.doesNotMatch(`openai_${'I'.repeat(26)}`, new RegExp(patterns['openai-chat']), 'Crockford base 32 only');
 });
 
-test('core: calls missing from stored content are appended after it, renamed on a collision, refused with unusable arguments', () => {
+test('core: calls missing from stored content are appended after it, renamed on a collision, sent with empty arguments when unusable and answered', () => {
   const byId = id => core.find(vector => vector.id === id);
   const plain = byId('core-anthropic-call-missing-from-blocks-appended');
   const assistant = vector => vector.expected.messages.find(m => m.role === 'assistant').content;
@@ -641,13 +649,36 @@ test('core: calls missing from stored content are appended after it, renamed on 
   const renamed = byId('core-anthropic-call-missing-from-blocks-renamed');
   assert.deepEqual(assistant(renamed).slice(0, stored(renamed).length), stored(renamed), 'the stored block keeps its id');
   assert.deepEqual(assistant(renamed).slice(stored(renamed).length).map(block => [block.id, block.input]), [['toolu_x_1', { q: 'y' }]], 'the appended call takes the next free id');
-  for (const id of ['core-anthropic-appended-call-unusable-arguments', 'core-responses-appended-call-unusable-arguments']) {
+  const unusable = message => message.tool_calls.find(call => typeof call.arguments === 'string');
+  const claims = (vector, message, call) => vector.messages.some(m => m.role === 'assistant' && [...(m.content_blocks ?? []), ...(m.output_items ?? [])].some(entry => (entry.type === 'tool_use' && entry.id === call.id) || (entry.type === 'function_call' && entry.call_id === call.call_id)));
+  const sentArguments = (vector, call) => vector.provider === 'anthropic'
+    ? vector.expected.messages.filter(m => m.role === 'assistant').flatMap(m => m.content).find(block => block.type === 'tool_use' && block.id === call.id).input
+    : vector.expected.items.find(item => item.type === 'function_call' && item.call_id === call.call_id).arguments;
+  const unclaimedAnswered = ['core-anthropic-appended-call-unusable-arguments', 'core-responses-appended-call-unusable-arguments', ...['anthropic', 'responses'].flatMap(provider => ['answered-empty-' + (provider === 'anthropic' ? 'blocks' : 'items'), 'answered-text-only-' + (provider === 'anthropic' ? 'blocks' : 'items'), 'answered-beside-stored-call'].map(shape => `core-${provider}-unusable-arguments-${shape}`))];
+  for (const id of unclaimedAnswered) {
     const vector = byId(id);
     const message = vector.messages.find(m => m.role === 'assistant');
-    const held = call => (message.content_blocks ?? []).some(block => block.id === call.id && sameArguments(block.input, call.arguments)) || (message.output_items ?? []).some(item => item.call_id === call.call_id);
-    assert.ok(message.tool_calls.some(call => typeof call.arguments === 'string' && !held(call)), `${id}: an appended call with unusable arguments`);
-    assert.ok(vector.messages.some(m => m.role === 'tool_results'), `${id}: answered`);
-    assert.deepEqual(vector.expected, { refused: 'malformed_tool_call_arguments' }, id);
+    const call = unusable(message);
+    assert.ok(call, `${id}: a call with unusable arguments`);
+    assert.ok(!claims(vector, message, call), `${id}: no stored entry claims its id`);
+    assert.ok(vector.messages.some(m => m.role === 'tool_results' && m.results.some(result => result.id === call.id)), `${id}: answered`);
+    assert.ok(!vector.expected.refused, `${id}: sent`);
+    assert.deepEqual(sentArguments(vector, call), vector.provider === 'anthropic' ? {} : '{}', `${id}: with empty arguments`);
+    assert.ok(!JSON.stringify(vector.expected).includes(JSON.stringify(call.arguments)), `${id}: the unusable text is never sent`);
+  }
+  for (const provider of ['anthropic', 'responses']) {
+    const unanswered = byId(`core-${provider}-unusable-arguments-unanswered`);
+    const call = unusable(unanswered.messages.find(m => m.role === 'assistant'));
+    assert.ok(!unanswered.messages.some(m => m.role === 'tool_results' && m.results.some(result => result.id === call.id)), 'unanswered');
+    assert.deepEqual(unanswered.expected, { refused: 'malformed_tool_call_arguments' });
+    for (const [suffix, refused] of [['same-name-other-arguments', 'malformed_tool_call_arguments'], ['other-name', 'malformed_tool_call_arguments'], ['same-name-other-unreadable-text', 'malformed_tool_call_arguments'], ['same-name-same-text', null]]) {
+      const id = `core-${provider}-unusable-arguments-claimed-${suffix}`;
+      const vector = byId(id);
+      const message = vector.messages.find(m => m.role === 'assistant');
+      assert.ok(claims(vector, message, unusable(message)), `${id}: a stored entry claims its id`);
+      if (refused) assert.deepEqual(vector.expected, { refused }, id);
+      else assert.deepEqual(sentArguments(vector, unusable(message)), provider === 'anthropic' ? {} : '{}', `${id}: the stored entry holds it and is sent with empty arguments`);
+    }
   }
 });
 
