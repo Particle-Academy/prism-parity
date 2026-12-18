@@ -330,6 +330,13 @@ final class Driver
         try {
             self::requestBody($script);
         } catch (\Throwable $e) {
+            // A failure the reference has given a code is read by its code: the
+            // prose shim below is only for the failures it has not.
+            $code = method_exists($e, 'errorCode') ? $e->errorCode() : null;
+            if (is_string($code) && $code !== '') {
+                return $code;
+            }
+
             $message = $e->getMessage();
 
             return match (true) {

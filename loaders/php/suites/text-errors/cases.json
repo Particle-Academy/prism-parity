@@ -2600,6 +2600,561 @@
             "expect": {
                 "error_code": "no_error"
             }
+        },
+        {
+            "id": "err-0063",
+            "title": "a replayed block type that differs from a tool-result type only in case",
+            "since": "0.1.53",
+            "notes": "Whether a replayed Anthropic block is tool output, and so has the cache_control inside it stripped, must not turn on how its type is spelled: a decoder that binds type without regard to case or separators reads this block as a web_search_tool_result whose mark was never stripped. Stored content that more than one decoder reading could give is refused before anything is sent.",
+            "builder": [
+                {
+                    "call": "using",
+                    "args": [
+                        "anthropic",
+                        "claude-sonnet-5-5"
+                    ]
+                },
+                {
+                    "call": "withMessages",
+                    "args": [
+                        [
+                            {
+                                "$": "UserMessage",
+                                "content": "Search"
+                            },
+                            {
+                                "$": "AssistantMessage",
+                                "content": "found",
+                                "additionalContent": {
+                                    "content_blocks": [
+                                        {
+                                            "type": "server_tool_use",
+                                            "id": "srvtoolu_1",
+                                            "name": "web_search",
+                                            "input": {}
+                                        },
+                                        {
+                                            "type": "Web_Search_Tool_Result",
+                                            "tool_use_id": "srvtoolu_1",
+                                            "content": [
+                                                {
+                                                    "type": "text",
+                                                    "text": "result",
+                                                    "cache_control": {
+                                                        "type": "ephemeral"
+                                                    }
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            },
+                            {
+                                "$": "UserMessage",
+                                "content": "next"
+                            }
+                        ]
+                    ]
+                }
+            ],
+            "expect": {
+                "error_code": "unreplayable_stored_content"
+            },
+            "skip": {
+                "php": "The reference pinned here (particle-academy/prism 0.152.0) sends a replayed block whose type is not one plain lower-case name, and a case variant of a tool-result type goes out with the cache_control inside its tool output unstripped. The refusal lands in particle-academy/prism #213. Remove this skip when the runner's pin moves to the release carrying it."
+            }
+        },
+        {
+            "id": "err-0064",
+            "title": "a replayed block type holding a right-to-left override",
+            "since": "0.1.53",
+            "notes": "Whether a replayed Anthropic block is tool output, and so has the cache_control inside it stripped, must not turn on how its type is spelled: a decoder that binds type without regard to case or separators reads this block as a web_search_tool_result whose mark was never stripped. Stored content that more than one decoder reading could give is refused before anything is sent.",
+            "builder": [
+                {
+                    "call": "using",
+                    "args": [
+                        "anthropic",
+                        "claude-sonnet-5-5"
+                    ]
+                },
+                {
+                    "call": "withMessages",
+                    "args": [
+                        [
+                            {
+                                "$": "UserMessage",
+                                "content": "Search"
+                            },
+                            {
+                                "$": "AssistantMessage",
+                                "content": "found",
+                                "additionalContent": {
+                                    "content_blocks": [
+                                        {
+                                            "type": "server_tool_use",
+                                            "id": "srvtoolu_1",
+                                            "name": "web_search",
+                                            "input": {}
+                                        },
+                                        {
+                                            "type": "web\u202e_tool_result",
+                                            "tool_use_id": "srvtoolu_1",
+                                            "content": [
+                                                {
+                                                    "type": "text",
+                                                    "text": "result",
+                                                    "cache_control": {
+                                                        "type": "ephemeral"
+                                                    }
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            },
+                            {
+                                "$": "UserMessage",
+                                "content": "next"
+                            }
+                        ]
+                    ]
+                }
+            ],
+            "expect": {
+                "error_code": "unreplayable_stored_content"
+            },
+            "skip": {
+                "php": "The reference pinned here (particle-academy/prism 0.152.0) sends a replayed block whose type is not one plain lower-case name, and a case variant of a tool-result type goes out with the cache_control inside its tool output unstripped. The refusal lands in particle-academy/prism #213. Remove this skip when the runner's pin moves to the release carrying it."
+            }
+        },
+        {
+            "id": "err-0065",
+            "title": "a replayed block type holding a quote and a line break",
+            "since": "0.1.53",
+            "notes": "Whether a replayed Anthropic block is tool output, and so has the cache_control inside it stripped, must not turn on how its type is spelled: a decoder that binds type without regard to case or separators reads this block as a web_search_tool_result whose mark was never stripped. Stored content that more than one decoder reading could give is refused before anything is sent.",
+            "builder": [
+                {
+                    "call": "using",
+                    "args": [
+                        "anthropic",
+                        "claude-sonnet-5-5"
+                    ]
+                },
+                {
+                    "call": "withMessages",
+                    "args": [
+                        [
+                            {
+                                "$": "UserMessage",
+                                "content": "Search"
+                            },
+                            {
+                                "$": "AssistantMessage",
+                                "content": "found",
+                                "additionalContent": {
+                                    "content_blocks": [
+                                        {
+                                            "type": "server_tool_use",
+                                            "id": "srvtoolu_1",
+                                            "name": "web_search",
+                                            "input": {}
+                                        },
+                                        {
+                                            "type": "x\"\n_tool_result",
+                                            "tool_use_id": "srvtoolu_1",
+                                            "content": [
+                                                {
+                                                    "type": "text",
+                                                    "text": "result",
+                                                    "cache_control": {
+                                                        "type": "ephemeral"
+                                                    }
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            },
+                            {
+                                "$": "UserMessage",
+                                "content": "next"
+                            }
+                        ]
+                    ]
+                }
+            ],
+            "expect": {
+                "error_code": "unreplayable_stored_content"
+            },
+            "skip": {
+                "php": "The reference pinned here (particle-academy/prism 0.152.0) sends a replayed block whose type is not one plain lower-case name, and a case variant of a tool-result type goes out with the cache_control inside its tool output unstripped. The refusal lands in particle-academy/prism #213. Remove this skip when the runner's pin moves to the release carrying it."
+            }
+        },
+        {
+            "id": "err-0066",
+            "title": "a replayed block type holding a hyphen",
+            "since": "0.1.53",
+            "notes": "Whether a replayed Anthropic block is tool output, and so has the cache_control inside it stripped, must not turn on how its type is spelled: a decoder that binds type without regard to case or separators reads this block as a web_search_tool_result whose mark was never stripped. Stored content that more than one decoder reading could give is refused before anything is sent.",
+            "builder": [
+                {
+                    "call": "using",
+                    "args": [
+                        "anthropic",
+                        "claude-sonnet-5-5"
+                    ]
+                },
+                {
+                    "call": "withMessages",
+                    "args": [
+                        [
+                            {
+                                "$": "UserMessage",
+                                "content": "Search"
+                            },
+                            {
+                                "$": "AssistantMessage",
+                                "content": "found",
+                                "additionalContent": {
+                                    "content_blocks": [
+                                        {
+                                            "type": "server_tool_use",
+                                            "id": "srvtoolu_1",
+                                            "name": "web_search",
+                                            "input": {}
+                                        },
+                                        {
+                                            "type": "web-search_tool_result",
+                                            "tool_use_id": "srvtoolu_1",
+                                            "content": [
+                                                {
+                                                    "type": "text",
+                                                    "text": "result",
+                                                    "cache_control": {
+                                                        "type": "ephemeral"
+                                                    }
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            },
+                            {
+                                "$": "UserMessage",
+                                "content": "next"
+                            }
+                        ]
+                    ]
+                }
+            ],
+            "expect": {
+                "error_code": "unreplayable_stored_content"
+            },
+            "skip": {
+                "php": "The reference pinned here (particle-academy/prism 0.152.0) sends a replayed block whose type is not one plain lower-case name, and a case variant of a tool-result type goes out with the cache_control inside its tool output unstripped. The refusal lands in particle-academy/prism #213. Remove this skip when the runner's pin moves to the release carrying it."
+            }
+        },
+        {
+            "id": "err-0067",
+            "title": "a replayed block whose type is the plain tool-result name is sent",
+            "since": "0.1.53",
+            "notes": "The control for err-0063..err-0066: the plain type is replayed (its tool output's marks stripped), so the refusal is about the spelling and not about replaying a server tool result.",
+            "builder": [
+                {
+                    "call": "using",
+                    "args": [
+                        "anthropic",
+                        "claude-sonnet-5-5"
+                    ]
+                },
+                {
+                    "call": "withMessages",
+                    "args": [
+                        [
+                            {
+                                "$": "UserMessage",
+                                "content": "Search"
+                            },
+                            {
+                                "$": "AssistantMessage",
+                                "content": "found",
+                                "additionalContent": {
+                                    "content_blocks": [
+                                        {
+                                            "type": "server_tool_use",
+                                            "id": "srvtoolu_1",
+                                            "name": "web_search",
+                                            "input": {}
+                                        },
+                                        {
+                                            "type": "web_search_tool_result",
+                                            "tool_use_id": "srvtoolu_1",
+                                            "content": [
+                                                {
+                                                    "type": "text",
+                                                    "text": "result",
+                                                    "cache_control": {
+                                                        "type": "ephemeral"
+                                                    }
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            },
+                            {
+                                "$": "UserMessage",
+                                "content": "next"
+                            }
+                        ]
+                    ]
+                }
+            ],
+            "expect": {
+                "error_code": "no_error"
+            }
+        },
+        {
+            "id": "err-0068",
+            "title": "a replayed block key holding a dotless i, which a case-ignoring decoder reads as ID",
+            "since": "0.1.53",
+            "notes": "Replayed stored content follows the key rule shared by all three languages: at every position a mapper reads stored content by key, a key holding any non-ASCII code point, two keys equal once A-Z alone is lower-cased, or an ASCII key whose A-Z-lower-cased form is a structural key without being it is refused. No Unicode fold is guessed at: a decoder ignoring case as Java does reads a dotless-i key as ID.",
+            "builder": [
+                {
+                    "call": "using",
+                    "args": [
+                        "anthropic",
+                        "claude-sonnet-5-5"
+                    ]
+                },
+                {
+                    "call": "withMessages",
+                    "args": [
+                        [
+                            {
+                                "$": "UserMessage",
+                                "content": "Search"
+                            },
+                            {
+                                "$": "AssistantMessage",
+                                "content": "found",
+                                "additionalContent": {
+                                    "content_blocks": [
+                                        {
+                                            "type": "text",
+                                            "text": "result",
+                                            "\u0131d": "x"
+                                        }
+                                    ]
+                                }
+                            },
+                            {
+                                "$": "UserMessage",
+                                "content": "next"
+                            }
+                        ]
+                    ]
+                }
+            ],
+            "expect": {
+                "error_code": "unreplayable_stored_content"
+            },
+            "skip": {
+                "php": "The reference pinned here (particle-academy/prism 0.152.0) sends stored content whose keys break the shared ASCII rule. The refusal lands in particle-academy/prism #213. Remove this skip when the runner's pin moves to the release carrying it."
+            }
+        },
+        {
+            "id": "err-0069",
+            "title": "a replayed block key holding a non-ASCII letter, structural nowhere",
+            "since": "0.1.53",
+            "notes": "Replayed stored content follows the key rule shared by all three languages: at every position a mapper reads stored content by key, a key holding any non-ASCII code point, two keys equal once A-Z alone is lower-cased, or an ASCII key whose A-Z-lower-cased form is a structural key without being it is refused. No Unicode fold is guessed at: a decoder ignoring case as Java does reads a dotless-i key as ID.",
+            "builder": [
+                {
+                    "call": "using",
+                    "args": [
+                        "anthropic",
+                        "claude-sonnet-5-5"
+                    ]
+                },
+                {
+                    "call": "withMessages",
+                    "args": [
+                        [
+                            {
+                                "$": "UserMessage",
+                                "content": "Search"
+                            },
+                            {
+                                "$": "AssistantMessage",
+                                "content": "found",
+                                "additionalContent": {
+                                    "content_blocks": [
+                                        {
+                                            "type": "text",
+                                            "text": "result",
+                                            "caf\u00e9": "x"
+                                        }
+                                    ]
+                                }
+                            },
+                            {
+                                "$": "UserMessage",
+                                "content": "next"
+                            }
+                        ]
+                    ]
+                }
+            ],
+            "expect": {
+                "error_code": "unreplayable_stored_content"
+            },
+            "skip": {
+                "php": "The reference pinned here (particle-academy/prism 0.152.0) sends stored content whose keys break the shared ASCII rule. The refusal lands in particle-academy/prism #213. Remove this skip when the runner's pin moves to the release carrying it."
+            }
+        },
+        {
+            "id": "err-0070",
+            "title": "two replayed block keys equal once A-Z alone is lower-cased",
+            "since": "0.1.53",
+            "notes": "Replayed stored content follows the key rule shared by all three languages: at every position a mapper reads stored content by key, a key holding any non-ASCII code point, two keys equal once A-Z alone is lower-cased, or an ASCII key whose A-Z-lower-cased form is a structural key without being it is refused. No Unicode fold is guessed at: a decoder ignoring case as Java does reads a dotless-i key as ID.",
+            "builder": [
+                {
+                    "call": "using",
+                    "args": [
+                        "anthropic",
+                        "claude-sonnet-5-5"
+                    ]
+                },
+                {
+                    "call": "withMessages",
+                    "args": [
+                        [
+                            {
+                                "$": "UserMessage",
+                                "content": "Search"
+                            },
+                            {
+                                "$": "AssistantMessage",
+                                "content": "found",
+                                "additionalContent": {
+                                    "content_blocks": [
+                                        {
+                                            "type": "text",
+                                            "text": "result",
+                                            "Note": "a",
+                                            "note": "b"
+                                        }
+                                    ]
+                                }
+                            },
+                            {
+                                "$": "UserMessage",
+                                "content": "next"
+                            }
+                        ]
+                    ]
+                }
+            ],
+            "expect": {
+                "error_code": "unreplayable_stored_content"
+            },
+            "skip": {
+                "php": "The reference pinned here (particle-academy/prism 0.152.0) sends stored content whose keys break the shared ASCII rule. The refusal lands in particle-academy/prism #213. Remove this skip when the runner's pin moves to the release carrying it."
+            }
+        },
+        {
+            "id": "err-0071",
+            "title": "a replayed block key that is a case variant of a structural key",
+            "since": "0.1.53",
+            "notes": "Replayed stored content follows the key rule shared by all three languages: at every position a mapper reads stored content by key, a key holding any non-ASCII code point, two keys equal once A-Z alone is lower-cased, or an ASCII key whose A-Z-lower-cased form is a structural key without being it is refused. No Unicode fold is guessed at: a decoder ignoring case as Java does reads a dotless-i key as ID.",
+            "builder": [
+                {
+                    "call": "using",
+                    "args": [
+                        "anthropic",
+                        "claude-sonnet-5-5"
+                    ]
+                },
+                {
+                    "call": "withMessages",
+                    "args": [
+                        [
+                            {
+                                "$": "UserMessage",
+                                "content": "Search"
+                            },
+                            {
+                                "$": "AssistantMessage",
+                                "content": "found",
+                                "additionalContent": {
+                                    "content_blocks": [
+                                        {
+                                            "type": "text",
+                                            "text": "result",
+                                            "Call_Id": "x"
+                                        }
+                                    ]
+                                }
+                            },
+                            {
+                                "$": "UserMessage",
+                                "content": "next"
+                            }
+                        ]
+                    ]
+                }
+            ],
+            "expect": {
+                "error_code": "unreplayable_stored_content"
+            },
+            "skip": {
+                "php": "The reference pinned here (particle-academy/prism 0.152.0) sends stored content whose keys break the shared ASCII rule. The refusal lands in particle-academy/prism #213. Remove this skip when the runner's pin moves to the release carrying it."
+            }
+        },
+        {
+            "id": "err-0072",
+            "title": "a replayed block key in upper case that is not structural is sent",
+            "since": "0.1.53",
+            "notes": "The control for the key rows: an upper-case key that is not structural, alone, is sent.",
+            "builder": [
+                {
+                    "call": "using",
+                    "args": [
+                        "anthropic",
+                        "claude-sonnet-5-5"
+                    ]
+                },
+                {
+                    "call": "withMessages",
+                    "args": [
+                        [
+                            {
+                                "$": "UserMessage",
+                                "content": "Search"
+                            },
+                            {
+                                "$": "AssistantMessage",
+                                "content": "found",
+                                "additionalContent": {
+                                    "content_blocks": [
+                                        {
+                                            "type": "text",
+                                            "text": "result",
+                                            "Note": "a"
+                                        }
+                                    ]
+                                }
+                            },
+                            {
+                                "$": "UserMessage",
+                                "content": "next"
+                            }
+                        ]
+                    ]
+                }
+            ],
+            "expect": {
+                "error_code": "no_error"
+            }
         }
     ]
 }
