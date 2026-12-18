@@ -223,3 +223,5 @@ test('the new Packagist origin remains read-only and never receives GitHub crede
   assert.equal(options.redirect,'error');
   for(const url of ['https://repo.packagist.org.evil.test/','https://user:pass@repo.packagist.org/p2/x.json','https://repo.packagist.org:444/p2/x.json'])await assert.rejects(requestJson(url),/Unapproved/);
 });
+test('a PyPI project URL for a page of its own repository (issues, releases) is that repository',()=>{const f=fixture();const r=f.inventory.releases.find(x=>x.name==='prism-ai-core');r.ownership.repositories=[repo('prism-py'),repo('prism-py')+'/issues'];assert.deepEqual(verdict(f).failures,[]);});
+refused('a PyPI project URL for a page of another repository is still a mismatch',f=>{f.inventory.releases.find(x=>x.name==='prism-ai-core').ownership.repositories=[repo('prism-acp-ts')+'/issues'];},/repository identity mismatch/);
