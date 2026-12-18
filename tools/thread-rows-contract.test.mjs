@@ -743,3 +743,13 @@ test('a row listed as unrecorded in a language fails once that language records 
   row.agrees = true;
   assert.match(failuresOf(document).join('\n'), /thr-0078\/py: is recorded, so it is no longer listed as unrecorded/);
 });
+
+test('every row a language has not recorded is named with a reason', async () => {
+  const { unrecordedRows } = await import('./thread-rows/contract.mjs');
+  const named = unrecordedRows();
+  assert.ok(named.length > 0 && named.every(({ reason }) => typeof reason === 'string' && reason.length > 20));
+  const document = fixture();
+  const nulls = document.cases.flatMap((row) => (row.rows ? Object.entries(row.rows).filter(([, value]) => value === null).map(([language]) => `${row.id}/${language}`) : []));
+  const requestNulls = nulls.filter((key) => { const row = document.cases.find((entry) => entry.id === key.split('/')[0]); return Array.isArray(row.place) || (row.in_run !== null && typeof row.in_run === 'object'); });
+  assert.deepEqual(requestNulls.sort(), named.map(({ id, language }) => `${id}/${language}`).sort());
+});

@@ -177,7 +177,11 @@ const EXPECTED_GIVEN = new Map([
 ]);
 // The pinned rows a language has not recorded yet, by id: every other pinned row is recorded in every language.
 // Once one is recorded its entry here is removed, or the gate fails.
-const UNRECORDED = new Map([['thr-0078', ['py']], ['thr-0079', ['py']]]);
+// Each with why that language has no recording yet.
+const IN_RUN_REASON = 'an in_run row runs the real runtime and is recorded from each port\'s own corpus test; the Python corpus test does not record in_run rows yet';
+const UNRECORDED = new Map([['thr-0078', { py: IN_RUN_REASON }], ['thr-0079', { py: IN_RUN_REASON }]]);
+// Every row a language has not recorded, by id and language, with the reason: none is skipped without one.
+export const unrecordedRows = () => [...UNRECORDED].flatMap(([id, reasons]) => Object.entries(reasons).map(([language, reason]) => ({ id, language, reason })));
 // JSON text for a value read with each number kept as its source text, compactly.
 const SOURCE = Symbol('number source');
 const sourceParse = (text) => JSON.parse(text, (key, value, context) => (typeof value === 'number' ? { [SOURCE]: context.source } : value));
@@ -937,7 +941,7 @@ export function threadRowsFailures(text) {
     else if (!Array.isArray(row.place) && !isObject(row.in_run)) failures.push(`${id}: a pinned request row is a place or in_run row`);
   }
   const sourceCases = sourceParse(text).cases;
-  for (const [id, languages] of UNRECORDED) for (const language of languages) {
+  for (const [id, reasons] of UNRECORDED) for (const language of Object.keys(reasons)) {
     const text = byId.get(id)?.rows?.[language];
     if (text !== null && text !== undefined) failures.push(`${id}/${language}: is recorded, so it is no longer listed as unrecorded in tools/thread-rows/contract.mjs`);
   }
@@ -954,7 +958,7 @@ export function threadRowsFailures(text) {
       // are checked once they are, and never agree until then.
       if (text === null || text === undefined) {
         if (REFUSING.has(row.id)) failures.push(`${row.id}/${language}: this request is refused, recorded as {"refused":${JSON.stringify(REFUSING.get(row.id))}}`);
-        else if (!(UNRECORDED.get(row.id) ?? []).includes(language)) failures.push(`${row.id}/${language}: a place or in_run row is recorded in every language`);
+        else if (!Object.hasOwn(UNRECORDED.get(row.id) ?? {}, language)) failures.push(`${row.id}/${language}: a place or in_run row is recorded in every language`);
         continue;
       }
       let value;
