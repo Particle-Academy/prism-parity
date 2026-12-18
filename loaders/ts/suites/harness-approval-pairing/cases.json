@@ -1,9 +1,9 @@
 {
   "suite": "harness-approval-pairing",
   "schema_version": 1,
-  "corpus_version": "0.9.0",
-  "generated_by": "Hand-written expectations (G-392), written before any language ran. Each language's runner drives its real runtime offline with a fake model and asserts the outcome equals `expected`; `result` records those measured outcomes.",
-  "pins_note": "Whether each approval decision reaches exactly the call it was issued for. Tools: `echo` (gated by mode, integer arg `n`) and `free` (ungated). The fake model's first reply is the row's `calls` in order; every later reply is the text `done`. Each round decides the listed approvals, by index into the parked step's pending approvals in issue order, as one batch where the language has one, then resumes once with an empty prompt; a decision the harness refuses is swallowed and the row continues. Recorded: `approvals` (how many approvals the first step issued), `free` (times the ungated tool ran), `ran` (the sorted `n` of every echo that ran) and (0.2.0) `decided`: the decision the thread RECORDED for each approval the first step issued, in issue order, the first answer or null when none was recorded. On a step whose call ids repeat, every recorded decision is a denial whatever was decided. Rows with `supersede` (0.2.0, DECISION B) first write a row that supersedes the parked step (`assistant_tool_step`, `assistant_text`, `user`, recorded by a host, or `new_message` sent through the harness), then run the rounds, and also record `outcomes`: the first result each call of the first step ended with, in call order, or null. Rows with `later` (0.2.0, SEGMENT OWNERSHIP) record, after the park, a later step with the calls `later.calls` (each `echo` call asking an approval `apr_later_<k>`, k counting that step's echo calls, naming its call id), then ONE result row `later.result` (`id`, `name`, `args`, `result`, plus the approvals of `apr_later_<k>` for each k in `approved`); then `later.rounds` (indexes into the later step's approvals), then the rounds, then `later.resumes` empty-prompt resumes. Every outcome column is read BY SEGMENT: a result counts only for the step whose segment it sits in (the rows after that step and before the next assistant row with tool calls), matched by exact arguments, then id and tool name, then id. Such rows record `outcomes` (the first step's calls), `later_outcomes` (the later step's calls) and `refusals` (each of `later.rounds` then `rounds`). Rows with `supersede` `concurrent_user` or `concurrent_text` (0.6.0, G-387 round 17) record every pending approval approved, then resume once while, inside the first echo call, a host records a user row (or an assistant text row), then send one more turn with the prompt `later`; they also record `sent`: whether every request the fake model received answers every call of every step it carries, exactly once, in that step's own result run.",
+  "corpus_version": "0.11.0",
+  "generated_by": "Hand-written expectations (G-392); rows apr-0001 to apr-0032 were written before any language ran them, and apr-0021, apr-0030 and apr-0033 to apr-0035 changed later (see the manifest findings). Each language's runner drives its real runtime offline with a fake model and asserts the outcome equals `expected`; no per-language result is kept here.",
+  "pins_note": "Whether each approval decision reaches exactly the call it was issued for. Tools: `echo` (gated by mode, integer arg `n`) and `free` (ungated). The fake model's first reply is the row's `calls` in order; every later reply is the text `done`. Each round decides the listed approvals, by index into the parked step's pending approvals in issue order, as one batch where the language has one, then resumes once with an empty prompt; a decision the harness refuses is swallowed and the row continues. Recorded: `approvals` (how many approvals the first step issued), `free` (times the ungated tool ran), `ran` (the sorted `n` of every echo that ran) and (0.2.0) `decided`: the decision the thread RECORDED for each approval the first step issued, in issue order, the first answer or null when none was recorded; since 0.11.0 an approval a host writes into the thread outside the harness's decision path is history and reads as false. On a step whose call ids repeat, every recorded decision is a denial whatever was decided. Rows with `supersede` (0.2.0, DECISION B) first write a row that supersedes the parked step (`assistant_tool_step`, `assistant_text`, `user`, recorded by a host, or `new_message` sent through the harness), then run the rounds, and also record `outcomes`: the first result each call of the first step ended with, in call order, or null. Rows with `later` (0.2.0, SEGMENT OWNERSHIP) record, after the park, a later step with the calls `later.calls` (each `echo` call asking an approval `apr_later_<k>`, k counting that step's echo calls, naming its call id), then ONE result row `later.result` (`id`, `name`, `args`, `result`, plus the approvals of `apr_later_<k>` for each k in `approved`); then `later.rounds` (indexes into the later step's approvals), then the rounds, then `later.resumes` empty-prompt resumes. Every outcome column is read BY SEGMENT: a result counts only for the step whose segment it sits in (the rows after that step and before the next assistant row with tool calls), matched by exact arguments, then id and tool name, then id. Such rows record `outcomes` (the first step's calls), `later_outcomes` (the later step's calls) and `refusals` (each of `later.rounds` then `rounds`). Rows with `supersede` `concurrent_user` or `concurrent_text` (0.6.0, G-387 round 17) record every pending approval approved, then resume once while, inside the first echo call, a host records a user row (or an assistant text row), then send one more turn with the prompt `later`; they also record `sent`: whether every request the fake model received answers every call of every step it carries, exactly once, in that step's own result run. Since 0.10.0 a paused step with no offer the harness recorded (a host step) can only be denied. `decision_refusals` (present only when non-empty) lists, in order, the code of each batch of decisions the harness refused to record: an approval of such a step is refused before it is recorded, `offer_probe_required`. `resume_refusals` (present only when non-empty) lists, in order, the code of each resume the harness refused to start: a resume of such a step with a call still undecided is refused before it writes anything, `offer_probe_required`. Either way the row continues.",
   "cases": [
     {
       "id": "apr-0001",
@@ -48,43 +48,7 @@
           false,
           true
         ]
-      },
-      "result": {
-        "php": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [
-            2
-          ],
-          "decided": [
-            false,
-            true
-          ]
-        },
-        "ts": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [
-            2
-          ],
-          "decided": [
-            false,
-            true
-          ]
-        },
-        "py": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [
-            2
-          ],
-          "decided": [
-            false,
-            true
-          ]
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0002",
@@ -129,43 +93,7 @@
           true,
           false
         ]
-      },
-      "result": {
-        "php": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [
-            1
-          ],
-          "decided": [
-            true,
-            false
-          ]
-        },
-        "ts": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [
-            1
-          ],
-          "decided": [
-            true,
-            false
-          ]
-        },
-        "py": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [
-            1
-          ],
-          "decided": [
-            true,
-            false
-          ]
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0003",
@@ -211,46 +139,7 @@
           true,
           true
         ]
-      },
-      "result": {
-        "php": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [
-            1,
-            2
-          ],
-          "decided": [
-            true,
-            true
-          ]
-        },
-        "ts": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [
-            1,
-            2
-          ],
-          "decided": [
-            true,
-            true
-          ]
-        },
-        "py": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [
-            1,
-            2
-          ],
-          "decided": [
-            true,
-            true
-          ]
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0004",
@@ -293,37 +182,7 @@
           false,
           false
         ]
-      },
-      "result": {
-        "php": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            false,
-            false
-          ]
-        },
-        "ts": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            false,
-            false
-          ]
-        },
-        "py": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            false,
-            false
-          ]
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0005",
@@ -366,37 +225,7 @@
           false,
           false
         ]
-      },
-      "result": {
-        "php": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            false,
-            false
-          ]
-        },
-        "ts": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            false,
-            false
-          ]
-        },
-        "py": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            false,
-            false
-          ]
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0006",
@@ -439,37 +268,7 @@
           false,
           false
         ]
-      },
-      "result": {
-        "php": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            false,
-            false
-          ]
-        },
-        "ts": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            false,
-            false
-          ]
-        },
-        "py": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            false,
-            false
-          ]
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0007",
@@ -512,37 +311,7 @@
           false,
           false
         ]
-      },
-      "result": {
-        "php": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            false,
-            false
-          ]
-        },
-        "ts": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            false,
-            false
-          ]
-        },
-        "py": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            false,
-            false
-          ]
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0008",
@@ -597,40 +366,7 @@
           false,
           false
         ]
-      },
-      "result": {
-        "php": {
-          "approvals": 3,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            false,
-            false,
-            false
-          ]
-        },
-        "ts": {
-          "approvals": 3,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            false,
-            false,
-            false
-          ]
-        },
-        "py": {
-          "approvals": 3,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            false,
-            false,
-            false
-          ]
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0009",
@@ -678,37 +414,7 @@
           false,
           false
         ]
-      },
-      "result": {
-        "php": {
-          "approvals": 2,
-          "free": 1,
-          "ran": [],
-          "decided": [
-            false,
-            false
-          ]
-        },
-        "ts": {
-          "approvals": 2,
-          "free": 1,
-          "ran": [],
-          "decided": [
-            false,
-            false
-          ]
-        },
-        "py": {
-          "approvals": 2,
-          "free": 1,
-          "ran": [],
-          "decided": [
-            false,
-            false
-          ]
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0010",
@@ -753,37 +459,7 @@
           false,
           null
         ]
-      },
-      "result": {
-        "php": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            false,
-            null
-          ]
-        },
-        "ts": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            false,
-            null
-          ]
-        },
-        "py": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            false,
-            null
-          ]
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0011",
@@ -828,37 +504,7 @@
           false,
           null
         ]
-      },
-      "result": {
-        "php": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            false,
-            null
-          ]
-        },
-        "ts": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            false,
-            null
-          ]
-        },
-        "py": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            false,
-            null
-          ]
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0012",
@@ -894,34 +540,7 @@
         "decided": [
           false
         ]
-      },
-      "result": {
-        "php": {
-          "approvals": 1,
-          "free": 1,
-          "ran": [],
-          "decided": [
-            false
-          ]
-        },
-        "ts": {
-          "approvals": 1,
-          "free": 1,
-          "ran": [],
-          "decided": [
-            false
-          ]
-        },
-        "py": {
-          "approvals": 1,
-          "free": 1,
-          "ran": [],
-          "decided": [
-            false
-          ]
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0013",
@@ -957,34 +576,7 @@
         "decided": [
           false
         ]
-      },
-      "result": {
-        "php": {
-          "approvals": 1,
-          "free": 1,
-          "ran": [],
-          "decided": [
-            false
-          ]
-        },
-        "ts": {
-          "approvals": 1,
-          "free": 1,
-          "ran": [],
-          "decided": [
-            false
-          ]
-        },
-        "py": {
-          "approvals": 1,
-          "free": 1,
-          "ran": [],
-          "decided": [
-            false
-          ]
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0014",
@@ -1020,34 +612,7 @@
         "decided": [
           false
         ]
-      },
-      "result": {
-        "php": {
-          "approvals": 1,
-          "free": 1,
-          "ran": [],
-          "decided": [
-            false
-          ]
-        },
-        "ts": {
-          "approvals": 1,
-          "free": 1,
-          "ran": [],
-          "decided": [
-            false
-          ]
-        },
-        "py": {
-          "approvals": 1,
-          "free": 1,
-          "ran": [],
-          "decided": [
-            false
-          ]
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0015",
@@ -1083,34 +648,7 @@
         "decided": [
           false
         ]
-      },
-      "result": {
-        "php": {
-          "approvals": 1,
-          "free": 1,
-          "ran": [],
-          "decided": [
-            false
-          ]
-        },
-        "ts": {
-          "approvals": 1,
-          "free": 1,
-          "ran": [],
-          "decided": [
-            false
-          ]
-        },
-        "py": {
-          "approvals": 1,
-          "free": 1,
-          "ran": [],
-          "decided": [
-            false
-          ]
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0016",
@@ -1161,58 +699,7 @@
         "refusals": [
           "approval_not_pending"
         ]
-      },
-      "result": {
-        "php": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null,
-            null
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it",
-            "Tool call was not run because a later step replaced it"
-          ],
-          "refusals": [
-            "approval_not_pending"
-          ]
-        },
-        "ts": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null,
-            null
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it",
-            "Tool call was not run because a later step replaced it"
-          ],
-          "refusals": [
-            "approval_not_pending"
-          ]
-        },
-        "py": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null,
-            null
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it",
-            "Tool call was not run because a later step replaced it"
-          ],
-          "refusals": [
-            "approval_not_pending"
-          ]
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0017",
@@ -1263,58 +750,7 @@
         "refusals": [
           "approval_not_pending"
         ]
-      },
-      "result": {
-        "php": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null,
-            null
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it",
-            "Tool call was not run because a later step replaced it"
-          ],
-          "refusals": [
-            "approval_not_pending"
-          ]
-        },
-        "ts": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null,
-            null
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it",
-            "Tool call was not run because a later step replaced it"
-          ],
-          "refusals": [
-            "approval_not_pending"
-          ]
-        },
-        "py": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null,
-            null
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it",
-            "Tool call was not run because a later step replaced it"
-          ],
-          "refusals": [
-            "approval_not_pending"
-          ]
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0018",
@@ -1365,58 +801,7 @@
         "refusals": [
           "approval_not_pending"
         ]
-      },
-      "result": {
-        "php": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null,
-            null
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it",
-            "Tool call was not run because a later step replaced it"
-          ],
-          "refusals": [
-            "approval_not_pending"
-          ]
-        },
-        "ts": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null,
-            null
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it",
-            "Tool call was not run because a later step replaced it"
-          ],
-          "refusals": [
-            "approval_not_pending"
-          ]
-        },
-        "py": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null,
-            null
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it",
-            "Tool call was not run because a later step replaced it"
-          ],
-          "refusals": [
-            "approval_not_pending"
-          ]
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0019",
@@ -1467,58 +852,7 @@
         "refusals": [
           "approval_not_pending"
         ]
-      },
-      "result": {
-        "php": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null,
-            null
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it",
-            "Tool call was not run because a later step replaced it"
-          ],
-          "refusals": [
-            "approval_not_pending"
-          ]
-        },
-        "ts": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null,
-            null
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it",
-            "Tool call was not run because a later step replaced it"
-          ],
-          "refusals": [
-            "approval_not_pending"
-          ]
-        },
-        "py": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null,
-            null
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it",
-            "Tool call was not run because a later step replaced it"
-          ],
-          "refusals": [
-            "approval_not_pending"
-          ]
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0020",
@@ -1569,58 +903,7 @@
         "refusals": [
           "approval_not_pending"
         ]
-      },
-      "result": {
-        "php": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null,
-            null
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it",
-            "Tool call was not run because a later step replaced it"
-          ],
-          "refusals": [
-            "approval_not_pending"
-          ]
-        },
-        "ts": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null,
-            null
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it",
-            "Tool call was not run because a later step replaced it"
-          ],
-          "refusals": [
-            "approval_not_pending"
-          ]
-        },
-        "py": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null,
-            null
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it",
-            "Tool call was not run because a later step replaced it"
-          ],
-          "refusals": [
-            "approval_not_pending"
-          ]
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0021",
@@ -1690,64 +973,7 @@
           "approval_not_pending",
           "approval_not_pending"
         ]
-      },
-      "result": {
-        "php": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it"
-          ],
-          "later_outcomes": [
-            "forged"
-          ],
-          "refusals": [
-            "approval_not_pending",
-            "approval_not_pending"
-          ]
-        },
-        "ts": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it"
-          ],
-          "later_outcomes": [
-            "forged"
-          ],
-          "refusals": [
-            "approval_not_pending",
-            "approval_not_pending"
-          ]
-        },
-        "py": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it"
-          ],
-          "later_outcomes": [
-            "forged"
-          ],
-          "refusals": [
-            "approval_not_pending",
-            "approval_not_pending"
-          ]
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0022",
@@ -1811,61 +1037,7 @@
         "refusals": [
           "approval_not_pending"
         ]
-      },
-      "result": {
-        "php": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it"
-          ],
-          "later_outcomes": [
-            "ok"
-          ],
-          "refusals": [
-            "approval_not_pending"
-          ]
-        },
-        "ts": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it"
-          ],
-          "later_outcomes": [
-            "ok"
-          ],
-          "refusals": [
-            "approval_not_pending"
-          ]
-        },
-        "py": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it"
-          ],
-          "later_outcomes": [
-            "ok"
-          ],
-          "refusals": [
-            "approval_not_pending"
-          ]
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0023",
@@ -1916,58 +1088,7 @@
         "refusals": [
           "approval_not_pending"
         ]
-      },
-      "result": {
-        "php": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null,
-            null
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it",
-            "Tool call was not run because a later step replaced it"
-          ],
-          "refusals": [
-            "approval_not_pending"
-          ]
-        },
-        "ts": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null,
-            null
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it",
-            "Tool call was not run because a later step replaced it"
-          ],
-          "refusals": [
-            "approval_not_pending"
-          ]
-        },
-        "py": {
-          "approvals": 2,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null,
-            null
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it",
-            "Tool call was not run because a later step replaced it"
-          ],
-          "refusals": [
-            "approval_not_pending"
-          ]
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0024",
@@ -2005,52 +1126,7 @@
         "refusals": [
           "approval_not_pending"
         ]
-      },
-      "result": {
-        "php": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it"
-          ],
-          "refusals": [
-            "approval_not_pending"
-          ]
-        },
-        "ts": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it"
-          ],
-          "refusals": [
-            "approval_not_pending"
-          ]
-        },
-        "py": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it"
-          ],
-          "refusals": [
-            "approval_not_pending"
-          ]
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0025",
@@ -2079,46 +1155,7 @@
           "Tool call was not run because a later step replaced it"
         ],
         "refusals": []
-      },
-      "result": {
-        "php": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            true
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it"
-          ],
-          "refusals": []
-        },
-        "ts": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            true
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it"
-          ],
-          "refusals": []
-        },
-        "py": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            true
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it"
-          ],
-          "refusals": []
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0026",
@@ -2156,52 +1193,7 @@
         "refusals": [
           "approval_not_pending"
         ]
-      },
-      "result": {
-        "php": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null
-          ],
-          "outcomes": [
-            "host"
-          ],
-          "refusals": [
-            "approval_not_pending"
-          ]
-        },
-        "ts": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null
-          ],
-          "outcomes": [
-            "host"
-          ],
-          "refusals": [
-            "approval_not_pending"
-          ]
-        },
-        "py": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            null
-          ],
-          "outcomes": [
-            "host"
-          ],
-          "refusals": [
-            "approval_not_pending"
-          ]
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0027",
@@ -2232,52 +1224,7 @@
           "ok"
         ],
         "refusals": []
-      },
-      "result": {
-        "php": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [
-            1
-          ],
-          "decided": [
-            true
-          ],
-          "outcomes": [
-            "ok"
-          ],
-          "refusals": []
-        },
-        "ts": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [
-            1
-          ],
-          "decided": [
-            true
-          ],
-          "outcomes": [
-            "ok"
-          ],
-          "refusals": []
-        },
-        "py": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [
-            1
-          ],
-          "decided": [
-            true
-          ],
-          "outcomes": [
-            "ok"
-          ],
-          "refusals": []
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0028",
@@ -2309,55 +1256,7 @@
         ],
         "refusals": [],
         "sent": true
-      },
-      "result": {
-        "php": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [
-            1
-          ],
-          "decided": [
-            true
-          ],
-          "outcomes": [
-            "ok"
-          ],
-          "refusals": [],
-          "sent": true
-        },
-        "ts": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [
-            1
-          ],
-          "decided": [
-            true
-          ],
-          "outcomes": [
-            "ok"
-          ],
-          "refusals": [],
-          "sent": true
-        },
-        "py": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [
-            1
-          ],
-          "decided": [
-            true
-          ],
-          "outcomes": [
-            "ok"
-          ],
-          "refusals": [],
-          "sent": true
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0029",
@@ -2389,61 +1288,13 @@
         ],
         "refusals": [],
         "sent": true
-      },
-      "result": {
-        "php": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [
-            1
-          ],
-          "decided": [
-            true
-          ],
-          "outcomes": [
-            "ok"
-          ],
-          "refusals": [],
-          "sent": true
-        },
-        "ts": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [
-            1
-          ],
-          "decided": [
-            true
-          ],
-          "outcomes": [
-            "ok"
-          ],
-          "refusals": [],
-          "sent": true
-        },
-        "py": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [
-            1
-          ],
-          "decided": [
-            true
-          ],
-          "outcomes": [
-            "ok"
-          ],
-          "refusals": [],
-          "sent": true
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0030",
-      "title": "an approval a host records while the turn stops: the turn stays awaiting approval with nothing left to decide, and one resume runs the call once",
+      "title": "an approval a host writes into the thread while the turn stops is kept as history: the turn reads decided with nothing left to decide, and one resume answers the call without running it",
       "since": "0.7.0",
-      "notes": "G-387 round 18, A20 (folds in A13). The host records the approval at RunFinished of the turn that parked, before send() returns. The turn's own step is still the paused one, so it is never replaced: awaiting_approval true, pending empty, decided_awaiting_resume true, stopped_because null. Then one resume (an empty send) acts on the decision: the call runs once and keeps one outcome. `turn` is read from the response of the parking send.",
+      "notes": "The host writes the approval with Thread::record() at RunFinished of the turn that parked, before send() returns. Only decisions recorded through decide() authorize a call on a step the harness stored, so the approval is read as a denial carrying the history text. The turn's own step is still the paused one, so it is never replaced: awaiting_approval true, pending empty, decided_awaiting_resume true, stopped_because null. One resume (an empty send) answers the call; it never runs. `turn` is read from the response of the parking send.",
       "supersede": "approved_in_window",
       "calls": [
         {
@@ -2458,14 +1309,12 @@
       "expected": {
         "approvals": 1,
         "free": 0,
-        "ran": [
-          1
-        ],
+        "ran": [],
         "decided": [
-          true
+          false
         ],
         "outcomes": [
-          "ok"
+          "Not run: this call's approval was recorded as history, not decided through the harness."
         ],
         "refusals": [],
         "turn": {
@@ -2474,70 +1323,7 @@
           "decided_awaiting_resume": true,
           "stopped_because": null
         }
-      },
-      "result": {
-        "php": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [
-            1
-          ],
-          "decided": [
-            true
-          ],
-          "outcomes": [
-            "ok"
-          ],
-          "refusals": [],
-          "turn": {
-            "awaiting_approval": true,
-            "pending": 0,
-            "decided_awaiting_resume": true,
-            "stopped_because": null
-          }
-        },
-        "ts": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [
-            1
-          ],
-          "decided": [
-            true
-          ],
-          "outcomes": [
-            "ok"
-          ],
-          "refusals": [],
-          "turn": {
-            "awaiting_approval": true,
-            "pending": 0,
-            "decided_awaiting_resume": true,
-            "stopped_because": null
-          }
-        },
-        "py": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [
-            1
-          ],
-          "decided": [
-            true
-          ],
-          "outcomes": [
-            "ok"
-          ],
-          "refusals": [],
-          "turn": {
-            "awaiting_approval": true,
-            "pending": 0,
-            "decided_awaiting_resume": true,
-            "stopped_because": null
-          }
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0031",
@@ -2572,64 +1358,7 @@
           "decided_awaiting_resume": true,
           "stopped_because": null
         }
-      },
-      "result": {
-        "php": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            false
-          ],
-          "outcomes": [
-            "User denied tool execution"
-          ],
-          "refusals": [],
-          "turn": {
-            "awaiting_approval": true,
-            "pending": 0,
-            "decided_awaiting_resume": true,
-            "stopped_because": null
-          }
-        },
-        "ts": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            false
-          ],
-          "outcomes": [
-            "User denied tool execution"
-          ],
-          "refusals": [],
-          "turn": {
-            "awaiting_approval": true,
-            "pending": 0,
-            "decided_awaiting_resume": true,
-            "stopped_because": null
-          }
-        },
-        "py": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            false
-          ],
-          "outcomes": [
-            "User denied tool execution"
-          ],
-          "refusals": [],
-          "turn": {
-            "awaiting_approval": true,
-            "pending": 0,
-            "decided_awaiting_resume": true,
-            "stopped_because": null
-          }
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0032",
@@ -2658,52 +1387,13 @@
           "User denied tool execution"
         ],
         "refusals": []
-      },
-      "result": {
-        "php": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            false
-          ],
-          "outcomes": [
-            "User denied tool execution"
-          ],
-          "refusals": []
-        },
-        "ts": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            false
-          ],
-          "outcomes": [
-            "User denied tool execution"
-          ],
-          "refusals": []
-        },
-        "py": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            false
-          ],
-          "outcomes": [
-            "User denied tool execution"
-          ],
-          "refusals": []
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0033",
       "title": "a call whose tool was not supplied when its step parked, approved, the tool registered before the resume: it never runs",
       "since": "0.9.0",
-      "notes": "G-493 (coordinator ruling: fail closed in every language). echo is listed in the mode and gated, and NO source supplies it when the step parks: the runner registers only `free` before the parking send, whose one model reply is text. A host then records the step: one assistant row with the row's calls and one approval request per call (`apr_<call id>`), through the session's thread. Every pending approval is recorded approved through the session's decision path with no resume, then echo is registered (its handler counts into `ran`). Then ONE resume with an empty prompt. Whether the call's tool was supplied is decided by the harness at the park and stored with the park write: the call is answered not offered and never runs, although it is approved and its tool is supplied at the resume. A runner that runs it once the tool is registered fails this row (ran, outcomes and wire_outcomes all differ).",
+      "notes": "G-493 (coordinator ruling: fail closed in every language). echo is listed in the mode and gated, and NO source supplies it when the step parks: the runner registers only `free` before the parking send, whose one model reply is text. A host then records the step: one assistant row with the row's calls and one approval request per call (`apr_<call id>`), through the session's thread. Every pending approval is recorded approved through the session's decision path with no resume, then echo is registered (its handler counts into `ran`). Then ONE resume with an empty prompt. Whether the call's tool was supplied is decided by the harness at the park and stored with the park write: the call is answered not offered and never runs, although it is approved and its tool is supplied at the resume. Before 0.10.0, a runner that ran it once the tool was registered failed this row (ran, outcomes and wire_outcomes all differed). Since 0.10.0 the host step has no offer the harness recorded, so it can only be denied: the approval is refused before it is recorded, `offer_probe_required` (`decision_refusals`, `decided` null), and the resume, with the call still undecided, is refused to start before it writes anything (`resume_refusals`): the call has no stored outcome (`outcomes` null), no request carries an output for it (`wire_outcomes` null), and it stays open until it is denied or a new message replaces it. Since 0.10.0 the resume never starts, so this row no longer reaches the supplied-at-park reader: a runner that would run the call once its tool is registered is no longer told apart by this row, and each language's own tests pin that reader.",
       "supersede": "unsupplied_at_park_resume",
       "calls": [
         {
@@ -2720,70 +1410,28 @@
         "free": 0,
         "ran": [],
         "decided": [
-          true
+          null
         ],
         "outcomes": [
-          "Tool call was not run because its tool is not offered"
+          null
         ],
         "refusals": [],
+        "decision_refusals": [
+          "offer_probe_required"
+        ],
+        "resume_refusals": [
+          "offer_probe_required"
+        ],
         "wire_outcomes": [
-          "Tool call was not run because its tool is not offered"
+          null
         ]
-      },
-      "result": {
-        "php": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            true
-          ],
-          "outcomes": [
-            "Tool call was not run because its tool is not offered"
-          ],
-          "refusals": [],
-          "wire_outcomes": [
-            "Tool call was not run because its tool is not offered"
-          ]
-        },
-        "ts": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            true
-          ],
-          "outcomes": [
-            "Tool call was not run because its tool is not offered"
-          ],
-          "refusals": [],
-          "wire_outcomes": [
-            "Tool call was not run because its tool is not offered"
-          ]
-        },
-        "py": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            true
-          ],
-          "outcomes": [
-            "Tool call was not run because its tool is not offered"
-          ],
-          "refusals": [],
-          "wire_outcomes": [
-            "Tool call was not run because its tool is not offered"
-          ]
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0034",
       "title": "a call whose tool was not supplied when its step parked, approved, the tool registered, then a new message: it is superseded and never runs",
       "since": "0.9.0",
-      "notes": "G-493 (coordinator ruling: fail closed in every language). echo is listed in the mode and gated, and NO source supplies it when the step parks: the runner registers only `free` before the parking send, whose one model reply is text. A host then records the step: one assistant row with the row's calls and one approval request per call (`apr_<call id>`), through the session's thread. Every pending approval is recorded approved through the session's decision path with no resume, then echo is registered (its handler counts into `ran`). Then a new message (`Something else.`), which is accepted and supersedes the step: the call gets the replaced denial and never runs. A runner that runs it once the tool is registered fails this row.",
+      "notes": "G-493 (coordinator ruling: fail closed in every language). echo is listed in the mode and gated, and NO source supplies it when the step parks: the runner registers only `free` before the parking send, whose one model reply is text. A host then records the step: one assistant row with the row's calls and one approval request per call (`apr_<call id>`), through the session's thread. Every pending approval is recorded approved through the session's decision path with no resume, then echo is registered (its handler counts into `ran`). Then a new message (`Something else.`), which is accepted and supersedes the step: the call gets the replaced denial and never runs. Before 0.10.0, a runner that ran it once the tool was registered failed this row. Since 0.10.0 the host step has no offer the harness recorded, so it can only be denied: the approval is refused before it is recorded, `offer_probe_required` (`decision_refusals`, `decided` null), and the new message replaces the step as before. Since 0.10.0 the approval is refused, so the call is never approved and this row no longer tells apart a runner that would run it once its tool is registered; each language's own tests pin that reader.",
       "supersede": "unsupplied_at_park_new_message",
       "calls": [
         {
@@ -2800,70 +1448,25 @@
         "free": 0,
         "ran": [],
         "decided": [
-          true
+          null
         ],
         "outcomes": [
           "Tool call was not run because a later step replaced it"
         ],
         "refusals": [],
+        "decision_refusals": [
+          "offer_probe_required"
+        ],
         "wire_outcomes": [
           "Tool call was not run because a later step replaced it"
         ]
-      },
-      "result": {
-        "php": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            true
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it"
-          ],
-          "refusals": [],
-          "wire_outcomes": [
-            "Tool call was not run because a later step replaced it"
-          ]
-        },
-        "ts": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            true
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it"
-          ],
-          "refusals": [],
-          "wire_outcomes": [
-            "Tool call was not run because a later step replaced it"
-          ]
-        },
-        "py": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            true
-          ],
-          "outcomes": [
-            "Tool call was not run because a later step replaced it"
-          ],
-          "refusals": [],
-          "wire_outcomes": [
-            "Tool call was not run because a later step replaced it"
-          ]
-        }
-      },
-      "agrees": true
+      }
     },
     {
       "id": "apr-0035",
       "title": "a call whose tool was not supplied when its step parked, placed after an exact copy of an earlier answered call: it never runs",
       "since": "0.9.0",
-      "notes": "G-493 (review round 5, G1). As apr-0033, except the host first records an answered call to `free` (`f1`, no arguments: a user row `Free first.`, an assistant row with the call, a result row `free ok`, a user row `Now echo.`), and the step it parks on carries an EXACT COPY of `f1` FIRST, then the row's calls, one approval request per row call. Every reader drops the copy from the step, which moves each later call to a new position: a supplied-at-park record that names calls by position would then name the wrong call, and echo would run once registered. The record names each call by identity, so the call is answered not offered and never runs. `outcomes` is read in the parked step's segment (the second assistant row with tool calls). The negative control replaces the RUNTIME's reading of the record with one by position and must fail this row.",
+      "notes": "G-493 (review round 5, G1). As apr-0033, except the host first records an answered call to `free` (`f1`, no arguments: a user row `Free first.`, an assistant row with the call, a result row `free ok`, a user row `Now echo.`), and the step it parks on carries an EXACT COPY of `f1` FIRST, then the row's calls, one approval request per row call. Every reader drops the copy from the step, which moves each later call to a new position: a supplied-at-park record that names calls by position would then name the wrong call, and echo would run once registered. The record names each call by identity, so the call is answered not offered and never runs. `outcomes` is read in the parked step's segment (the second assistant row with tool calls). Before 0.10.0, a negative control that replaced the RUNTIME's reading of the record with one by position failed this row. Since 0.10.0 the host step has no offer the harness recorded, so it can only be denied: the approval is refused before it is recorded, `offer_probe_required` (`decision_refusals`, `decided` null), and the resume, with the call still undecided, is refused to start before it writes anything and before any reader of the supplied-at-park record runs (`resume_refusals`): the call has no stored outcome (`outcomes` null), no request carries an output for it (`wire_outcomes` null), and it stays open until it is denied or a new message replaces it. Since 0.10.0 the resume is refused before that reader runs, so the by-position negative control above no longer fails this row: the row pins the refusal, and each language's own tests pin the identity reader.",
       "supersede": "unsupplied_after_copy_resume",
       "calls": [
         {
@@ -2880,64 +1483,22 @@
         "free": 0,
         "ran": [],
         "decided": [
-          true
+          null
         ],
         "outcomes": [
-          "Tool call was not run because its tool is not offered"
+          null
         ],
         "refusals": [],
+        "decision_refusals": [
+          "offer_probe_required"
+        ],
+        "resume_refusals": [
+          "offer_probe_required"
+        ],
         "wire_outcomes": [
-          "Tool call was not run because its tool is not offered"
+          null
         ]
-      },
-      "result": {
-        "php": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            true
-          ],
-          "outcomes": [
-            "Tool call was not run because its tool is not offered"
-          ],
-          "refusals": [],
-          "wire_outcomes": [
-            "Tool call was not run because its tool is not offered"
-          ]
-        },
-        "ts": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            true
-          ],
-          "outcomes": [
-            "Tool call was not run because its tool is not offered"
-          ],
-          "refusals": [],
-          "wire_outcomes": [
-            "Tool call was not run because its tool is not offered"
-          ]
-        },
-        "py": {
-          "approvals": 1,
-          "free": 0,
-          "ran": [],
-          "decided": [
-            true
-          ],
-          "outcomes": [
-            "Tool call was not run because its tool is not offered"
-          ],
-          "refusals": [],
-          "wire_outcomes": [
-            "Tool call was not run because its tool is not offered"
-          ]
-        }
-      },
-      "agrees": true
+      }
     }
   ]
 }
