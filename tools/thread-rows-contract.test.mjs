@@ -273,7 +273,8 @@ function sealingRow(document, { calls = [], items = [], stored = items, rowCalls
     rows[0].tool_calls.push(...rowCalls);
     rows[0].additional_content.output_items.push(...stored);
     Object.assign(rows[0].additional_content, storedExtra);
-    copy.rows[language] = JSON.stringify(rows);
+    // A stored value spelled exactly: the string "NUM:<json>" is written as the bare JSON <json>.
+    copy.rows[language] = JSON.stringify(rows).replace(/"NUM:(?:[^"\\]|\\.)*"/g, (quoted) => JSON.parse(quoted).slice(4));
   }
   document.cases.push(copy);
   return threadRowsFailures(document).filter((failure) => failure.startsWith('thr-0997'));
@@ -411,4 +412,40 @@ test('an item carrying a ruled object may encode it in its own key order, compac
   const objectCalls = [{ id: 'fc_o', name: 'clock', arguments: { b: 1, 2: 2 }, result_id: 'call_o' }];
   const objectRowCalls = [{ ...objectCalls[0], reasoning_id: null, reasoning_summary: null }];
   assert.deepEqual(sealingRow(fixture(), { calls: objectCalls, rowCalls: objectRowCalls, items: [item('o', '{"b":1,"2":2}')] }), []);
+});
+
+for (const [name, written, kept] of [
+  ['an integer beyond 2^53 rounded', '{"a":1,"a":9007199254740993}', '{"a":9007199254740992}'],
+  ['a long integer rounded', '{"a":1,"a":12345678901234567891}', '{"a":12345678901234567000}'],
+  ['a number with more digits than a double keeps', '{"a":1,"a":0.10000000000000001}', '{"a":0.1}'],
+]) {
+  test(`an item carrying a ruled object keeps its numbers at their exact values: not ${name}`, () => {
+    const calls = [{ id: 'fc_d', name: 'clock', arguments: written, result_id: 'call_d' }];
+    const exact = written.replace(/^\{"a":1,/, '{');
+    const rowCall = (args) => [{ id: 'fc_d', name: 'clock', arguments: `NUM:${args}`, result_id: 'call_d', reasoning_id: null, reasoning_summary: null }];
+    const items = [item('d', written)];
+    // The call record spelled with the exact text of the object it runs with.
+    const asStored = (args) => sealingRow(fixture(), { calls, rowCalls: rowCall(args), items, stored: [item('d', exact)] });
+    assert.deepEqual(asStored(exact), []);
+    assert.notDeepEqual(asStored(kept), [], 'the call record rounded');
+    assert.notDeepEqual(sealingRow(fixture(), { calls, rowCalls: rowCall(exact), items, stored: [item('d', kept)] }), [], 'the item rounded');
+  });
+}
+
+test('a number past the float range has no ruling', () => {
+  const calls = [{ id: 'fc_d', name: 'clock', arguments: '{"a":0,"a":1e400}', result_id: 'call_d' }];
+  const rowCalls = [{ id: 'fc_d', name: 'clock', arguments: 'NUM:{"a":2e308}', result_id: 'call_d', reasoning_id: null, reasoning_summary: null }];
+  assert.match(sealingRow(fixture(), { calls, rowCalls, items: [item('d', '{"a":0,"a":1e400}')], stored: [item('d', '{"a":null}')] }).join('\n'), /no ruling is pinned for the raw argument text/);
+});
+
+test('-0 written is read as 0, as every language reads it', () => {
+  const calls = [{ id: 'fc_z', name: 'clock', arguments: '{"a":-0}', result_id: 'call_z' }];
+  const rowCalls = [{ id: 'fc_z', name: 'clock', arguments: { a: 0 }, result_id: 'call_z', reasoning_id: null, reasoning_summary: null }];
+  assert.deepEqual(sealingRow(fixture(), { calls, rowCalls, items: [item('z', '{"a":-0}')] }), []);
+});
+
+test('an object written in the case file with an integer beyond 2^53 has no ruling', () => {
+  const calls = [{ id: 'fc_o', name: 'clock', arguments: { n: 9007199254740993 }, result_id: 'call_o' }];
+  const rowCalls = [{ ...calls[0], reasoning_id: null, reasoning_summary: null }];
+  assert.match(sealingRow(fixture(), { calls, rowCalls }).join('\n'), /with an integer beyond 2\^53/);
 });
