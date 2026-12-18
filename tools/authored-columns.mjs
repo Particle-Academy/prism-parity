@@ -3,7 +3,7 @@
 // those. Both columns are gone: each port checks its behaviour against
 // `expected` in its own corpus test, and agreement is not claimed here. A
 // result column comes back only with a recorder and a provenance ledger
-// (the row-provenance check, tools/row-provenance.mjs, which lands with the thread-rows wire-id corpus), at which point the suite leaves this list.
+// (the row-provenance check, tools/row-provenance.mjs), at which point the suite leaves this list.
 export const EXPECTED_ONLY = new Set(['harness-approval-pairing', 'harness-agent-binding', 'harness-tool-policy']);
 
 /** A case in an expected-only suite carrying a `result` or `agrees` column. */

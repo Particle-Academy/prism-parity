@@ -174,11 +174,10 @@ node tools/trust-rubric.mjs --names    # print every flagged value and its marks
 A per-language value in a corpus is a measurement of that language. A value no
 run of that language produced is not one, and a row built from it cannot agree.
 
-**Why.** `harness-thread-rows` 0.10.0 first shipped 18 rows whose `ts` and `py`
-values were written as copies of the `php` value by the script that pinned the
-expectation, each marked `agrees: true`. Every check passed: the rows were
-consistent with each other, which is all a comparison can see. The TypeScript
-build then disagreed on one of them.
+**Why.** A value copied from another language, or written by the script that
+pins the expectation, passes every comparison: the rows are consistent with
+each other, which is all a comparison can see. Only a value a run of that
+language produced says what that language does.
 
 **Checked** by `tools/row-provenance.mjs`, for every suite that keeps a
 `provenance.json` beside its cases (and `harness-thread-rows` must). For each

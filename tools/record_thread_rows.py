@@ -53,7 +53,10 @@ from prism_harness.errors import HarnessError  # noqa: E402
 
 try:  # a build with wire ids
     from prism_harness.wire_ids import with_wire_ids  # noqa: E402
-except ImportError:  # pragma: no cover - an earlier build
+except ModuleNotFoundError as missing:  # pragma: no cover - an earlier build
+    # Only the module itself missing reads as an earlier build; an error inside it stops the run.
+    if missing.name != "prism_harness.wire_ids":
+        raise
     with_wire_ids = None
 
 
@@ -119,6 +122,9 @@ def rows_for(case: dict[str, Any]) -> list[Any]:
         try:
             return with_wire_ids(placed_rows(case["place"]))
         except HarnessError as refused:
+            # Only the refusal a request view makes is recorded; any other error stops the run.
+            if refused.code != "duplicate_tool_call_id":
+                raise
             return {"refused": refused.code}
 
     spec = case["input"]

@@ -229,6 +229,11 @@ function rows(array $case): array
             try {
                 return array_map(row(...), Thread::requestView(storedRows($case['place'])));
             } catch (\Prism\Harness\Contracts\HasErrorCode $refused) {
+                // Only the refusal a request view makes is recorded; any other error stops the run.
+                if ($refused->code() !== 'duplicate_tool_call_id') {
+                    throw $refused;
+                }
+
                 return ['refused' => $refused->code()];
             }
         }

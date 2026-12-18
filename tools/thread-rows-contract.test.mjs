@@ -614,3 +614,29 @@ test('an assistant row written with no content is stored with empty content', ()
   everywhere(document, 'thr-0001', (rows) => { rows[0].content = ''; });
   assert.deepEqual(failuresOf(document).filter((failure) => failure.startsWith('thr-0001')), []);
 });
+
+const swapRows = (document, id, rowsOf) => {
+  const row = document.cases.find((entry) => entry.id === id);
+  for (const language of LANGUAGES) row.rows[language] = rowsOf(language, row.rows[language]);
+};
+
+for (const [name, edit, pattern] of [
+  ['the refused row recorded as another row\'s request', (document) => { const other = document.cases.find((entry) => entry.id === 'thr-0050'); swapRows(document, 'thr-0049', (language) => other.rows[language]); }, /thr-0049\/php: this request is refused, recorded as \{"refused":"duplicate_tool_call_id"\}/],
+  ['the refused row refused with another code', (document) => swapRows(document, 'thr-0049', () => '{"refused":"internal_error"}'), /thr-0049\/php: this request is refused/],
+  ['the refused row not recorded', (document) => swapRows(document, 'thr-0049', () => null), /thr-0049\/php: this request is refused/],
+  ['a request sending one id for two calls', (document) => swapRows(document, 'thr-0070', (language, text) => text.replaceAll('c1_1', 'c1')), /thr-0070\/php: id "c1" is sent for two calls in one request/],
+  ['another row refused', (document) => swapRows(document, 'thr-0070', () => '{"refused":"internal_error"}'), /thr-0070\/php: a request view refuses only the rows pinned to refuse/],
+  ['a result sent under another tool', (document) => everywhere(document, 'thr-0070', (rows) => { rows.find((row) => row.type === 'tool_result').tool_results[1].tool_name = 'shell'; }), /thr-0070\/php: result for "c1_1" is sent with its call's tool/],
+  ['a result answering no call', (document) => everywhere(document, 'thr-0070', (rows) => { rows.find((row) => row.type === 'tool_result').tool_results[1].tool_call_id = 'zz'; }), /thr-0070\/php: result for "zz" answers no earlier call/],
+  ['a call answered twice', (document) => everywhere(document, 'thr-0070', (rows) => { const results = rows.find((row) => row.type === 'tool_result').tool_results; results[1] = { ...results[0] }; }), /thr-0070\/php: call "c1" is answered twice/],
+  ['a result with another result id', (document) => everywhere(document, 'thr-0074', (rows) => { rows.find((row) => row.type === 'tool_result').tool_results[0].tool_call_result_id = 'call_9'; }), /thr-0074\/php: result for "fc_1" is sent with its call's result id/],
+  ['an approval request naming the original id', (document) => swapRows(document, 'thr-0080', (language, text) => text.replace('"tool_call_id":"w1_1"}', '"tool_call_id":"w1"}')), /thr-0080\/php: approval request "apr_1" names a call of its own step/],
+  ['stored ids rewritten to wire ids', (document) => swapRows(document, 'thr-0079', (language, text) => (text === null ? null : '{"call_ids":["w1","w1_1"],"approval_tool_call_ids":["w1_1"]}')), /thr-0079\/php: a run stores the ids its model sent/],
+  ['the refused row removed', (document) => { document.cases = document.cases.filter((entry) => entry.id !== 'thr-0049'); }, /thr-0049: a pinned request row is missing/],
+]) {
+  test(`harness-thread-rows contract checks each language's request view: ${name}`, () => {
+    const document = fixture();
+    edit(document);
+    assert.match(failuresOf(document).join('\n'), pattern);
+  });
+}

@@ -76,6 +76,64 @@ const FRAGMENT = 8;
 // The security rows, by id: removing one or changing what it writes fails.
 const RAW = 'RAW-TEXT not json {';
 const modelCall = (text) => ({ write: 'model_call', id: 'fc_1', result_id: 'call_1', tool: 'clock', arguments: text });
+// The rows a request view refuses, each with the one code it refuses with in every language. A request view refuses
+// nothing else: any other row recorded as refused fails.
+const REFUSING = new Map([['thr-0049', 'duplicate_tool_call_id']]);
+// What a run stores for the ids of its calls and approvals (observe: stored_ids): the ids the model sent, never a wire id.
+const STORED_IDS = new Map([['thr-0079', { call_ids: ['w1', 'w1'], approval_tool_call_ids: ['w1'] }]]);
+
+// A request as a view sends it: no two calls share an id (a call's own id and result id may be one), every result
+// answers exactly one earlier call by that call's own ids and tool, at most once, and every approval request names a call
+// of its own step.
+function wireIdFailures(where, rows) {
+  if (!Array.isArray(rows)) return [`${where}: a request view sends a list of rows`];
+  const failures = [];
+  const owner = new Map();
+  const answered = new Set();
+  rows.forEach((row, at) => {
+    if (!isObject(row)) { failures.push(`${where}: row ${at} is not a row`); return; }
+    if (row.type === 'assistant') {
+      const own = new Set();
+      (Array.isArray(row.tool_calls) ? row.tool_calls : []).forEach((call, index) => {
+        if (!isObject(call)) return;
+        if (typeof call.id !== 'string' || call.id === '') failures.push(`${where}: row ${at} call ${index} is sent with an id`);
+        for (const id of [call.id, call.result_id]) {
+          if (typeof id !== 'string' || id === '') continue;
+          if (owner.has(id) && owner.get(id).call !== call) failures.push(`${where}: id ${JSON.stringify(id)} is sent for two calls in one request`);
+          owner.set(id, { call, key: `${at}:${index}` });
+          own.add(id);
+        }
+      });
+      for (const request of Array.isArray(row.tool_approval_requests) ? row.tool_approval_requests : []) {
+        if (!own.has(request?.tool_call_id)) failures.push(`${where}: approval request ${JSON.stringify(request?.approval_id)} names a call of its own step by the id it is sent under (names ${JSON.stringify(request?.tool_call_id)})`);
+      }
+    }
+    if (row.type === 'tool_result') {
+      for (const result of Array.isArray(row.tool_results) ? row.tool_results : []) {
+        const found = owner.get(result?.tool_call_id);
+        if (found === undefined) { failures.push(`${where}: result for ${JSON.stringify(result?.tool_call_id)} answers no earlier call of the request`); continue; }
+        if (result.tool_name !== found.call.name) failures.push(`${where}: result for ${JSON.stringify(result.tool_call_id)} is sent with its call's tool, ${JSON.stringify(found.call.name)} (sent ${JSON.stringify(result.tool_name)})`);
+        if ((result.tool_call_result_id ?? null) !== (found.call.result_id ?? null)) failures.push(`${where}: result for ${JSON.stringify(result.tool_call_id)} is sent with its call's result id, ${JSON.stringify(found.call.result_id ?? null)} (sent ${JSON.stringify(result.tool_call_result_id)})`);
+        if (answered.has(found.key)) failures.push(`${where}: call ${JSON.stringify(result.tool_call_id)} is answered twice in one request`);
+        answered.add(found.key);
+      }
+    }
+  });
+  return failures;
+}
+
+// Each language's recording of a place or in_run row: refused only where pinned, with the pinned code; a stored-ids row
+// as pinned; any other a request as a view sends it.
+function viewFailures(row, language, value) {
+  const where = `${row.id}/${language}`;
+  const refusing = REFUSING.get(row.id);
+  const refusedWith = isObject(value) && Object.hasOwn(value, 'refused') ? value.refused : undefined;
+  if (refusing !== undefined) return isDeepStrictEqual(value, { refused: refusing }) ? [] : [`${where}: this request is refused, recorded as {"refused":${JSON.stringify(refusing)}}`];
+  if (refusedWith !== undefined) return [`${where}: a request view refuses only the rows pinned to refuse (recorded refused ${JSON.stringify(refusedWith)})`];
+  if (STORED_IDS.has(row.id)) return isDeepStrictEqual(value, STORED_IDS.get(row.id)) ? [] : [`${where}: a run stores the ids its model sent, ${JSON.stringify(STORED_IDS.get(row.id))}`];
+  return wireIdFailures(where, value);
+}
+
 const PINNED = new Map([
   ['thr-0057', { input: modelCall('') }],
   ['thr-0058', { input: modelCall(' ') }],
@@ -619,6 +677,20 @@ export function threadRowsFailures(text) {
       failures.push(...(input.write === 'model_call' ? modelCallFailures(where, input, rows) : sealFailures(where, input, rows)));
       // Every assistant row written, sealing or not, is stored as written: each item kept in place.
       if (input.write === 'assistant') failures.push(...keptInPlaceFailures(where, input, row.rows[language]));
+    }
+  }
+  for (const id of [...REFUSING.keys(), ...STORED_IDS.keys()]) if (!byId.has(id)) failures.push(`${id}: a pinned request row is missing`);
+  for (const row of document.cases ?? []) {
+    if (!Array.isArray(row.place) && !isObject(row.in_run)) continue;
+    for (const language of LANGUAGES) {
+      const text = row.rows?.[language];
+      // A row a language did not record is checked once it is; it never agrees until then. A refusing row is recorded
+      // in every language.
+      if (text === null || text === undefined) { if (REFUSING.has(row.id)) failures.push(`${row.id}/${language}: this request is refused, recorded as {"refused":${JSON.stringify(REFUSING.get(row.id))}}`); continue; }
+      let value;
+      try { value = exactParse(text); } catch { failures.push(`${row.id}/${language}: the recorded rows are not JSON`); continue; }
+      if (hasDuplicateKeys(text)) { failures.push(`${row.id}/${language}: the recorded rows name a key twice in one object`); continue; }
+      failures.push(...viewFailures(row, language, value));
     }
   }
   return failures;

@@ -3,12 +3,10 @@
 // `provenance.json` beside its cases came from a recorded run, or says plainly
 // that it did not.
 //
-// Incident (harness-thread-rows 0.10.0, parity #164): the ts and py values of
-// 18 rows were written as copies of the php value by the script that pinned
-// the expectation, and every one of them said `agrees: true`. Nothing failed:
-// the rows were consistent with each other, which is all a comparison can see.
-// A value that no language produced is not a measurement, and a row built from
-// one cannot agree.
+// A value copied from another language, or written by the script that pins the
+// expectation, passes every comparison: the rows are consistent with each
+// other, which is all a comparison can see. A value that no language produced
+// is not a measurement, and a row built from one cannot agree.
 //
 // For each case and each language the ledger says one of:
 //   {"recorded": "<artifact path>", "sha256": "<hex of the value's UTF-8>"}

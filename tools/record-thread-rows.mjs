@@ -40,7 +40,7 @@ function asStored(m, rows) {
 export function rowsFor(testCase, m) {
   if (testCase.fold !== undefined) return m.threadView(testCase.fold);
 
-  // Round 15: the rows as stored, placed and then folded: what the runtime
+  // The rows as stored, placed and then folded: what the runtime
   // SENDS (the request view, which drops a host row's provider
   // content that is not its own; the replay view is what readers see).
   if (testCase.place !== undefined) return m.requestView(asStored(m, testCase.place));

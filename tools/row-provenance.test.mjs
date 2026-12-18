@@ -25,7 +25,7 @@ test('a row recorded in every language, byte-identical, agrees', () => {
   assert.deepEqual(run(world()), []);
 });
 
-test('the incident: a copied value with no recording behind it fails, however consistent the row looks', () => {
+test('a copied value with no recording behind it fails, however consistent the row looks', () => {
   const copied = world();
   // The copy: ts and py hold php's bytes and claim to agree, with no recording.
   delete copied.ledger.rows['r-1'].ts;
