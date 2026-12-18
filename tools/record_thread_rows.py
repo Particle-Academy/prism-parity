@@ -16,9 +16,7 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
 import sys
-import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -49,10 +47,6 @@ from prism_harness.thread_rows import (  # noqa: E402
     step_calls,
 )
 from prism_harness.tool_arguments import usable_arguments  # noqa: E402
-
-
-class NotRecordable(Exception):
-    """A case this recorder does not produce (it is left out of a recording)."""
 
 
 def rows_for(case: dict[str, Any]) -> list[Any]:
@@ -90,11 +84,6 @@ def rows_for(case: dict[str, Any]) -> list[Any]:
             }
             for approval in case["approvals"]
         ]
-
-    if "in_run" in case:
-        # 0.10.0: a case the REAL runtime runs. This recorder reads rows; a
-        # port records an in_run case from its own corpus test.
-        raise NotRecordable("in_run")
 
     if "fold" in case:
         return thread_view(case["fold"])
@@ -255,46 +244,15 @@ def string_end(text: str, quote: int) -> int:
     raise ValueError("Unterminated string in the case file.")
 
 
-def record(document: dict[str, Any], to: str) -> int:
-    """Write a run artifact (tools/row-provenance.mjs): what this build produced
-    for every row it produces, named by the commit it was produced from. The
-    case file is not touched; tools/apply-recordings.mjs takes values from it."""
-    def git(*args: str) -> str:
-        return subprocess.run(["git", "-C", str(HARNESS), *args], capture_output=True, text=True, check=True).stdout.strip()
-
-    sha = git("rev-parse", "HEAD")
-    dirty = git("status", "--porcelain", "--untracked-files=no", "--", "src")
-    project = tomllib.loads((HARNESS / "pyproject.toml").read_text(encoding="utf-8"))["project"]["name"]
-    if len(sha) != 40 or dirty:
-        print(f"The harness at {HARNESS} must be a clean git checkout to record from.", file=sys.stderr)
-        return 3
-    rows: dict[str, str] = {}
-    skipped: list[str] = []
-    for case in document["cases"]:
-        try:
-            rows[case["id"]] = encode(rows_for(case))
-        except NotRecordable:
-            skipped.append(case["id"])
-    artifact = {"language": "py", "recorder": "tools/record_thread_rows.py --record", "repo": project, "sha": sha, "rows": rows}
-    Path(to).write_text(json.dumps(artifact, ensure_ascii=False, indent=4) + "\n", encoding="utf-8", newline="")
-    print(f"Recorded {len(rows)} py row set(s) from {project} {sha}; not produced here: {', '.join(skipped) or 'none'}.", file=sys.stderr)
-    return 0
-
-
 def main() -> int:
     check = "--check" in sys.argv
     path = ROOT / "suites" / "harness-thread-rows" / "cases.json"
     raw = path.read_text(encoding="utf-8")
     document = json.loads(raw)
-    if "--record" in sys.argv:
-        return record(document, sys.argv[sys.argv.index("--record") + 1])
     stale: list[str] = []
 
     for case in document["cases"]:
-        try:
-            produced = encode(rows_for(case))
-        except NotRecordable:
-            continue
+        produced = encode(rows_for(case))
 
         if case["rows"]["py"] != produced:
             stale.append(case["id"])
