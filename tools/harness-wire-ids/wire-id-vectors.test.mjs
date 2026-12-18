@@ -395,6 +395,9 @@ test('core: the refused vectors, and the code each is refused with', () => {
     ['core-anthropic-stored-block-holding-no-call-takes-no-result', 'duplicate_tool_call_id'],
     ['core-repeated-id-across-steps-contradiction-anthropic', 'duplicate_tool_call_id'],
     ['core-repeated-id-across-steps-contradiction-openai-chat', 'duplicate_tool_call_id'],
+    ['core-stored-block-without-call-repeats-id-contradiction-later-step', 'duplicate_tool_call_id'],
+    ['core-stored-block-without-call-repeats-id-contradiction-own-step', 'duplicate_tool_call_id'],
+    ['core-stored-item-without-call-repeats-call-id-contradiction', 'duplicate_tool_call_id'],
     ...emptyId,
   ].sort());
 });
