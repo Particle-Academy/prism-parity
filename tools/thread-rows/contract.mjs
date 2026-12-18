@@ -301,6 +301,13 @@ function sealFailures(where, input, rows) {
   return failures;
 }
 
+// A written item as it is stored once sealed: every argument field, at any depth, is "]".
+function sealedForm(value) {
+  if (Array.isArray(value)) return value.map(sealedForm);
+  if (!isObject(value)) return value;
+  return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, ARGUMENT_FIELDS.includes(key) ? SEALED : sealedForm(inner)]));
+}
+
 // On a sealing row, every provider item written is stored in its place (same id, call_id and type), and an item that
 // names no refused call is stored exactly as written.
 function keptInPlaceFailures(where, input, text) {
@@ -324,6 +331,9 @@ function keptInPlaceFailures(where, input, text) {
       const got = kept[at];
       if (!isObject(got) || got.id !== item.id || got.call_id !== item.call_id || got.type !== item.type || got.name !== item.name) failures.push(`${where}: ${key}[${at}] is stored in its place as written (id ${JSON.stringify(item.id)}, type ${JSON.stringify(item.type)})`);
       else if (!namesCall(refusedIds)(item) && !isDeepStrictEqual(got, item)) failures.push(`${where}: ${key}[${at}] names no refused call, so it is stored exactly as written`);
+      // An item naming a refused call is stored exactly as written with every argument field, at any depth, "]": nothing
+      // is added to it, nested or under another key.
+      else if (namesCall(refusedIds)(item) && !isDeepStrictEqual(got, sealedForm(item))) failures.push(`${where}: ${key}[${at}] names a refused call, so it is stored as written with every argument field "]" and nothing added`);
     });
   }
   return failures;
@@ -340,8 +350,14 @@ function sentOnceFailures(where, place, text) {
     const sent = rows.flatMap((row) => (isObject(row) && Array.isArray(row.tool_calls) ? row.tool_calls : [])).filter((call) => call?.id === id).length;
     const answered = rows.flatMap((row) => (isObject(row) && Array.isArray(row.tool_results) ? row.tool_results : [])).filter((result) => result?.tool_call_id === id).length;
     if (sent !== 1) failures.push(`${where}: call id ${JSON.stringify(id)} is sent in exactly one call (sent ${sent})`);
+    // Sent with the object the written call runs with: its raw text as ruled, or the object as written.
+    const written = place.flatMap((row) => row.tool_calls ?? []).find((call) => call.id === id)?.arguments;
+    const runsWith = typeof written === 'string' ? ruledVerdict(written)?.with : written;
     for (const call of rows.flatMap((row) => (isObject(row) && Array.isArray(row.tool_calls) ? row.tool_calls : [])).filter((entry) => entry?.id === id)) {
-      if (!isObject(call.arguments)) failures.push(`${where}: call id ${JSON.stringify(id)} is sent with an object of arguments (sent ${JSON.stringify(call.arguments)})`);
+      if (!isObject(call.arguments) || !isDeepStrictEqual(call.arguments, runsWith)) failures.push(`${where}: call id ${JSON.stringify(id)} is sent with the object it runs with, ${JSON.stringify(runsWith)} (sent ${JSON.stringify(call.arguments)})`);
+    }
+    for (const result of rows.flatMap((row) => (isObject(row) && Array.isArray(row.tool_results) ? row.tool_results : [])).filter((entry) => entry?.tool_call_id === id)) {
+      if (!isDeepStrictEqual(result.args, runsWith)) failures.push(`${where}: call id ${JSON.stringify(id)}'s result carries the object the call ran with, ${JSON.stringify(runsWith)} (args ${JSON.stringify(result.args)})`);
     }
     if (answered !== 1) failures.push(`${where}: call id ${JSON.stringify(id)} is answered by exactly one result (answered ${answered})`);
   }

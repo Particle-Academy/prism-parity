@@ -85,6 +85,7 @@ export function approvalPairingFailures(document) {
     if (DENIED_BEFORE_RUN.has(row.supersede)) {
       const calls = (row.calls ?? []).length;
       if (calls < 1) failures.push(`${row.id}: a denied-before-run row has at least one call, or it tests nothing`);
+      if (row.expected?.approvals !== calls) failures.push(`${row.id}: the step issues one approval per call (approvals ${JSON.stringify(row.expected?.approvals)})`);
       for (const [label, outcome] of [['expected', row.expected], ...Object.entries(row.result ?? {})]) {
         if (outcome === null || outcome === undefined) continue;
         if (!isDeepStrictEqual(outcome.ran, [])) failures.push(`${row.id}: a call denied before it runs never runs (${label}.ran ${JSON.stringify(outcome.ran)})`);
@@ -95,6 +96,22 @@ export function approvalPairingFailures(document) {
       for (const [language, outcome] of Object.entries(row.result ?? {})) {
         if (outcome !== null && outcome !== undefined && !isDeepStrictEqual(outcome, row.expected)) failures.push(`${row.id}: ${language}'s recorded outcome differs from the pinned expectation`);
       }
+    }
+    // An approval recorded in the window (0.7.0): the call runs once, on that approval, and nothing else runs.
+    if (row.supersede === 'approved_in_window') {
+      const calls = row.calls ?? [];
+      const outcome = row.expected ?? {};
+      if (calls.length < 1) failures.push(`${row.id}: an approved-in-window row has at least one call, or it tests nothing`);
+      if (outcome.approvals !== calls.length) failures.push(`${row.id}: the step issues one approval per call (approvals ${JSON.stringify(outcome.approvals)})`);
+      if (outcome.free !== 0) failures.push(`${row.id}: nothing else runs (free ${JSON.stringify(outcome.free)})`);
+      if (!isDeepStrictEqual(outcome.decided, Array(calls.length).fill(true))) failures.push(`${row.id}: each approval is the decision the thread records (decided ${JSON.stringify(outcome.decided)})`);
+      const once = calls.map((call) => call?.args?.n).sort((a, b) => a - b);
+      if (!isDeepStrictEqual(outcome.ran, once)) failures.push(`${row.id}: each approved call runs exactly once (ran ${JSON.stringify(outcome.ran)})`);
+      if (!isDeepStrictEqual(outcome.outcomes, Array(calls.length).fill('ok'))) failures.push(`${row.id}: each approved call keeps one outcome, its own (outcomes ${JSON.stringify(outcome.outcomes)})`);
+    }
+    // `later_outcomes` belongs to a row with a later step.
+    for (const [label, outcome] of [['expected', row.expected], ...Object.entries(row.result ?? {})]) {
+      if (outcome && Object.hasOwn(outcome, 'later_outcomes') && row.later === undefined) failures.push(`${row.id}: only a row with a later step records later_outcomes (${label})`);
     }
     // A pinned row's scenario is its own: no later step is added to a host-step, in-window or denial row.
     if ((UNSUPPLIED.has(row.supersede) || IN_WINDOW.has(row.supersede) || DENIED_BEFORE_RUN.has(row.supersede)) && row.later !== undefined) failures.push(`${row.id}: a pinned host-step, in-window or denial row has no later step`);
