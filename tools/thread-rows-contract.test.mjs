@@ -57,7 +57,7 @@ for (const [name, id, edit, pattern] of [
   ['a refused written call keeping its raw text beside the marker', 'thr-0066', (rows) => { rows[0].tool_calls[0].raw = 'RA'; }, /thr-0066\/php: refused call "fc_1" keeps no field beyond the record's own/],
   ['an item naming the refused call kept outside additional_content', 'thr-0066', (rows) => { rows[0].provider_items = [{ id: 'o', call_id: 'call_1', arguments: '{"evil":true}' }]; }, /thr-0066\/php: item "o" names refused call "fc_1", so its arguments is "\]"/],
   ['the item reusing the call_id dropped from the stored rows', 'thr-0068', (rows) => { rows[0].additional_content.output_items.splice(1, 1); }, /thr-0068\/php: every output_items item written is stored \(stored 2 of 3\)/],
-  ['a separate custom tool item altered in the stored rows', 'thr-0066', (rows) => { rows[0].additional_content.output_items[1].input = 'changed'; }, /thr-0066\/php: output_items\[1\] names no refused call, so it is stored exactly as written/],
+  ['a separate custom tool item altered in the stored rows', 'thr-0066', (rows) => { rows[0].additional_content.output_items[1].input = 'changed'; }, /thr-0066\/php: output_items\[1\] names no refused call, so it is stored as written/],
   ['an accepted model call item with an extra nested input', 'thr-0061', (rows) => { rows[0].additional_content.output_items[0].extra = { input: '{"evil":1}' }; }, /thr-0061\/php: the provider item keeps only an output item's own keys \(\["extra"\]\)/],
   ['a refused model call keeping its short raw text as reasoning', 'thr-0063', (rows) => { rows[0].tool_calls[0].reasoning_summary = '""'; }, /thr-0063\/php: no reasoning was written, so the stored call's reasoning fields are null/],
   ['a sealed block with runnable arguments nested under function', 'thr-0069', (rows) => { rows[0].additional_content.content_blocks[0].function = { input: '{"q":"other"}' }; }, /thr-0069\/php: item "r1" names refused call "c1", so its function\.input is "\]"/],
@@ -240,3 +240,23 @@ for (const [name, edit, pattern] of [
     assert.match(threadRowsFailures(document).join('\n'), pattern);
   });
 }
+
+test('a sealing row keeps thinking text, an accepted call\'s item and a re-encoded unrelated item as written', () => {
+  const document = fixture();
+  const copy = structuredClone(document.cases.find((entry) => entry.id === 'thr-0068'));
+  copy.id = 'thr-0998';
+  copy.input.tool_calls.push({ id: 'fc_ok', name: 'clock', arguments: '{"tz":"UTC"}', result_id: 'call_ok' });
+  copy.input.additional_content.output_items.push({ id: 'fc_ok', type: 'function_call', status: 'completed', call_id: 'call_ok', name: 'clock', arguments: '{"tz": "UTC"}' });
+  copy.input.additional_content.thinking = 'thinking text';
+  for (const language of LANGUAGES) {
+    const rows = JSON.parse(copy.rows[language]);
+    rows[0].tool_calls.push({ id: 'fc_ok', name: 'clock', arguments: { tz: 'UTC' }, result_id: 'call_ok', reasoning_id: null, reasoning_summary: null });
+    rows[0].additional_content.output_items.push({ id: 'fc_ok', type: 'function_call', status: 'completed', call_id: 'call_ok', name: 'clock', arguments: '{"tz":"UTC"}' });
+    rows[0].additional_content.thinking = 'thinking text';
+    copy.rows[language] = JSON.stringify(rows);
+  }
+  document.cases.push(copy);
+  assert.deepEqual(threadRowsFailures(document).filter((failure) => failure.startsWith('thr-0998')), []);
+  copy.rows.php = copy.rows.ts = copy.rows.py = copy.rows.php.replace('"thinking text"', '"other text"');
+  assert.match(threadRowsFailures(document).join('\n'), /thr-0998\/php: additional_content\.thinking is stored exactly as written/);
+});

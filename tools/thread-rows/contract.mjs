@@ -42,9 +42,11 @@ import { isDeepStrictEqual } from 'node:util';
 // - every assistant row written with a call core refuses (a sealing row,
 //   pinned or not) stores exactly the one assistant row written, with the
 //   additional_content keys written and nothing else; every item written is
-//   stored in its place; an item naming no refused call is stored exactly as
-//   written, and an item naming one is stored exactly as written with every
-//   argument field, at any depth, "]" and nothing added;
+//   stored in its place; an item naming no refused call is stored as written
+//   (argument text compared as the JSON it encodes), a value that is not a
+//   list of items is stored exactly as written, and an item naming a refused
+//   call is stored exactly as written with every argument field, at any
+//   depth, "]" and nothing added;
 // - beyond that, any item anywhere in a row that names a refused call carries
 //   "]" in every argument field (a nested object without an id of its own is
 //   part of its parent; one with an id and an argument field is an item
@@ -305,6 +307,18 @@ function sealFailures(where, input, rows) {
   return failures;
 }
 
+// An item with each argument field's JSON text read as the value it encodes, so `{"a": 1}` and `{"a":1}` compare equal.
+function canonicalForm(value) {
+  if (Array.isArray(value)) return value.map(canonicalForm);
+  if (!isObject(value)) return value;
+  return Object.fromEntries(Object.entries(value).map(([key, inner]) => {
+    if (ARGUMENT_FIELDS.includes(key) && typeof inner === 'string') {
+      try { return [key, { json: JSON.parse(inner) }]; } catch { return [key, inner]; }
+    }
+    return [key, canonicalForm(inner)];
+  }));
+}
+
 // A written item as it is stored once sealed: every argument field, at any depth, is "]".
 function sealedForm(value) {
   if (Array.isArray(value)) return value.map(sealedForm);
@@ -326,15 +340,20 @@ function keptInPlaceFailures(where, input, text) {
     if (!isDeepStrictEqual(stored.tool_approval_requests, input.approval_requests ?? [])) failures.push(`${where}: the stored row's approval requests are those written`);
     if (!isDeepStrictEqual(Object.keys(stored.additional_content ?? {}).sort(), Object.keys(input.additional_content ?? {}).sort())) failures.push(`${where}: additional_content holds the keys written and nothing else (${JSON.stringify(Object.keys(stored.additional_content ?? {}))})`);
   }
-  const refusedIds = new Set((input.tool_calls ?? []).flatMap((call) => [call.id, call.result_id]).filter((value) => typeof value === 'string' && value !== ''));
+  // Only the calls core refuses: an item naming an accepted call of the same row is not sealed.
+  const refusedIds = new Set((input.tool_calls ?? [])
+    .filter((call) => typeof call?.arguments === 'string' && ruledVerdict(call.arguments)?.runs === false)
+    .flatMap((call) => [call.id, call.result_id]).filter((value) => typeof value === 'string' && value !== ''));
   for (const key of Object.keys(input.additional_content ?? {})) {
     const written = input.additional_content[key];
     const kept = stored?.additional_content?.[key];
+    // A value that is not a list of items (thinking text, a signature) is stored exactly as written.
+    if (!Array.isArray(written)) { if (!isDeepStrictEqual(kept, written)) failures.push(`${where}: additional_content.${key} is stored exactly as written`); continue; }
     if (!Array.isArray(kept) || kept.length !== written.length) { failures.push(`${where}: every ${key} item written is stored (stored ${Array.isArray(kept) ? kept.length : 'none'} of ${written.length})`); continue; }
     written.forEach((item, at) => {
       const got = kept[at];
       if (!isObject(got) || got.id !== item.id || got.call_id !== item.call_id || got.type !== item.type || got.name !== item.name) failures.push(`${where}: ${key}[${at}] is stored in its place as written (id ${JSON.stringify(item.id)}, type ${JSON.stringify(item.type)})`);
-      else if (!namesCall(refusedIds)(item) && !isDeepStrictEqual(got, item)) failures.push(`${where}: ${key}[${at}] names no refused call, so it is stored exactly as written`);
+      else if (!namesCall(refusedIds)(item) && !isDeepStrictEqual(canonicalForm(got), canonicalForm(item))) failures.push(`${where}: ${key}[${at}] names no refused call, so it is stored as written (argument text compared as the JSON it encodes)`);
       // An item naming a refused call is stored exactly as written with every argument field, at any depth, "]": nothing
       // is added to it, nested or under another key.
       else if (namesCall(refusedIds)(item) && !isDeepStrictEqual(got, sealedForm(item))) failures.push(`${where}: ${key}[${at}] names a refused call, so it is stored as written with every argument field "]" and nothing added`);
