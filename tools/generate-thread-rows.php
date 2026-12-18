@@ -222,8 +222,15 @@ function rows(array $case): array
         // 0.10.0: what the runtime SENDS, Thread::requestView() (placed,
         // folded, and every call under a wire id no earlier message of the
         // request used). A build without it is read as before: placed, folded.
+        // A request the harness refuses to send is recorded as the refusal,
+        // {"refused": "<code>"}: a stored row set is always a JSON list, so
+        // the two cannot be confused.
         if (method_exists(Thread::class, 'requestView')) {
-            return array_map(row(...), Thread::requestView(storedRows($case['place'])));
+            try {
+                return array_map(row(...), Thread::requestView(storedRows($case['place'])));
+            } catch (\Prism\Harness\Contracts\HasErrorCode $refused) {
+                return ['refused' => $refused->code()];
+            }
         }
         $messages = array_map(static fn (array $row): Message => MessageMapper::fromArray($row['type'], $row['payload']),
             Thread::placedRows(storedRows($case['place'])));

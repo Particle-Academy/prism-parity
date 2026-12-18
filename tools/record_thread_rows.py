@@ -49,6 +49,12 @@ from prism_harness.thread_rows import (  # noqa: E402
     step_calls,
 )
 from prism_harness.tool_arguments import usable_arguments  # noqa: E402
+from prism_harness.errors import HarnessError  # noqa: E402
+
+try:  # a build with wire ids
+    from prism_harness.wire_ids import with_wire_ids  # noqa: E402
+except ImportError:  # pragma: no cover - an earlier build
+    with_wire_ids = None
 
 
 class NotRecordable(Exception):
@@ -104,7 +110,16 @@ def rows_for(case: dict[str, Any]) -> list[Any]:
         # row the harness wrote, positions 1-based by index; what a provider
         # is sent (the harness's own placement, then the fold), as a READER
         # takes it: a tail step's open calls are left open (round 18).
-        return placed_rows(case["place"])
+        # 0.10.0: what is SENT, every call under a wire id no earlier row of
+        # the request used (as the port's corpus test reads it), on a build
+        # that has wire ids; a request the harness refuses to send is recorded
+        # as the refusal, {"refused": "<code>"}.
+        if with_wire_ids is None:
+            return placed_rows(case["place"])
+        try:
+            return with_wire_ids(placed_rows(case["place"]))
+        except HarnessError as refused:
+            return {"refused": refused.code}
 
     spec = case["input"]
 

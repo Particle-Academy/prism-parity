@@ -193,7 +193,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Particle-Academy/prism-harness
-          ref: 0341effab67e880a1de643e18fc4c3d7c9f4ed80
+          ref: c0c1a0d03cc41cae30adde657ebede15b2459653
           path: .thread-rows/php
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -205,7 +205,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Particle-Academy/prism-harness-py
-          ref: 478092d514b70fc58d6821b21d1a71605b33f547
+          ref: 70c6af5e73afbc10644013d95098eb06dc2a6817
           path: .thread-rows/py
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -305,7 +305,7 @@ jobs:
           PRISM_HARNESS_AUTOLOAD: ${{ github.workspace }}/.thread-rows/php/vendor/autoload.php
         run: |
           php tools/generate-thread-rows.php --record "$RUNNER_TEMP/thread-rows-php.json"
-          node tools/run-gate.mjs recording -- node tools/verify-recording.mjs recordings/harness-thread-rows/php-0341effab67e880a1de643e18fc4c3d7c9f4ed80.json "$RUNNER_TEMP/thread-rows-php.json" --checkout .thread-rows/php
+          node tools/run-gate.mjs recording -- node tools/verify-recording.mjs recordings/harness-thread-rows/php-c0c1a0d03cc41cae30adde657ebede15b2459653.json "$RUNNER_TEMP/thread-rows-php.json" --checkout .thread-rows/php
       - name: The TypeScript recording reproduces
         working-directory: .thread-rows/ts
         env:
@@ -319,7 +319,7 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: |
           python tools/record_thread_rows.py --record "$RUNNER_TEMP/thread-rows-py.json"
-          node tools/run-gate.mjs recording -- node tools/verify-recording.mjs recordings/harness-thread-rows/py-478092d514b70fc58d6821b21d1a71605b33f547.json "$RUNNER_TEMP/thread-rows-py.json" --checkout .thread-rows/py
+          node tools/run-gate.mjs recording -- node tools/verify-recording.mjs recordings/harness-thread-rows/py-70c6af5e73afbc10644013d95098eb06dc2a6817.json "$RUNNER_TEMP/thread-rows-py.json" --checkout .thread-rows/py
 
       # Each port's corpus test reads its own copy of the suite: a stale copy
       # tests the port against rows the corpus no longer holds. Red until every
