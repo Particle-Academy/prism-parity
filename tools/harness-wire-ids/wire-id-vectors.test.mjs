@@ -408,6 +408,8 @@ test('core: the refused vectors, and the code each is refused with', () => {
     ['core-order-numeric-stored-call-id-before-contradiction', 'invalid_tool_call_id'],
     ['core-order-unreadable-stored-call-id-before-contradiction', 'unreplayable_stored_content'],
     ['core-order-duplicate-stored-items-before-contradiction', 'unreplayable_stored_content'],
+    ['core-order-numeric-stored-id-before-stored-contradiction', 'invalid_tool_call_id'],
+    ['core-order-empty-stored-id-before-stored-contradiction', 'invalid_tool_call_id'],
     ...emptyId,
   ].sort());
 });

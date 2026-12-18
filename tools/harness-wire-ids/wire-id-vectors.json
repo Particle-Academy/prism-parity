@@ -6699,6 +6699,162 @@
         "expected": {
           "refused": "unreplayable_stored_content"
         }
+      },
+      {
+        "id": "core-order-numeric-stored-id-before-stored-contradiction",
+        "title": "a stored block with a numeric id beside a stored block whose id a later call repeats with a contradicting result: the id is refused first",
+        "provider": "anthropic",
+        "messages": [
+          {
+            "role": "user",
+            "content": "go"
+          },
+          {
+            "role": "assistant",
+            "tool_calls": [],
+            "content_blocks": [
+              {
+                "type": "tool_use",
+                "id": 5,
+                "name": "probe",
+                "input": {
+                  "q": "a"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "c1",
+                "name": "probe",
+                "input": {
+                  "q": "a"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool_results",
+            "results": [
+              {
+                "id": "c1",
+                "name": "probe",
+                "arguments": {
+                  "q": "a"
+                },
+                "content": "ok a"
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "id": "c1",
+                "name": "probe",
+                "arguments": {
+                  "q": "b"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool_results",
+            "results": [
+              {
+                "id": "c1",
+                "name": "probe",
+                "arguments": {
+                  "q": "a"
+                },
+                "content": "ok b"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "again"
+          }
+        ],
+        "expected": {
+          "refused": "invalid_tool_call_id"
+        }
+      },
+      {
+        "id": "core-order-empty-stored-id-before-stored-contradiction",
+        "title": "a stored block with an empty id beside a stored block whose id a later call repeats with a contradicting result: the id is refused first",
+        "provider": "anthropic",
+        "messages": [
+          {
+            "role": "user",
+            "content": "go"
+          },
+          {
+            "role": "assistant",
+            "tool_calls": [],
+            "content_blocks": [
+              {
+                "type": "tool_use",
+                "id": "",
+                "name": "probe",
+                "input": {
+                  "q": "a"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "c1",
+                "name": "probe",
+                "input": {
+                  "q": "a"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool_results",
+            "results": [
+              {
+                "id": "c1",
+                "name": "probe",
+                "arguments": {
+                  "q": "a"
+                },
+                "content": "ok a"
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "id": "c1",
+                "name": "probe",
+                "arguments": {
+                  "q": "b"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool_results",
+            "results": [
+              {
+                "id": "c1",
+                "name": "probe",
+                "arguments": {
+                  "q": "a"
+                },
+                "content": "ok b"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "again"
+          }
+        ],
+        "expected": {
+          "refused": "invalid_tool_call_id"
+        }
       }
     ],
     "minted": {
