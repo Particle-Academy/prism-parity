@@ -67,6 +67,8 @@ for (const [name, mutate, pattern] of [
   ['a host step whose approval is recorded beside a refusal', (document) => { unsuppliedRow(document).expected.decided = [true]; }, /a host step can only be denied, so the row expects no decision recorded for any call/],
   ['a host step whose resume is not refused', (document) => { delete unsuppliedRow(document).expected.resume_refusals; }, /a resume of a host step with a call still undecided is refused with offer_probe_required/],
   ['a host step replaced by a new message whose approval is recorded', (document) => { const row = document.cases.find((entry) => entry.supersede === 'unsupplied_at_park_new_message'); delete row.expected.decision_refusals; row.expected.decided = [true]; }, /apr-0034: a host step can only be denied, so the row expects its approval refused[\s\S]*apr-0034: a host step can only be denied, so the row expects no decision recorded/],
+  ['a refused resume that still stores an answer', (document) => { unsuppliedRow(document).expected.outcomes = ['Tool call was not run because its tool is not offered']; }, /a refused resume writes and sends nothing, so outcomes is all null/],
+  ['a refused resume that still sends an answer', (document) => { document.cases.find((entry) => entry.supersede === 'unsupplied_after_copy_resume').expected.wire_outcomes = ['Tool call was not run because its tool is not offered']; }, /apr-0035: a refused resume writes and sends nothing, so wire_outcomes is all null/],
 ]) test(`harness-approval-pairing contract rejects ${name}`, () => {
   const document = fixture(); mutate(document); assert.match(approvalPairingFailures(document).join('\n'), pattern);
 });

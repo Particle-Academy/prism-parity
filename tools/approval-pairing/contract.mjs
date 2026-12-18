@@ -15,6 +15,8 @@ const UNSUPPLIED = new Map([
   ['unsupplied_at_park_new_message', 'Tool call was not run because a later step replaced it'],
   ['unsupplied_after_copy_resume', 'Tool call was not run because its tool is not offered'],
 ]);
+// Every row whose step a host records with no offer the harness recorded must be listed here: the deny-only checks
+// below are keyed on these supersede kinds, and a new kind of host step joins this map when it joins the corpus.
 const IN_WINDOW = new Set(['approved_in_window', 'denied_in_window']);
 
 export function approvalPairingFailures(document) {
@@ -74,6 +76,12 @@ export function approvalPairingFailures(document) {
       }
       if (row.supersede.endsWith('_resume') && !(expected.resume_refusals ?? []).includes('offer_probe_required')) {
         failures.push(`${row.id}: a resume of a host step with a call still undecided is refused with offer_probe_required (resume_refusals)`);
+      }
+      // A refused resume writes nothing and sends nothing, so no call of the step can have an answer.
+      if (row.supersede.endsWith('_resume') && (expected.resume_refusals ?? []).includes('offer_probe_required')) {
+        for (const column of ['outcomes', 'wire_outcomes']) {
+          if (!Array.isArray(expected[column]) || expected[column].some((answer) => answer !== null)) failures.push(`${row.id}: a refused resume writes and sends nothing, so ${column} is all null`);
+        }
       }
       for (const [column, what] of [['outcomes', 'stored'], ['wire_outcomes', 'sent']]) {
         const answers = expected[column];
