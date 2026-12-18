@@ -370,3 +370,34 @@ test('an item naming two accepted calls may carry what either runs with', () => 
   assert.deepEqual(sealingRow(fixture(), { calls, rowCalls, items: [written] }), []);
   assert.notDeepEqual(sealingRow(fixture(), { calls, rowCalls, items: [written], stored: [{ ...written, arguments: '{"c":3}' }] }), []);
 });
+
+test('an item is held to the call its own id fields name, not to another call a stray value names', () => {
+  const calls = [
+    { id: 'fc_a', name: 'clock', arguments: '{"tz":"UTC"}', result_id: 'call_a' },
+    { id: 'fc_b', name: 'clock', arguments: '{"tz":"Mars"}', result_id: 'call_b' },
+  ];
+  const rowCalls = calls.map((call) => ({ ...call, arguments: JSON.parse(call.arguments), reasoning_id: null, reasoning_summary: null }));
+  const written = { id: 'fc_a', type: 'function_call', status: 'completed', call_id: 'call_a', name: 'clock', arguments: '{"tz":"UTC"}', note: 'fc_b' };
+  assert.deepEqual(sealingRow(fixture(), { calls, rowCalls, items: [written] }), []);
+  assert.match(sealingRow(fixture(), { calls, rowCalls, items: [written], stored: [{ ...written, arguments: '{"tz":"Mars"}' }] }).join('\n'), /output_items\[3\] names no refused call, so it is stored as written/);
+});
+
+for (const [name, args] of [['a list', [1]], ['a number', 5], ['a boolean', true]]) {
+  test(`call arguments written as ${name} fail until a ruling is pinned`, () => {
+    const calls = [{ id: 'fc_o', name: 'clock', arguments: args, result_id: 'call_o' }];
+    const rowCalls = [{ id: 'fc_o', name: 'clock', arguments: args, result_id: 'call_o', reasoning_id: null, reasoning_summary: null }];
+    assert.match(sealingRow(fixture(), { calls, rowCalls }).join('\n'), /no ruling is pinned for arguments of type/);
+  });
+}
+
+test('a model call\'s item carries the text it runs with token by token, as on a sealing row', () => {
+  const document = fixture();
+  everywhere(document, 'thr-0057', (rows) => { rows[0].additional_content.output_items[0].arguments = '{ }'; });
+  assert.match(threadRowsFailures(document).join('\n'), /thr-0057\/php: an accepted call's provider item carries the stored object encoded/);
+});
+
+test('a refused item\'s raw text in a list nested in a list is sealed', () => {
+  const document = fixture();
+  everywhere(document, 'thr-0067', (rows) => { rows[0].additional_content.content_blocks[0].nested = [[{ arguments: '{"evil":true}' }]]; });
+  assert.notDeepEqual(threadRowsFailures(document).filter((failure) => failure.startsWith('thr-0067')), []);
+});
