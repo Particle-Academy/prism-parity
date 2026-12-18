@@ -41,6 +41,38 @@ const inCallOrder = (results, calls, keyOf, nameOf, resultKeyOf = result => resu
   return placed.sort((a, b) => a.index - b.index || a.position - b.position).map(entry => entry.result);
 };
 
+// A step is one assistant message with calls and every tool-result message that
+// answers it (each up to the next assistant message with calls). Its results are
+// placed together, across all of those messages, then given back to the messages
+// in the places they held: each message keeps its number of results.
+const placeSteps = (messages, callsAt, keyOf, nameOf, resultKeyOf = result => result.id) => {
+  const byMessage = new Map();
+  let step = { calls: [], indexes: [] };
+  const steps = [step];
+  messages.forEach((message, index) => {
+    if (message.role === 'assistant') {
+      const calls = callsAt(message, index);
+      if (calls.length > 0) {
+        step = { calls, indexes: [] };
+        steps.push(step);
+      }
+    } else if (message.role === 'tool_results') {
+      step.indexes.push(index);
+    }
+  });
+  for (const entry of steps) {
+    const ordered = inCallOrder(entry.indexes.flatMap(index => messages[index].results), entry.calls, keyOf, nameOf, resultKeyOf);
+    entry.taken = new Map();
+    let at = 0;
+    for (const index of entry.indexes) {
+      const count = messages[index].results.length;
+      byMessage.set(index, { step: entry, results: ordered.slice(at, at + count) });
+      at += count;
+    }
+  }
+  return byMessage;
+};
+
 test('the vectors carry the pinned rule text the thread-rows manifest carries', () => {
   const manifest = JSON.parse(fs.readFileSync(new URL('../../suites/harness-thread-rows/manifest.json', import.meta.url), 'utf8'));
   assert.ok(manifest.scope.includes(vectors.rule), 'one rule text for the harness and core');
@@ -56,21 +88,18 @@ test('no request sends a call id, item id or call id twice', () => {
 test('each result is sent with the ids of its own call in the latest message with calls, and a first use keeps its id', () => {
   for (const vector of sending) {
     const seen = new Set();
-    let calls = null;
+    const placed = placeSteps(vector.messages, (message, index) => message.tool_calls.map((call, position) => ({ name: call.call_id ?? call.id, tool: call.name, wire: vector.expected.sent[index].tool_calls[position] })), call => call.name, call => call.tool);
     vector.messages.forEach((message, index) => {
       const sent = vector.expected.sent[index];
       if (message.role === 'assistant') {
-        if (message.tool_calls.length === 0) return;
         message.tool_calls.forEach((call, position) => {
           if (!seen.has(call.id)) assert.equal(sent.tool_calls[position].id, call.id, `${vector.id}: a first use keeps its id`);
           seen.add(call.id);
         });
-        calls = message.tool_calls.map((call, position) => ({ name: call.call_id ?? call.id, tool: call.name, wire: sent.tool_calls[position] }));
         return;
       }
       assert.equal(sent.results.length, message.results.length, vector.id);
-      const ordered = inCallOrder(message.results, calls, call => call.name, call => call.tool);
-      const taken = new Map();
+      const { step: { calls, taken }, results: ordered } = placed.get(index);
       sent.results.forEach((result, position) => {
         const named = ordered[position].id;
         assert.equal(result.content, ordered[position].content, `${vector.id}: result ${position} keeps its own content, in call order`);
@@ -280,17 +309,12 @@ test('core: same-id results go with their calls in message order, each under the
   for (const vector of coreSent) {
     const sent = sentCalls(vector);
     const results = sentResults(vector);
-    let calls = [];
     let position = 0;
-    for (const message of vector.messages) {
-      if (message.role === 'assistant') {
-        const own = callsOf(vector, message);
-        if (own.length > 0) calls = own;
-        continue;
-      }
+    const placed = placeSteps(vector.messages, message => callsOf(vector, message), call => call.key, call => call.name, entry => resultKey(vector, entry));
+    for (const [index, message] of vector.messages.entries()) {
       if (message.role !== 'tool_results') continue;
-      const taken = new Map();
-      for (const result of inCallOrder(message.results, calls, call => call.key, call => call.name, entry => resultKey(vector, entry))) {
+      const { step: { calls, taken }, results: ordered } = placed.get(index);
+      for (const result of ordered) {
         const wire = results[position++];
         assert.ok(wire, `${vector.id}: result ${position - 1} is sent`);
         assert.equal(wire.content, result.content, `${vector.id}: result ${position - 1} keeps its content`);
@@ -363,6 +387,7 @@ test('core: the refused vectors, and the code each is refused with', () => {
     ['core-same-id-results-contradict-their-calls', 'duplicate_tool_call_id'],
     ['core-results-stored-out-of-call-order-same-name', 'duplicate_tool_call_id'],
     ['core-results-arguments-match-no-call', 'duplicate_tool_call_id'],
+    ['core-anthropic-result-block-of-other-kind', 'duplicate_tool_call_id'],
     ['core-anthropic-stored-tool-use-without-id', 'invalid_tool_call_id'],
     ['core-anthropic-stored-tool-result-without-id', 'invalid_tool_call_id'],
     ['core-anthropic-appended-call-unusable-arguments', 'malformed_tool_call_arguments'],
@@ -391,15 +416,13 @@ test('core: an empty id is no id, refused with invalid_tool_call_id on every pro
 // result whose arguments contradict it. A result with no arguments claims
 // nothing, so it contradicts nothing.
 const contradictions = vector => {
-  let calls = [];
   let found = 0;
-  for (const message of vector.messages) {
-    if (message.role === 'assistant') {
-      const own = callsOf(vector, message);
-      if (own.length > 0) calls = own;
-    } else if (message.role === 'tool_results') {
-      const taken = new Map();
-      for (const result of inCallOrder(message.results, calls, call => call.key, call => call.name, entry => resultKey(vector, entry))) {
+  const placed = placeSteps(vector.messages, message => callsOf(vector, message), call => call.key, call => call.name, entry => resultKey(vector, entry));
+  for (const [messageIndex, message] of vector.messages.entries()) {
+    if (message.role === 'tool_results') {
+      const { step: { calls }, results: ordered } = placed.get(messageIndex);
+      const taken = placed.get(messageIndex).step.contradictionTaken ??= new Map();
+      for (const result of ordered) {
         const key = resultKey(vector, result);
         const named = calls.filter(call => call.key === key);
         if (named.length === 0) continue;
@@ -546,27 +569,37 @@ test('results are placed by id and stored name, filling each group in row order;
 test('core minted ids: each vector is a response with a missing and an empty tool-call id, and a shape every minted id must meet', () => {
   const { minted } = vectors.core;
   assert.ok(typeof minted.note === 'string' && minted.note.length > 0, 'the minted section carries its note');
-  const patterns = { 'openai-chat': '^openai_[0-9A-HJKMNP-TV-Z]{26}$', mistral: '^[a-zA-Z0-9]{9}$' };
-  assert.deepEqual(minted.vectors.map(vector => vector.provider).sort(), Object.keys(patterns).sort(), 'Chat Completions and Mistral');
+  const ulid = '[0-9A-HJKMNP-TV-Z]{26}';
+  const patterns = { 'openai-chat': `^openai_${ulid}$`, mistral: '^[a-zA-Z0-9]{9}$', 'openai-responses': `^openai_${ulid}$`, anthropic: `^anthropic_${ulid}$` };
+  assert.deepEqual(minted.vectors.map(vector => vector.provider).sort(), Object.keys(patterns).sort(), 'Chat Completions, Mistral, Responses and Anthropic');
   for (const vector of minted.vectors) {
     assert.deepEqual(Object.keys(vector).sort(), ['delivery', 'expected', 'id', 'provider', 'response', 'title'], `${vector.id}: keys`);
     assert.deepEqual(vector.delivery.slice().sort(), ['complete', 'streamed'], `${vector.id}: both deliveries`);
     const calls = vector.response.tool_calls;
-    assert.ok(calls.some(entry => !Object.hasOwn(entry, 'id')), `${vector.id}: a call with no id`);
-    assert.ok(calls.some(entry => entry.id === ''), `${vector.id}: a call with an id of ""`);
-    assert.ok(calls.every(entry => typeof entry.function?.name === 'string' && typeof entry.function?.arguments === 'string'), `${vector.id}: calls in the provider's form`);
+    const minting = vector.provider === 'openai-responses' ? 'call_id' : 'id';
+    assert.ok(calls.some(entry => !Object.hasOwn(entry, minting)), `${vector.id}: a call with no ${minting}`);
+    assert.ok(calls.some(entry => entry[minting] === ''), `${vector.id}: a call with a ${minting} of ""`);
+    const providerForm = {
+      'openai-responses': entry => entry.type === 'function_call' && typeof entry.id === 'string' && entry.id !== '' && typeof entry.name === 'string' && typeof entry.arguments === 'string',
+      anthropic: entry => entry.type === 'tool_use' && typeof entry.name === 'string' && entry.input !== null && typeof entry.input === 'object' && !Array.isArray(entry.input),
+    }[vector.provider] ?? (entry => typeof entry.function?.name === 'string' && typeof entry.function?.arguments === 'string');
+    assert.ok(calls.every(providerForm), `${vector.id}: calls in the provider's form`);
     assert.deepEqual(Object.keys(vector.expected), ['shape'], `${vector.id}: a shape, not bytes`);
     const { shape } = vector.expected;
-    assert.deepEqual(Object.keys(shape).sort(), ['id_pattern', 'replay', 'unique_in_step'], `${vector.id}: shape keys`);
-    assert.equal(shape.id_pattern, patterns[vector.provider], `${vector.id}: the provider's id format`);
+    const patternKey = vector.provider === 'openai-responses' ? 'call_id_pattern' : 'id_pattern';
+    const shapeKeys = vector.provider === 'openai-responses' ? ['call_id_pattern', 'item_ids', 'replay', 'unique_in_step'] : ['id_pattern', 'replay', 'unique_in_step'];
+    assert.deepEqual(Object.keys(shape).sort(), shapeKeys, `${vector.id}: shape keys`);
+    assert.equal(shape[patternKey], patterns[vector.provider], `${vector.id}: the provider's id format`);
+    if (vector.provider === 'openai-responses') assert.deepEqual(shape.item_ids, calls.map(entry => entry.id), `${vector.id}: each call keeps its item id`);
     assert.equal(shape.unique_in_step, true, vector.id);
     assert.equal(shape.replay, 'sent', vector.id);
-    const pattern = new RegExp(shape.id_pattern);
+    const pattern = new RegExp(shape[patternKey]);
     assert.ok(!pattern.test(''), `${vector.id}: the pattern refuses an empty id`);
   }
-  const ulid = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
-  assert.match(`openai_${ulid}`, new RegExp(patterns['openai-chat']), 'a ULID after the provider prefix');
-  assert.match(`mistral_${ulid}`.slice(-9), new RegExp(patterns.mistral), 'the last nine characters, for Mistral');
+  const sample = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
+  assert.match(`openai_${sample}`, new RegExp(patterns['openai-chat']), 'a ULID after the provider prefix');
+  assert.match(`anthropic_${sample}`, new RegExp(patterns.anthropic), 'a ULID after the provider prefix, for Anthropic');
+  assert.match(`mistral_${sample}`.slice(-9), new RegExp(patterns.mistral), 'the last nine characters, for Mistral');
   assert.doesNotMatch(`openai_${'I'.repeat(26)}`, new RegExp(patterns['openai-chat']), 'Crockford base 32 only');
 });
 
@@ -614,4 +647,45 @@ test('core: an empty Responses item id is no item id; a stored block without an 
   const lastResult = byCallId.messages.at(-1).results[0];
   assert.ok(!byCallId.messages.some(m => m.role === 'assistant' && m.tool_calls.some(call => call.id === lastResult.id)), 'the result\'s item id names no call');
   assert.deepEqual(byCallId.expected.items.at(-1), { type: 'function_call_output', call_id: 'call_a_1', output: 'ok 2' }, 'it pairs by call_id, under the renamed call_id');
+});
+
+test('a step\'s results are placed together across all of its tool-result messages, each message keeping its count', () => {
+  const harness = vectors.vectors.find(vector => vector.id === 'results-split-over-two-messages-placed-together');
+  const coreForm = core.find(vector => vector.id === 'core-results-split-over-two-messages-placed-together');
+  for (const vector of [harness, coreForm]) {
+    const resultMessages = vector.messages.filter(m => m.role === 'tool_results');
+    assert.equal(resultMessages.length, 2, `${vector.id}: two result messages`);
+    assert.ok(resultMessages.every(m => m.results.length === 1), `${vector.id}: one result in each`);
+    const calls = vector.messages.find(m => m.role === 'assistant' && m.tool_calls.length > 0).tool_calls;
+    // Placed one message at a time, each lone result stays put, and the first
+    // (plain) then pairs with the first call (gated): a contradiction.
+    const alone = resultMessages.flatMap(m => inCallOrder(m.results, calls, call => call.id, call => call.name));
+    assert.notEqual(alone[0].name, calls[0].name, `${vector.id}: placing each message alone would pair plain with gated`);
+  }
+  assert.deepEqual(harness.expected.sent.filter(m => m.role === 'tool_results').map(m => m.results.map(result => [result.id, result.content])), [[['c1', 'ok gated']], [['c1_1', 'ok plain']]], 'harness: call order across both messages');
+  assert.deepEqual(coreForm.expected.messages.filter(m => m.role === 'user' && Array.isArray(m.content) && m.content.some(block => block.type === 'tool_result')).map(m => m.content.map(block => [block.tool_use_id, block.content])), [[['c1', 'ok gated']], [['c1_1', 'ok plain']]], 'core: the same, one user message per result message');
+});
+
+test('core: a ghost result matches only its own step; stored result blocks pair only with a call block of their kind', () => {
+  const byId = id => core.find(vector => vector.id === id);
+  const ghost = byId('core-responses-ghost-result-matches-only-its-step');
+  const ghostResult = ghost.messages[2].results.find(result => !Object.hasOwn(result, 'call_id'));
+  assert.ok(!ghost.messages[1].tool_calls.some(call => call.id === ghostResult.id || call.call_id === ghostResult.id), 'the ghost names no call of its step');
+  assert.ok(ghost.messages[3].tool_calls.some(call => call.id === ghostResult.id), 'a later step\'s call has the ghost\'s id as its item id');
+  assert.ok(ghost.expected.items.some(item => item.type === 'function_call_output' && item.call_id === ghostResult.id && item.output === ghostResult.content), 'the ghost is sent under its own id');
+  const later = ghost.expected.items.filter(item => item.type === 'function_call').at(-1);
+  assert.notEqual(later.id, ghostResult.id, 'the later call is renamed, not paired with the ghost');
+  assert.equal(later.call_id, 'call_2');
+
+  const kind = byId('core-anthropic-result-blocks-pair-by-kind');
+  const content = kind.expected.messages.find(m => m.role === 'assistant').content;
+  const server = content.find(block => block.type === 'server_tool_use');
+  const client = content.find(block => block.type === 'tool_use');
+  assert.equal(content.find(block => block.type === 'web_search_tool_result').tool_use_id, server.id, 'the server result names the server call');
+  assert.notEqual(client.id, server.id, 'the client call takes its own wire id');
+  assert.deepEqual(kind.expected.messages.at(-1).content.map(block => block.tool_use_id), [client.id], 'the client result names the client call');
+  const other = byId('core-anthropic-result-block-of-other-kind');
+  const blocks = other.messages.find(m => m.role === 'assistant').content_blocks;
+  assert.ok(!blocks.some(block => block.type === 'server_tool_use' || block.type === 'mcp_tool_use'), 'no server call block in the turn');
+  assert.deepEqual(other.expected, { refused: 'duplicate_tool_call_id' });
 });
