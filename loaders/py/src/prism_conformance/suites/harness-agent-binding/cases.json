@@ -2,7 +2,7 @@
   "suite": "harness-agent-binding",
   "schema_version": 1,
   "corpus_version": "0.2.0",
-  "generated_by": "Hand-written expectations (G-321 E), written before any language ran. Each language's runner drives its real runtime with a fake model client and asserts the outcome equals `expected`; `result` records those measured outcomes.",
+  "generated_by": "Hand-written expectations (G-321 E), written before any language ran. Each language's runner drives its real runtime with a fake model client and asserts the outcome equals `expected`; no per-language result is kept here.",
   "pins_note": "Which provider and model a run, and a subagent's child, actually request, and which delegations are refused before any request. The fake: when run.delegate is set the parent's first step calls that subagent tool with task `t`, the child answers, the parent then answers. Recorded: provider and model of the FIRST parent and FIRST child request; `refused: config` when the run is refused before any provider request.",
   "cases": [
     {

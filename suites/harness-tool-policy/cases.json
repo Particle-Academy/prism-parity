@@ -2,7 +2,7 @@
   "suite": "harness-tool-policy",
   "schema_version": 1,
   "corpus_version": "0.2.0",
-  "generated_by": "Hand-written expectations (G-326), written before any language ran; args_digest computed from the RFC 8785 rule by the generator, not by a harness. Each language's runner drives its real runtime with a fake model client and asserts the outcome equals `expected`; `result` records those measured outcomes.",
+  "generated_by": "Hand-written expectations (G-326); htp-0001 to htp-0027 were written before any language ran, and htp-0028 to htp-0032 were added after the first build; args_digest computed from the RFC 8785 rule by the generator, not by a harness. Each language's runner drives its real runtime with a fake model client and asserts the outcome equals `expected`; no per-language result is kept here.",
   "pins_note": "Which approval-gated calls a host ToolPolicy lets run without asking, and which policies are refused before any run. The fake model asks for `calls` in its first step, then answers. Every tool needs approval by mode. A tool with `provider` is supplied at resolve time by a tool provider registered under that name, as an MCP bridge supplies one; the registry scopes it to that name whatever `server` the tool itself declares, so `server` on such a tool is only its claim. A tool without `provider` is a native, statically registered tool. Recorded: `refused` (the error code when the policy is refused at construction or at install), the tools that ran, the tools of the last response's pending approvals, and the decision events projected to type, server, tool, args_digest, decided_by and policy_revision. `then` replaces the policy and resumes with no decision.",
   "cases": [
     {

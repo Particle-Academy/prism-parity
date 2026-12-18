@@ -111,6 +111,10 @@ export function approvalPairingFailures(document) {
       if (!isDeepStrictEqual(outcome.decided, Array(calls).fill(false))) failures.push(`${row.id}: the denial is the decision the thread records (expected.decided ${JSON.stringify(outcome.decided)})`);
       if (!isDeepStrictEqual(outcome.outcomes, Array(calls).fill(DENIED))) failures.push(`${row.id}: each call is answered with the denial (expected.outcomes ${JSON.stringify(outcome.outcomes)})`);
     }
+    // Coherence: only a row that resumes can have its resume refused, and a row that records no rounds has no round
+    // refusals.
+    if (row.expected && Object.hasOwn(row.expected, 'resume_refusals') && !String(row.supersede ?? '').endsWith('_resume') && UNSUPPLIED.has(row.supersede)) failures.push(`${row.id}: only a row that resumes a host step records resume_refusals`);
+    if (Array.isArray(row.rounds) && row.rounds.length === 0 && row.expected && Array.isArray(row.expected.refusals) && row.expected.refusals.length > 0) failures.push(`${row.id}: a row with no rounds has no round refusals`);
     (row.rounds ?? []).forEach((round, r) => {
       const decided = new Set();
       for (const decision of round) {
