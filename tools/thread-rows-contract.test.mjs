@@ -401,3 +401,14 @@ test('a refused item\'s raw text in a list nested in a list is sealed', () => {
   everywhere(document, 'thr-0067', (rows) => { rows[0].additional_content.content_blocks[0].nested = [[{ arguments: '{"evil":true}' }]]; });
   assert.notDeepEqual(threadRowsFailures(document).filter((failure) => failure.startsWith('thr-0067')), []);
 });
+
+test('an item carrying a ruled object may encode it in its own key order, compactly and naming each key once', () => {
+  const calls = [{ id: 'fc_d', name: 'clock', arguments: '{"b":1,"1":2,"1":3}', result_id: 'call_d' }];
+  const rowCalls = [{ id: 'fc_d', name: 'clock', arguments: { b: 1, 1: 3 }, result_id: 'call_d', reasoning_id: null, reasoning_summary: null }];
+  const items = [item('d', '{"b":1,"1":2,"1":3}')];
+  for (const kept of ['{"b":1,"1":3}', '{"1":3,"b":1}']) assert.deepEqual(sealingRow(fixture(), { calls, rowCalls, items, stored: [item('d', kept)] }), []);
+  for (const kept of ['{"b":1,"1":2}', '{"b": 1,"1":3}', '{"b":1,"1":3,"1":3}']) assert.notDeepEqual(sealingRow(fixture(), { calls, rowCalls, items, stored: [item('d', kept)] }), []);
+  const objectCalls = [{ id: 'fc_o', name: 'clock', arguments: { b: 1, 2: 2 }, result_id: 'call_o' }];
+  const objectRowCalls = [{ ...objectCalls[0], reasoning_id: null, reasoning_summary: null }];
+  assert.deepEqual(sealingRow(fixture(), { calls: objectCalls, rowCalls: objectRowCalls, items: [item('o', '{"b":1,"2":2}')] }), []);
+});
