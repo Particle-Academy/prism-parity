@@ -1,0 +1,110 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { compile } from '@particle-academy/fancy-schema';
+import { expectedFor, mcpParamHeaderFailures, observeOutcome } from './mcp-param-header/contract.mjs';
+import { gates } from './gate-contracts.mjs';
+import { requireVerdict } from './alignment-contracts.mjs';
+
+const check = compile(JSON.parse(readFileSync(new URL('../schema/cases.schema.json', import.meta.url), 'utf8')));
+const recorded = () => JSON.parse(readFileSync(new URL('../suites/mcp-param-header/cases.json', import.meta.url), 'utf8'));
+
+// A small document of every row shape, independent of the recorded corpus, so
+// the schema and contract controls below hold whatever the corpus holds.
+const every = (outcome) => ({ php: outcome, ts: outcome, py: outcome });
+const fixture = () => ({
+  suite: 'mcp-param-header',
+  schema_version: 1,
+  corpus_version: '0.0.0',
+  cases: [
+    { id: 'mph-0001', title: 'plain', since: '0.0.0', notes: 'A plain printable value is placed in the header as written.',
+      given: { kind: 'mirror', type: 'string', value_json: '"eu-west"' },
+      prediction: { header: 'eu-west' }, result: every({ header: 'eu-west' }), agrees: true },
+    { id: 'mph-0002', title: 'line break', since: '0.0.0', notes: 'Hostile: a line break travels encoded.',
+      given: { kind: 'mirror', type: 'string', value_json: '"a\\r\\nX-Other: 1"' },
+      prediction: { header: '=?base64?YQ0KWC1PdGhlcjogMQ==?=' }, result: every({ header: '=?base64?YQ0KWC1PdGhlcjogMQ==?=' }), agrees: true },
+    { id: 'mph-0003', title: 'wrong type', since: '0.0.0', notes: 'Hostile: a string where an integer is declared is refused.',
+      given: { kind: 'mirror', type: 'integer', value_json: '"42"' },
+      prediction: { refused: 'mirrored_parameter_refused' }, result: every({ refused: 'mirrored_parameter_refused' }), agrees: true },
+    { id: 'mph-0004', title: 'per language', since: '0.0.0', notes: 'A whole number written with a fraction.',
+      given: { kind: 'mirror', type: 'integer', value_json: '3.0' },
+      prediction_by_language: { php: { header: '3' }, ts: { header: '3' }, py: { refused: 'mirrored_parameter_refused' } },
+      divergence: 'Each language reads the JSON text with its own decoder.',
+      result: { php: { header: '3' }, ts: { header: '3' }, py: { refused: 'mirrored_parameter_refused' } }, agrees: false },
+  ],
+});
+
+test('parameter header gate rejects zero work, drift, missing predictions and failed exits', () => {
+  const valid = 'mcp-param-header ts: 27 executed; 0 changed; predictions and check passed.';
+  assert.doesNotThrow(() => requireVerdict('mcpParamHeader', { status: 0, stdout: valid }, gates.mcpParamHeader));
+  for (const stdout of ['', valid.replace('27 executed', '0 executed'), valid.replace('0 changed', '1 changed'), valid.replace('predictions and ', '')]) {
+    assert.throws(() => requireVerdict('mcpParamHeader', { status: 0, stdout }, gates.mcpParamHeader), /missing.*verdict/);
+  }
+  assert.throws(() => requireVerdict('mcpParamHeader', { status: 1, stdout: valid }, gates.mcpParamHeader), /exit/);
+});
+
+test('the control fixture satisfies the schema and the contract', () => {
+  assert.equal(check(fixture()).valid, true);
+  assert.deepEqual(mcpParamHeaderFailures(fixture()), []);
+});
+
+test('the recorded corpus satisfies the schema and its predictions', () => {
+  assert.equal(check(recorded()).valid, true);
+  assert.deepEqual(mcpParamHeaderFailures(recorded()), []);
+});
+
+for (const [name, mutate] of [
+  ['no cases', (d) => { d.cases = []; }],
+  ['missing PHP column', (d) => { delete d.cases[0].result.php; }],
+  ['foreign language', (d) => { d.cases[0].result.ruby = null; }],
+  ['unknown operation', (d) => { d.cases[0].given.kind = 'body'; }],
+  ['an unknown schema type', (d) => { d.cases[0].given.type = 'number'; }],
+  ['an argument given as a value rather than JSON text', (d) => { d.cases[0].given.value_json = 42; }],
+  ['an outcome with both a header and a refusal', (d) => { d.cases[0].prediction = { header: 'x', refused: 'mirrored_parameter_refused' }; }],
+  ['a per-language prediction missing a language', (d) => { delete d.cases[3].prediction_by_language.py; }],
+  ['an extra observation field', (d) => { d.cases[0].result.ts = { header: 'eu-west', raw: 'private' }; }],
+  ['a case without a reason', (d) => { d.cases[0].notes = ''; }],
+  ['a malformed identity', (d) => { d.cases[0].id = 'mp-0001'; }],
+]) test(`parameter header schema refuses ${name}`, () => {
+  const document = fixture(); mutate(document); assert.equal(check(document).valid, false);
+});
+
+for (const [name, mutate, pattern] of [
+  ['a row with both prediction forms', (d) => { d.cases[0].prediction_by_language = d.cases[3].prediction_by_language; }, /exactly one of/],
+  ['a row with neither prediction form', (d) => { delete d.cases[0].prediction; }, /exactly one of/],
+  ['a per-language prediction with no divergence note', (d) => { delete d.cases[3].divergence; }, /divergence note/],
+  ['a per-language prediction that is the same everywhere', (d) => { d.cases[3].prediction_by_language.py = { header: '3' }; d.cases[3].result.py = { header: '3' }; d.cases[3].agrees = true; }, /belongs in prediction/],
+  ['a divergence note on a shared prediction', (d) => { d.cases[0].divergence = 'no'; }, /belongs only on a per-language/],
+  ['argument text that is not JSON', (d) => { d.cases[0].given.value_json = '{'; }, /not JSON text/],
+  ['forged agreement over native drift', (d) => { d.cases[1].result.py = { header: 'a\r\nX-Other: 1' }; }, /agreement differs/],
+]) test(`parameter header contract refuses ${name}`, () => {
+  const document = fixture(); mutate(document); assert.match(mcpParamHeaderFailures(document).join('\n'), pattern);
+});
+
+test('three languages agreeing on a raw line break fail the prediction', () => {
+  const document = fixture();
+  for (const language of ['php', 'ts', 'py']) document.cases[1].result[language] = { header: 'a\r\nX-Other: 1' };
+  assert.match(mcpParamHeaderFailures(document).join('\n'), /mph-0002\/php: prediction failed/);
+});
+
+test('three languages agreeing to coerce a wrongly typed value fail the prediction', () => {
+  const document = fixture();
+  for (const language of ['php', 'ts', 'py']) document.cases[2].result[language] = { header: '42' };
+  assert.match(mcpParamHeaderFailures(document).join('\n'), /mph-0003\/ts: prediction failed/);
+});
+
+test('each language is held to its own expectation on a per-language row', () => {
+  const document = fixture();
+  assert.deepEqual(expectedFor(document.cases[3], 'py'), { refused: 'mirrored_parameter_refused' });
+  document.cases[3].result.py = { header: '3' };
+  document.cases[3].agrees = true;
+  assert.match(mcpParamHeaderFailures(document).join('\n'), /mph-0004\/py: prediction failed/);
+});
+
+test('the normaliser keeps a header or a refusal and turns anything else into a failing outcome', () => {
+  assert.deepEqual(observeOutcome({ header: 'x' }), { header: 'x' });
+  assert.deepEqual(observeOutcome({ header: null }), { header: null });
+  assert.deepEqual(observeOutcome({ refused: 'mirrored_parameter_refused' }), { refused: 'mirrored_parameter_refused' });
+  assert.deepEqual(observeOutcome({ error: 'TypeError: boom' }), { unexpected: 'TypeError: boom' });
+  assert.deepEqual(observeOutcome(undefined), { unexpected: 'no outcome' });
+});

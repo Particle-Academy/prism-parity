@@ -1,0 +1,94 @@
+#!/usr/bin/env node
+// Build suites/mcp-param-header/cases.json from the reference's vectors file.
+//
+//   node tools/mcp-param-header/import-vectors.mjs <vectors.json> <sha256>
+//
+// The file must hash to the sha256 given, so the rows imported are the rows
+// that were reviewed. Each vector row is:
+//   type        "string" | "integer" | "boolean", the schema type of `v`
+//   value_json  the argument as JSON text (`value` is accepted only where its
+//               JSON form is unambiguous: never a number with a fraction or
+//               beyond 2^53, whose text is what the row is about)
+//   one of      header: string | null, or refused: <code>   (all languages)
+//               by_language: { php, ts, py } of those       (with `note`)
+//   note        optional; required with by_language, saying why they differ
+// Result columns start empty; `node tools/mcp-param-header.mjs <lang> --record`
+// fills them from native execution.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
+const [path, sha256] = process.argv.slice(2);
+assert(path && /^[0-9a-f]{64}$/.test(sha256 ?? ''), 'Usage: node tools/mcp-param-header/import-vectors.mjs <vectors.json> <sha256>');
+const bytes = readFileSync(path);
+const actual = createHash('sha256').update(bytes).digest('hex');
+assert.equal(actual, sha256, `vectors file hashes to ${actual}, not the sha256 given`);
+const vectors = JSON.parse(bytes.toString('utf8'));
+assert(Array.isArray(vectors.rows) && vectors.rows.length > 0, 'vectors file has no rows');
+
+const languages = ['php', 'ts', 'py'];
+const outcome = (row, where) => {
+  if (typeof row.refused === 'string') return { refused: row.refused };
+  assert('header' in row && (row.header === null || typeof row.header === 'string'), `${where}: no header or refused`);
+  return { header: row.header };
+};
+const ambiguous = (value) => typeof value === 'number' && (!Number.isInteger(value) || !Number.isSafeInteger(value));
+const ascii = (text) => text.replace(/[^\x20-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+
+const noteFor = (type, expected) => {
+  if ('refused' in expected) return `Hostile: a value that is not a ${type} where the schema declares one is refused, not turned into a header.`;
+  if (expected.header === null) return 'A value the declared type cannot carry, or an absent one, adds no header at all.';
+  return expected.header.startsWith('=?base64?')
+    ? 'Hostile: a model-chosen value with a line break, a control or non-ASCII character, edge whitespace or the encoded-form prefix travels encoded, so it cannot add a header line or pass for an encoded value.'
+    : 'A plain printable value is placed in the header as written.';
+};
+
+const version = readFileSync(join(root, 'VERSION'), 'utf8').trim();
+const cases = vectors.rows.map((row, index) => {
+  const id = `mph-${String(index + 1).padStart(4, '0')}`;
+  assert(['string', 'integer', 'boolean'].includes(row.type), `${id}: unknown type`);
+  let valueJson = row.value_json;
+  if (valueJson === undefined) {
+    assert(!ambiguous(row.value), `${id}: a number whose JSON text matters needs value_json`);
+    valueJson = JSON.stringify(row.value);
+  }
+  assert.equal(typeof valueJson, 'string', `${id}: value_json must be JSON text`);
+  JSON.parse(valueJson);
+
+  const entry = { id, title: ascii(`${row.type} given ${valueJson}`).slice(0, 120), since: version };
+  if (row.by_language) {
+    assert(typeof row.note === 'string' && row.note.trim() !== '', `${id}: a per-language row needs a note`);
+    const byLanguage = Object.fromEntries(languages.map((language) => [language, outcome(row.by_language[language] ?? {}, `${id}/${language}`)]));
+    Object.assign(entry, {
+      notes: noteFor(row.type, byLanguage.php),
+      given: { kind: 'mirror', type: row.type, value_json: valueJson },
+      prediction_by_language: byLanguage,
+      divergence: row.note,
+    });
+  } else {
+    const expected = outcome(row, id);
+    Object.assign(entry, {
+      notes: row.note ?? noteFor(row.type, expected),
+      given: { kind: 'mirror', type: row.type, value_json: valueJson },
+      prediction: expected,
+    });
+  }
+  entry.result = { php: null, ts: null, py: null };
+  entry.agrees = false;
+  return entry;
+});
+
+const document = {
+  suite: 'mcp-param-header',
+  schema_version: 1,
+  corpus_version: version,
+  generated_by: `tools/mcp-param-header/import-vectors.mjs from vectors sha256 ${sha256}`,
+  scope: 'The Mcp-Param-V header MirroredParameters builds for one call, from a tool whose one property v carries x-mcp-header, for each argument value.',
+  cases,
+};
+const out = join(root, 'suites/mcp-param-header/cases.json');
+writeFileSync(out, JSON.stringify(document, null, 2).replace(/[\u007f-￿]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`) + '\n');
+console.log(`mcp-param-header: ${cases.length} cases imported from ${sha256}.`);
