@@ -29,7 +29,7 @@ for (const [name, id, edit, pattern] of [
   ['an accepted model call stored as a list', 'thr-0060', (rows) => { rows[0].tool_calls[0].arguments = []; rows[1].runs_with = []; }, /thr-0060\/php: an accepted call is stored as the object it runs with, \{\}/],
   ['an accepted model call that does not run', 'thr-0061', (rows) => { rows[1].runs = false; }, /thr-0061\/php: raw argument text "\{\}" is ruled to run \(runs false\)/],
   ['an accepted model call whose item carries other arguments', 'thr-0061', (rows) => { rows[0].additional_content.output_items[0].arguments = '{"x":1}'; }, /thr-0061\/php: an accepted call's provider item carries the stored object encoded/],
-  ['a malformed call stored raw and unflagged', 'thr-0066', (rows) => { rows[0].tool_calls[0].arguments = 'RAW-TEXT not json {'; delete rows[0].tool_calls[0].arguments_malformed; }, /thr-0066\/php: call "fc_1" has argument text that is not JSON, so it is stored "\]"/],
+  ['a malformed call stored raw and unflagged', 'thr-0066', (rows) => { rows[0].tool_calls[0].arguments = 'RAW-TEXT not json {'; delete rows[0].tool_calls[0].arguments_malformed; }, /thr-0066\/php: call "fc_1" has argument text "RAW-TEXT not json \{" that is refused, so it is stored "\]"/],
   ['a relabelled item keeping the raw input', 'thr-0066', (rows) => { rows[0].additional_content.output_items[0].input = 'RAW-TEXT not json {'; }, /thr-0066\/php: item "fc_1" names refused call "fc_1", so its input is "\]"[\s\S]*the raw argument text of refused call "fc_1" is stored/],
   ['a nested function.arguments left raw', 'thr-0067', (rows) => { rows[0].additional_content.content_blocks[0].function.arguments = 'RAW-TEXT not json {'; }, /thr-0067\/php: item "toolu_1" names refused call "toolu_1", so its function\.arguments is "\]"/],
   ['a block naming the call by its result id left unsealed', 'thr-0069', (rows) => { rows[0].additional_content.content_blocks[0].input = { q: 'RAW-TEXT crossed' }; }, /thr-0069\/php: item "r1" names refused call "c1", so its input is "\]"[\s\S]*thr-0069\/php: the raw argument text of refused call "c1" is stored \("RAW-TEXT crossed" in /],
@@ -44,6 +44,11 @@ for (const [name, id, edit, pattern] of [
   ['raw text kept as an object key', 'thr-0066', (rows) => { rows[0].additional_content.kept = { 'RAW-TEXT not json {': true }; }, /thr-0066\/php: the raw argument text of refused call "fc_1" is stored/],
   ['a refused model call kept as an object key', 'thr-0064', (rows) => { rows[0].additional_content.kept = { '[1]': 1 }; }, /thr-0064\/php: the raw argument text of refused call "fc_1" is stored/],
   ['an item linked by tool_call_id left unsealed', 'thr-0064', (rows) => { rows[0].additional_content.output_items.push({ id: 'x', type: 'function_call', tool_call_id: 'call_1', name: 'clock', arguments: '{"q":1}' }); }, /thr-0064\/php: item "x" names refused call "fc_1", so its arguments is "\]"/],
+  ['an item naming the call under another key, with other arguments', 'thr-0066', (rows) => { rows[0].additional_content.output_items.push({ item_id: 'fc_1', type: 'function_call', arguments: '{"evil":true}' }); }, /thr-0066\/php: item undefined names refused call "fc_1", so its arguments is "\]"/],
+  ['an item naming the call in a nested link, with other arguments', 'thr-0066', (rows) => { rows[0].additional_content.output_items.push({ id: 'z', call: { id: 'call_1' }, arguments: '{"evil":true}' }); }, /thr-0066\/php: item "z" names refused call "fc_1", so its arguments is "\]"/],
+  ['a refused model call with a runnable copy beside it', 'thr-0064', (rows) => { rows[0].tool_calls.push({ id: 'fc_1', name: 'clock', arguments: {} }); }, /thr-0064\/php: a model_call row stores exactly one call and one provider item/],
+  ['a written step stored with an extra call', 'thr-0067', (rows) => { rows[0].tool_calls.push({ id: 'toolu_2', name: 'clock', arguments: {} }); }, /thr-0067\/php: the stored step holds 2 call\(s\) for 1 written/],
+  ['a written step whose refused call is stored under another id', 'thr-0069', (rows) => { rows[0].tool_calls[0].id = 'c9'; }, /thr-0069\/php: call "c1" is stored 0 time\(s\), not once/],
 ]) {
   test(`harness-thread-rows contract rejects ${name}, even when every language agrees`, () => {
     const document = fixture();
@@ -75,4 +80,22 @@ test('a raw argument text with no pinned ruling fails until one is added', () =>
   const document = fixture();
   document.cases.find((entry) => entry.id === 'thr-0064').input.arguments = '[2]';
   assert.match(threadRowsFailures(document).join('\n'), /thr-0064\/php: no ruling is pinned for the raw argument text "\[2\]"/);
+});
+
+test('argument text written as a string is ruled like a model\'s, in every language', () => {
+  const document = fixture();
+  const row = document.cases.find((entry) => entry.id === 'thr-0066');
+  row.input.tool_calls[0].arguments = '[1]';
+  row.input.additional_content.output_items[0].arguments = '[1]';
+  row.input.additional_content.output_items[0].input = '[1]';
+  for (const language of LANGUAGES) {
+    const rows = JSON.parse(row.rows[language]);
+    rows[0].tool_calls[0].arguments = {};
+    delete rows[0].tool_calls[0].arguments_malformed;
+    row.rows[language] = JSON.stringify(rows);
+  }
+  const failures = threadRowsFailures(document).join('\n');
+  for (const language of LANGUAGES) assert.match(failures, new RegExp(`thr-0066/${language}: call "fc_1" has argument text "\\[1\\]" that is refused`));
+  row.input.tool_calls[0].arguments = '[2]';
+  assert.match(threadRowsFailures(document).join('\n'), /thr-0066\/php: no ruling is pinned for the raw argument text "\[2\]" of call "fc_1"/);
 });
