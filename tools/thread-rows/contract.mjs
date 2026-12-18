@@ -25,6 +25,12 @@ import { isDeepStrictEqual } from 'node:util';
 // - a model_call row stores exactly one call and one item; a written step's
 //   calls are matched to the stored ones by id, and argument text written as
 //   a string is ruled like a model's;
+// - a model_call row's stored call and provider item are the call written, by
+//   identity: the call's id and result id, and the item's id and call_id;
+// - an item is any object at any depth under additional_content, so an item
+//   nested in a block or kept under another key is sealed like a top-level one;
+// - the security rows are pinned by id with their kind (and a model call's raw
+//   text): removing or relabelling one fails;
 // - every language has a recorded value for these rows: a null slot is not
 //   recorded, and fails rather than skipping the checks.
 const SEALED = ']';
@@ -33,6 +39,21 @@ const ARGUMENT_FIELDS = ['arguments', 'input'];
 const REFUSED_TEXTS = new Set([' ', '""', '[1]']);
 const EMPTY_TEXTS = new Set(['', 'null', '[]', '{}', '0']);
 const FRAGMENT = 8;
+// The security rows, by id: removing one or changing what it writes fails.
+const PINNED = new Map([
+  ['thr-0057', { write: 'model_call', arguments: '' }],
+  ['thr-0058', { write: 'model_call', arguments: ' ' }],
+  ['thr-0059', { write: 'model_call', arguments: 'null' }],
+  ['thr-0060', { write: 'model_call', arguments: '[]' }],
+  ['thr-0061', { write: 'model_call', arguments: '{}' }],
+  ['thr-0062', { write: 'model_call', arguments: '0' }],
+  ['thr-0063', { write: 'model_call', arguments: '""' }],
+  ['thr-0064', { write: 'model_call', arguments: '[1]' }],
+  ['thr-0066', { write: 'assistant' }],
+  ['thr-0067', { write: 'assistant' }],
+  ['thr-0068', { write: 'assistant' }],
+  ['thr-0069', { write: 'assistant' }],
+]);
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const refused = (call) => call?.arguments === SEALED && call?.arguments_malformed === true;
@@ -61,6 +82,19 @@ const providerItems = (row) => [
   ...(Array.isArray(row?.additional_content?.output_items) ? row.additional_content.output_items : []),
   ...(Array.isArray(row?.additional_content?.content_blocks) ? row.additional_content.content_blocks : []),
 ].filter(isObject);
+
+// Every object at any depth under a row's additional_content: an item nested in a block, or kept under another key.
+function deepItems(row) {
+  const out = [];
+  const walk = (value) => {
+    if (Array.isArray(value)) { for (const item of value) walk(item); return; }
+    if (!isObject(value)) return;
+    out.push(value);
+    for (const item of Object.values(value)) walk(item);
+  };
+  if (isObject(row?.additional_content)) for (const value of Object.values(row.additional_content)) walk(value);
+  return out;
+}
 
 // What core does with a model call's raw argument text, as ruled: { runs, with } or undefined when no ruling covers it.
 function ruledVerdict(text) {
@@ -113,7 +147,7 @@ function sealedItemFailures(where, callId, identities, rows) {
   const failures = [];
   const named = namesCall(identities);
   for (const row of (Array.isArray(rows) ? rows : []).filter(isObject)) {
-    for (const item of providerItems(row).filter(named)) {
+    for (const item of deepItems(row).filter(named)) {
       for (const [field, value] of argumentFields(item)) {
         if (value !== SEALED) failures.push(`${where}: item ${JSON.stringify(item.id)} names refused call ${JSON.stringify(callId)}, so its ${field} is "]" (stored ${JSON.stringify(value)})`);
       }
@@ -131,6 +165,8 @@ function modelCallFailures(where, input, rows) {
   const ruled = ruledVerdict(input.arguments);
   if (ruled === undefined) return [`${where}: no ruling is pinned for the raw argument text ${JSON.stringify(input.arguments)}; add one to tools/thread-rows/contract.mjs`];
   const item = providerItems(stored)[0];
+  if (call.id !== input.id || call.result_id !== input.result_id) failures.push(`${where}: the stored call is the call written, by identity: id ${JSON.stringify(input.id)} and result id ${JSON.stringify(input.result_id)} (stored ${JSON.stringify(call.id)} and ${JSON.stringify(call.result_id)})`);
+  if (item?.id !== input.id || item?.call_id !== input.result_id) failures.push(`${where}: the provider item is the call written, by identity: id ${JSON.stringify(input.id)} and call_id ${JSON.stringify(input.result_id)} (item ${JSON.stringify(item?.id)} and ${JSON.stringify(item?.call_id)})`);
   if (decision.runs !== ruled.runs) failures.push(`${where}: raw argument text ${JSON.stringify(input.arguments)} is ruled to ${ruled.runs ? 'run' : 'be refused'} (runs ${JSON.stringify(decision.runs)})`);
   if (!ruled.runs) {
     if (!refused(call)) failures.push(`${where}: a refused call is stored "]" with arguments_malformed: true (stored ${JSON.stringify(call.arguments)})`);
@@ -155,7 +191,7 @@ function sealFailures(where, input, rows) {
   const stored = (Array.isArray(rows) ? rows : []).filter((row) => isObject(row) && row.type === 'assistant');
   const storedCalls = stored.flatMap((row) => row.tool_calls ?? []);
   const inputCalls = input.tool_calls ?? [];
-  const inputItems = providerItems(input);
+  const inputItems = deepItems(input);
   if (storedCalls.length !== inputCalls.length) failures.push(`${where}: the stored step holds ${storedCalls.length} call(s) for ${inputCalls.length} written`);
   for (const inputCall of inputCalls) {
     const raw = inputCall?.arguments;
@@ -183,6 +219,13 @@ function sealFailures(where, input, rows) {
 
 export function threadRowsFailures(document) {
   const failures = [];
+  const byId = new Map((document.cases ?? []).map((row) => [row.id, row]));
+  for (const [id, pin] of PINNED) {
+    const row = byId.get(id);
+    if (!row) { failures.push(`${id}: a pinned security row is missing`); continue; }
+    if (row.input?.write !== pin.write) failures.push(`${id}: a pinned security row writes ${pin.write} (writes ${JSON.stringify(row.input?.write)})`);
+    if (Object.hasOwn(pin, 'arguments') && row.input?.arguments !== pin.arguments) failures.push(`${id}: a pinned security row's raw argument text is ${JSON.stringify(pin.arguments)} (written ${JSON.stringify(row.input?.arguments)})`);
+  }
   for (const row of document.cases ?? []) {
     const input = row.input;
     if (!isObject(input) || (input.write !== 'model_call' && input.write !== 'assistant')) continue;

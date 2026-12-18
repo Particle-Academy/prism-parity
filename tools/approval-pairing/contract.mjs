@@ -61,6 +61,7 @@ export function approvalPairingFailures(document) {
     }
     if (unsupplied !== undefined) {
       const calls = (row.calls ?? []).length;
+      if (calls < 1) failures.push(`${row.id}: an unsupplied-at-park row has at least one call, or it tests nothing`);
       const expected = row.expected ?? {};
       const answered = Array(calls).fill(unsupplied);
       if (!isDeepStrictEqual(expected.ran, [])) failures.push(`${row.id}: an unsupplied-at-park row expects nothing to run`);
@@ -79,6 +80,7 @@ export function approvalPairingFailures(document) {
     // outcome equals that pinned expectation.
     if (DENIED_BEFORE_RUN.has(row.supersede)) {
       const calls = (row.calls ?? []).length;
+      if (calls < 1) failures.push(`${row.id}: a denied-before-run row has at least one call, or it tests nothing`);
       for (const [label, outcome] of [['expected', row.expected], ...Object.entries(row.result ?? {})]) {
         if (outcome === null || outcome === undefined) continue;
         if (!isDeepStrictEqual(outcome.ran, [])) failures.push(`${row.id}: a call denied before it runs never runs (${label}.ran ${JSON.stringify(outcome.ran)})`);
