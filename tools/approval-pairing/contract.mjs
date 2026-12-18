@@ -16,8 +16,9 @@ const UNSUPPLIED = new Map([
   ['unsupplied_at_park_new_message', 'Tool call was not run because a later step replaced it'],
   ['unsupplied_after_copy_resume', 'Tool call was not run because its tool is not offered'],
 ]);
-// Every row whose step a host records with no offer the harness recorded must be listed here: the deny-only checks
-// below are keyed on these supersede kinds, and a new kind of host step joins this map when it joins the corpus.
+// The map above is also the list of host-step rows that expect the deny-only refusals (decision_refusals and
+// resume_refusals): every kind in it expects its approval refused. A future row recording a host step's DENIAL needs a
+// kind of its own, outside this map.
 const IN_WINDOW = new Set(['approved_in_window', 'denied_in_window']);
 const IN_WINDOW_TURN = { awaiting_approval: true, pending: 0, decided_awaiting_resume: true, stopped_because: null };
 const DENIED_BEFORE_RUN = new Set(['denied_in_window', 'denied_before_run']);
@@ -37,7 +38,8 @@ export function approvalPairingFailures(document) {
     // A row decides its approvals in rounds, except the supersede kinds whose own
     // setup records the decisions and then only resumes: `altered_copy_after_approval`
     // (0.4.0), `denial_after_run` (0.5.0), `concurrent_user` and `concurrent_text`
-    // (0.6.0), `approved_in_window` and `denied_in_window` (0.7.0), `denied_before_run` (0.8.0). The schema
+    // (0.6.0), `approved_in_window` and `denied_in_window` (0.7.0), `denied_before_run` (0.8.0), and the three
+    // unsupplied-at-park kinds (0.9.0), whose approval goes through the decision path with no round. The schema
     // allows an empty `rounds` list; only these may use it.
     if (!Array.isArray(row.rounds) || (row.rounds.length === 0 && !SELF_DECIDING.has(row.supersede))) {
       failures.push(`${row.id}: a row decides its approvals in at least one round (only ${[...SELF_DECIDING].join(' and ')} have none)`);
@@ -58,8 +60,8 @@ export function approvalPairingFailures(document) {
       // The turn a host decides in: still awaiting approval, nothing pending, a decision awaiting resume, no stop reason.
       if (inWindow && hasTurn && !isDeepStrictEqual(outcome.turn, IN_WINDOW_TURN)) failures.push(`${row.id}: an in-window row's turn is ${JSON.stringify(IN_WINDOW_TURN)} (${label}.turn ${JSON.stringify(outcome.turn)})`);
     }
-    // `wire_outcomes` (0.9.0) is read only on the G-493 rows: required there, in `expected` and in every recorded
-    // outcome, and on no other row. Their expectation must say the call never ran and was answered exactly once, as
+    // `wire_outcomes` (0.9.0) is read only on the unsupplied-at-park rows: required in their `expected`, and on no
+    // other row. Their expectation must say the call never ran and was answered exactly once, as
     // the ruling says, so a runner that runs it cannot match the row.
     const unsupplied = UNSUPPLIED.get(row.supersede);
     for (const [label, outcome] of [['expected', row.expected]]) {
@@ -141,7 +143,15 @@ export function approvalPairingFailures(document) {
       if (row.expected.refusals.length !== decidedRounds) failures.push(`${row.id}: one refusal entry per round (refusals has ${row.expected.refusals.length}, the row decides ${decidedRounds})`);
     }
     if (UNSUPPLIED.has(row.supersede) && Array.isArray(row.rounds) && row.rounds.length > 0) failures.push(`${row.id}: a host step's approval is recorded through the decision path, never in a round`);
-    if ((UNSUPPLIED.has(row.supersede) || DENIED_BEFORE_RUN.has(row.supersede)) && row.skip !== undefined) failures.push(`${row.id}: a pinned host-step or denial row cannot be skipped`);
+    // No row is skipped: each port checks every expectation in its own corpus test.
+    if (row.skip !== undefined) failures.push(`${row.id}: no row of this corpus can be skipped${UNSUPPLIED.has(row.supersede) || DENIED_BEFORE_RUN.has(row.supersede) ? ' (a pinned host-step or denial row)' : ''}`);
+    // The deny-only refusals (0.10.0) belong to the host-step rows alone: on any other row they would say a decision was
+    // refused while the row expects it to take effect.
+    for (const field of ['decision_refusals', 'resume_refusals']) {
+      if (row.expected && Object.hasOwn(row.expected, field) && !UNSUPPLIED.has(row.supersede)) failures.push(`${row.id}: only a host-step row records ${field}`);
+    }
+    // A row with a supersede or a later step records one refusal entry per round, so the count check above always runs.
+    if ((row.supersede !== undefined || row.later !== undefined) && row.expected && !Array.isArray(row.expected.refusals)) failures.push(`${row.id}: a row with a supersede or a later step records refusals`);
     (row.rounds ?? []).forEach((round, r) => {
       const decided = new Set();
       for (const decision of round) {

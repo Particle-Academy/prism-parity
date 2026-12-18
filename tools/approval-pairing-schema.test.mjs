@@ -94,7 +94,11 @@ for (const [name, mutate, pattern] of [
   ['a corpus with no denial-in-the-window row', (document) => { document.cases = document.cases.filter((entry) => entry.supersede !== 'denied_in_window'); }, /the corpus has no denied_in_window row/],
   ['a host step with an approval round', (document) => { const row = document.cases.find((entry) => entry.supersede === 'unsupplied_at_park_new_message'); row.rounds = [[[0, true]]]; row.expected.refusals = [null]; }, /apr-0034: a host step's approval is recorded through the decision path, never in a round/],
   ['a refusal entry for a round the row never ran', (document) => { document.cases.find((entry) => entry.supersede === 'denied_before_run').expected.refusals = [null]; }, /apr-0032: one refusal entry per round \(refusals has 1, the row decides 0\)/],
-  ['a pinned host-step row skipped by every language', (document) => { unsuppliedRow(document).skip = { php: 'x', ts: 'x', py: 'x' }; }, /a pinned host-step or denial row cannot be skipped/],
+  ['a pinned host-step row skipped by every language', (document) => { unsuppliedRow(document).skip = { php: 'x', ts: 'x', py: 'x' }; }, /no row of this corpus can be skipped \(a pinned host-step or denial row\)/],
+  ['a shared-id row skipped by one language', (document) => { document.cases.find((entry) => entry.id === 'apr-0004').skip = { ts: 'x' }; }, /apr-0004: no row of this corpus can be skipped/],
+  ['a deny-only decision refusal on a row whose calls run', (document) => { document.cases.find((entry) => entry.id === 'apr-0003').expected.decision_refusals = ['offer_probe_required']; }, /apr-0003: only a host-step row records decision_refusals/],
+  ['a deny-only resume refusal on a denial row', (document) => { document.cases.find((entry) => entry.supersede === 'denied_before_run').expected.resume_refusals = ['offer_probe_required']; }, /only a host-step row records resume_refusals/],
+  ['a host-step row with its refusals removed', (document) => { delete unsuppliedRow(document).expected.refusals; }, /a row with a supersede or a later step records refusals/],
 ]) test(`harness-approval-pairing contract rejects ${name}`, () => {
   const document = fixture(); mutate(document); assert.match(approvalPairingFailures(document).join('\n'), pattern);
 });
