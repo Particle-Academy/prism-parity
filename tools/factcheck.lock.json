@@ -76,13 +76,14 @@
       }
     },
     "prism-harness": {
-      "version": "v0.23.1",
+      "version": "v0.26.3",
       "census": {
         "test-name": 1,
-        "decision": 1,
+        "decision": 3,
         "composer-script": 3,
-        "local-link": 106,
-        "php-class": 3
+        "local-link": 109,
+        "composer-package": 2,
+        "php-class": 18
       }
     },
     "prism-harness-py": {
