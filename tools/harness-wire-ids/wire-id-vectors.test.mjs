@@ -413,6 +413,7 @@ test('core: the refused vectors, and the code each is refused with', () => {
     ['core-responses-call-id-falls-back-to-id-contradiction', 'duplicate_tool_call_id'],
     ['core-responses-call-id-falls-back-to-id-contradiction-reversed', 'duplicate_tool_call_id'],
     ['core-responses-stored-item-without-call-id', 'invalid_tool_call_id'],
+    ['core-responses-held-stored-item-without-call-id', 'invalid_tool_call_id'],
     ...emptyId,
   ].sort());
 });
