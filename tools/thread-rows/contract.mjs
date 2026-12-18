@@ -146,6 +146,7 @@ function deepItems(row) {
 
 // What core does with a model call's raw argument text, as ruled: { runs, with } or undefined when no ruling covers it.
 function ruledVerdict(text) {
+  if (typeof text !== 'string') return undefined;
   if (REFUSED_TEXTS.has(text)) return { runs: false, with: null };
   if (EMPTY_TEXTS.has(text)) return { runs: true, with: {} };
   if (notJsonAtAll(text)) return { runs: false, with: null };
@@ -156,7 +157,8 @@ function ruledVerdict(text) {
 
 // A refused call's raw text, stored anywhere in the rows: whole (three characters or more), or any eight characters of it
 // in a row. This errs safe: an unrelated item written holding the same text fails too, since a stored row cannot show
-// which copy it kept.
+// which copy it kept; and every string in a refused item's argument fields counts as its raw text, object keys and short
+// values included.
 function leakFailures(where, callId, rawTexts, rows) {
   const failures = [];
   const stored = strings(rows);
@@ -272,7 +274,7 @@ function modelCallFailures(where, input, rows) {
     if (!isDeepStrictEqual(call.arguments, ruled.with)) failures.push(`${where}: an accepted call is stored as the object it runs with, ${JSON.stringify(ruled.with)} (stored ${JSON.stringify(call.arguments)})`);
     if (!isDeepStrictEqual(decision.runs_with, ruled.with)) failures.push(`${where}: an accepted call runs with exactly what is stored, ${JSON.stringify(ruled.with)} (runs_with ${JSON.stringify(decision.runs_with)})`);
     // The item carries the text the call runs with, compared token by token as on a sealing row.
-    if (!sameArgumentText(item?.arguments, runsText(input.arguments, ruled))) failures.push(`${where}: an accepted call's provider item carries the stored object encoded (arguments ${JSON.stringify(item?.arguments)})`);
+    if (!carriesRun(item?.arguments, runOf(input.arguments, ruled))) failures.push(`${where}: an accepted call's provider item carries the stored object encoded (arguments ${JSON.stringify(item?.arguments)})`);
   }
   return failures;
 }
@@ -364,7 +366,14 @@ function hasDuplicateKeys(text) {
 }
 // The text an accepted call's provider item carries: the text written, or, for an empty text or one naming a key twice,
 // the object it is ruled to run with, encoded.
-const runsText = (text, ruled) => (EMPTY_TEXTS.has(text) || hasDuplicateKeys(text) ? JSON.stringify(ruled.with) : text);
+// As { text, object }: object is set when the text is an encoding of the ruled object, which a language may encode in its
+// own key order.
+const runOf = (text, ruled) => (EMPTY_TEXTS.has(text) || hasDuplicateKeys(text) ? encodedRun(ruled.with) : { text, object: undefined });
+const encodedRun = (object) => ({ text: JSON.stringify(object), object });
+// Whether stored argument text carries what a call runs with: the same tokens as its text, or, for an encoded object, any
+// compact text naming no key twice that decodes to that object (key order aside).
+const carriesRun = (stored, run) => sameArgumentText(stored, run.text)
+  || (run.object !== undefined && typeof stored === 'string' && compactText(stored) === stored && !hasDuplicateKeys(stored) && isDeepStrictEqual(JSON.parse(stored), run.object));
 const sameArgumentText = (got, written) => typeof got === 'string' && typeof written === 'string'
   && (got === written || (compactText(got) !== undefined && got === compactText(got) && compactText(got) === compactText(written)));
 
@@ -382,18 +391,18 @@ function keptAsWritten(got, written, context, sealed = false) {
   // The texts of the accepted calls this object names: by its own id fields when they name one, else by any link. An
   // object whose id fields name several calls may carry what any of them runs with.
   const byId = context.acceptedRuns.filter(({ ids }) => DIRECT_ID_KEYS.some((key) => ids.has(written[key])));
-  const accepted = sealed ? [] : (byId.length > 0 ? byId : context.acceptedRuns.filter(({ ids }) => namesCall(ids)(written))).map(({ runs }) => runs);
-  const carriesRun = (stored, value) => accepted.some((runs) => (typeof value === 'string' ? sameArgumentText(stored, runs) : isDeepStrictEqual(stored, JSON.parse(runs))));
+  const accepted = sealed ? [] : (byId.length > 0 ? byId : context.acceptedRuns.filter(({ ids }) => namesCall(ids)(written))).map(({ run }) => run);
+  const carriesAccepted = (stored, value) => accepted.some((run) => (typeof value === 'string' ? carriesRun(stored, run) : isDeepStrictEqual(stored, run.object ?? JSON.parse(run.text))));
   return Object.keys(written).every((key) => {
     const value = written[key];
     if (ARGUMENT_FIELDS.includes(key)) {
       if (sealed) return got[key] === SEALED;
-      if (accepted.length > 0) return carriesRun(got[key], value);
+      if (accepted.length > 0) return carriesAccepted(got[key], value);
       return typeof value === 'string' ? sameArgumentText(got[key], value) : keptAsWritten(got[key], value, context, false);
     }
     if (key === 'function' && isObject(value) && !sealed && accepted.length > 0 && Object.hasOwn(value, 'arguments')) {
       return isObject(got[key]) && isDeepStrictEqual(Object.keys(got[key]).sort(), Object.keys(value).sort())
-        && Object.keys(value).every((inner) => (inner === 'arguments' ? carriesRun(got[key][inner], value[inner]) : keptAsWritten(got[key][inner], value[inner], context, false)));
+        && Object.keys(value).every((inner) => (inner === 'arguments' ? carriesAccepted(got[key][inner], value[inner]) : keptAsWritten(got[key][inner], value[inner], context, false)));
     }
     // A nested own item is judged by itself; anything else inside a sealed object is sealed with it.
     const child = isObject(value) && isOwnItem(value);
@@ -422,10 +431,10 @@ function keptInPlaceFailures(where, input, text) {
   // The accepted calls of the row, each with the JSON text of the object it runs with.
   const acceptedRuns = (input.tool_calls ?? []).flatMap((call) => {
     const ids = new Set([call?.id, call?.result_id].filter((value) => typeof value === 'string' && value !== ''));
-    if (call?.arguments === undefined || call?.arguments === null || isObject(call?.arguments)) return [{ ids, runs: JSON.stringify(call?.arguments ?? {}) }];
+    if (call?.arguments === undefined || call?.arguments === null || isObject(call?.arguments)) return [{ ids, run: encodedRun(call?.arguments ?? {}) }];
     if (typeof call?.arguments !== 'string') return [];
     const ruled = ruledVerdict(call.arguments);
-    return ruled?.runs === true ? [{ ids, runs: runsText(call.arguments, ruled) }] : [];
+    return ruled?.runs === true ? [{ ids, run: runOf(call.arguments, ruled) }] : [];
   });
   const context = { refusedIds, acceptedRuns };
   for (const key of Object.keys(input.additional_content ?? {})) {
