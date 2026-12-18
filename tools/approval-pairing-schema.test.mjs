@@ -85,6 +85,9 @@ for (const [name, mutate, pattern] of [
   ['a row with no rounds expecting a round refusal', (document) => { unsuppliedRow(document).expected.refusals = ['approval_not_pending']; }, /apr-0033: a row with no rounds has no round refusals/],
   ['an unsupplied-at-park row relabelled out of its pin', (document) => { const row = document.cases.find((entry) => entry.supersede === 'unsupplied_at_park_resume'); row.supersede = 'altered_copy_after_approval'; }, /the corpus has no unsupplied_at_park_resume row/],
   ['a corpus with no denial-in-the-window row', (document) => { document.cases = document.cases.filter((entry) => entry.supersede !== 'denied_in_window'); }, /the corpus has no denied_in_window row/],
+  ['a host step with an approval round', (document) => { const row = document.cases.find((entry) => entry.supersede === 'unsupplied_at_park_new_message'); row.rounds = [[[0, true]]]; row.expected.refusals = [null]; }, /apr-0034: a host step's approval is recorded through the decision path, never in a round/],
+  ['a refusal entry for a round the row never ran', (document) => { document.cases.find((entry) => entry.supersede === 'denied_before_run').expected.refusals = [null]; }, /apr-0032: one refusal entry per round \(refusals has 1, the row decides 0\)/],
+  ['a pinned host-step row skipped by every language', (document) => { unsuppliedRow(document).skip = { php: 'x', ts: 'x', py: 'x' }; }, /a pinned host-step or denial row cannot be skipped/],
 ]) test(`harness-approval-pairing contract rejects ${name}`, () => {
   const document = fixture(); mutate(document); assert.match(approvalPairingFailures(document).join('\n'), pattern);
 });

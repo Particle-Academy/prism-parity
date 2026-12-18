@@ -115,6 +115,15 @@ export function approvalPairingFailures(document) {
     // refusals.
     if (row.expected && Object.hasOwn(row.expected, 'resume_refusals') && !String(row.supersede ?? '').endsWith('_resume') && UNSUPPLIED.has(row.supersede)) failures.push(`${row.id}: only a row that resumes a host step records resume_refusals`);
     if (Array.isArray(row.rounds) && row.rounds.length === 0 && row.expected && Array.isArray(row.expected.refusals) && row.expected.refusals.length > 0) failures.push(`${row.id}: a row with no rounds has no round refusals`);
+    // One refusal entry per round decided (later rounds first, then rounds), so an expectation cannot record a round its
+    // row never ran. A host step's approval goes through the session's decision path with no round, and a pinned row
+    // cannot be skipped by any language.
+    if (row.expected && Array.isArray(row.expected.refusals) && Array.isArray(row.rounds)) {
+      const decidedRounds = row.rounds.length + (row.later?.rounds ?? []).length;
+      if (row.expected.refusals.length !== decidedRounds) failures.push(`${row.id}: one refusal entry per round (refusals has ${row.expected.refusals.length}, the row decides ${decidedRounds})`);
+    }
+    if (UNSUPPLIED.has(row.supersede) && Array.isArray(row.rounds) && row.rounds.length > 0) failures.push(`${row.id}: a host step's approval is recorded through the decision path, never in a round`);
+    if ((UNSUPPLIED.has(row.supersede) || DENIED_BEFORE_RUN.has(row.supersede)) && row.skip !== undefined) failures.push(`${row.id}: a pinned host-step or denial row cannot be skipped`);
     (row.rounds ?? []).forEach((round, r) => {
       const decided = new Set();
       for (const decision of round) {
