@@ -17,8 +17,9 @@ import { isDeepStrictEqual } from 'node:util';
 //   never runs; any other text has no ruling here and fails until one is added;
 // - a refused call's raw argument text is stored nowhere: every provider item
 //   naming the call (by its id or its result id) carries "]" in every argument
-//   field (an item names the call by id, call_id or tool_use_id), and no stored
-//   string contains the raw text, or any eight characters of it in a row;
+//   field (an item, in any row, names the call by id, call_id, tool_use_id or
+//   tool_call_id), and no stored string or object key contains the raw text,
+//   or any eight characters of it in a row;
 // - every language has a recorded value for these rows: a null slot is not
 //   recorded, and fails rather than skipping the checks.
 const SEALED = ']';
@@ -26,7 +27,7 @@ const LANGUAGES = ['php', 'ts', 'py'];
 const ARGUMENT_FIELDS = ['arguments', 'input'];
 const REFUSED_TEXTS = new Set([' ', '""', '[1]']);
 const EMPTY_TEXTS = new Set(['', 'null', '[]', '{}', '0']);
-const LINKS = ['id', 'call_id', 'tool_use_id'];
+const LINKS = ['id', 'call_id', 'tool_use_id', 'tool_call_id'];
 const FRAGMENT = 8;
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -40,7 +41,7 @@ function notJsonAtAll(text) {
 function strings(value, out = []) {
   if (typeof value === 'string') out.push(value);
   else if (Array.isArray(value)) for (const item of value) strings(item, out);
-  else if (isObject(value)) for (const item of Object.values(value)) strings(item, out);
+  else if (isObject(value)) for (const [key, item] of Object.entries(value)) { out.push(key); strings(item, out); }
   return out;
 }
 
@@ -85,7 +86,7 @@ function leakFailures(where, callId, rawTexts, rows) {
 function sealedItemFailures(where, callId, identities, rows) {
   const failures = [];
   const named = (item) => LINKS.some((link) => typeof item[link] === 'string' && identities.has(item[link]));
-  for (const row of (Array.isArray(rows) ? rows : []).filter((entry) => isObject(entry) && entry.type === 'assistant')) {
+  for (const row of (Array.isArray(rows) ? rows : []).filter(isObject)) {
     for (const item of providerItems(row).filter(named)) {
       for (const [field, value] of argumentFields(item)) {
         if (value !== SEALED) failures.push(`${where}: item ${JSON.stringify(item.id)} names refused call ${JSON.stringify(callId)}, so its ${field} is "]" (stored ${JSON.stringify(value)})`);

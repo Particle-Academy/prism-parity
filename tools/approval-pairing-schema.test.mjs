@@ -74,6 +74,12 @@ for (const [name, mutate, pattern] of [
   ['a call denied before it runs that runs everywhere', (document) => { const row = document.cases.find((entry) => entry.supersede === 'denied_before_run'); row.expected.ran = [1]; }, /a call denied before it runs never runs \(expected\.ran \[1\]\)/],
   ['a host step whose resume is refused with another code as well', (document) => { unsuppliedRow(document).expected.resume_refusals = ['offer_probe_required', 'x']; }, /the row resumes once, refused with offer_probe_required and nothing else/],
   ['a corpus with no new-message host-step row', (document) => { document.cases = document.cases.filter((entry) => entry.supersede !== 'unsupplied_at_park_new_message'); }, /the corpus has no unsupplied_at_park_new_message row/],
+  ['a call denied in the window that runs', (document) => { const row = document.cases.find((entry) => entry.supersede === 'denied_in_window'); row.expected.ran = [1]; row.expected.outcomes = ['echo 1']; }, /apr-0031: a call denied before it runs never runs \(expected\.ran \[1\]\)[\s\S]*apr-0031: each call is answered with the denial/],
+  ['a denial before the run recorded as an approval', (document) => { document.cases.find((entry) => entry.supersede === 'denied_before_run').expected.decided = [true]; }, /the denial is the decision the thread records \(expected\.decided \[true\]\)/],
+  ['a denial before the run answered with a stored result', (document) => { document.cases.find((entry) => entry.supersede === 'denied_before_run').expected.outcomes = ['ok']; }, /each call is answered with the denial \(expected\.outcomes \["ok"\]\)/],
+  ['a call denied in the window where another tool runs', (document) => { document.cases.find((entry) => entry.supersede === 'denied_in_window').expected.free = 1; }, /nothing else runs either \(expected\.free 1\)/],
+  ['an unsupplied-at-park row where another tool runs', (document) => { document.cases.find((entry) => entry.supersede === 'unsupplied_at_park_resume').expected.free = 1; }, /an unsupplied-at-park row expects no other tool to run/],
+  ['a corpus with no denial-before-the-run row', (document) => { document.cases = document.cases.filter((entry) => entry.supersede !== 'denied_before_run'); }, /the corpus has no denied_before_run row/],
 ]) test(`harness-approval-pairing contract rejects ${name}`, () => {
   const document = fixture(); mutate(document); assert.match(approvalPairingFailures(document).join('\n'), pattern);
 });
