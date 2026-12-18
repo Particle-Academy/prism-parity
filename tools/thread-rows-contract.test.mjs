@@ -291,7 +291,7 @@ for (const written of ['[]', '', 'null']) {
 
 test('a list of plain values written beside the items is kept exactly, null entries included', () => {
   assert.deepEqual(sealingRow(fixture(), { extra: { notes: ['a', 'b'], mixed: [null, 1, ['x']] } }), []);
-  assert.match(sealingRow(fixture(), { extra: { mixed: [null, 1, ['x']] }, storedExtra: { mixed: [null, 2, ['x']] } }).join('\n'), /mixed\[1\] is stored exactly as written/);
+  assert.match(sealingRow(fixture(), { extra: { mixed: [null, 1, ['x']] }, storedExtra: { mixed: [null, 2, ['x']] } }).join('\n'), /mixed\[1\] is stored as written/);
 });
 
 test('a single value or a wrapped item naming a refused call is kept sealed in place', () => {
@@ -318,4 +318,55 @@ for (const [name, written, stored] of [
 
 test('an unrelated item\'s argument text re-encoded compactly is kept as written', () => {
   assert.deepEqual(sealingRow(fixture(), { items: [item('x', '{ "a" : [1, "\\u00e9\\/"] }')], stored: [item('x', '{"a":[1,"é/"]}')] }), []);
+});
+
+test('an accepted call\'s item written with function.arguments as an object carries the object the call runs with', () => {
+  const calls = [{ id: 'fc_ok', name: 'clock', arguments: '{"tz":"UTC"}', result_id: 'call_ok' }];
+  const rowCalls = [{ id: 'fc_ok', name: 'clock', arguments: { tz: 'UTC' }, result_id: 'call_ok', reasoning_id: null, reasoning_summary: null }];
+  const written = { id: 'fc_ok', call_id: 'call_ok', type: 'function_call', name: 'clock', function: { name: 'clock', arguments: { tz: 'Mars' } } };
+  const ran = { ...written, function: { name: 'clock', arguments: { tz: 'UTC' } } };
+  assert.deepEqual(sealingRow(fixture(), { calls, rowCalls, items: [written], stored: [ran] }), []);
+  assert.match(sealingRow(fixture(), { calls, rowCalls, items: [written] }).join('\n'), /output_items\[3\] names no refused call, so it is stored as written/);
+});
+
+for (const [name, edit, pattern] of [
+  ['its object arguments altered', (call) => { call.arguments = { a: 2 }; }, /call "fc_o" is stored with the arguments written, \{"a":1\}/],
+  ['another tool', (call) => { call.name = 'shell'; }, /call "fc_o" keeps the tool written, "clock"/],
+  ['another result id', (call) => { call.result_id = 'call_x'; }, /call "fc_o" keeps the result id written, "call_o"/],
+  ['a reasoning summary not written', (call) => { call.reasoning_summary = 'RAW-TEX'; }, /call "fc_o" stores reasoning_summary as written, null/],
+  ['extra fields', (call) => { call.a = 'RAW-TEX'; call.b = 'T not j'; }, /call "fc_o" keeps no field beyond the record's own \(\["a","b"\]\)/],
+  ['marked malformed', (call) => { call.arguments_malformed = false; }, /call "fc_o" runs, so it is not marked arguments_malformed/],
+]) {
+  test(`a sealing row's accepted call is not stored with ${name}`, () => {
+    const calls = [{ id: 'fc_o', name: 'clock', arguments: { a: 1 }, result_id: 'call_o' }];
+    const stored = { id: 'fc_o', name: 'clock', arguments: { a: 1 }, result_id: 'call_o', reasoning_id: null, reasoning_summary: null };
+    assert.deepEqual(sealingRow(fixture(), { calls, rowCalls: [stored] }), []);
+    const altered = structuredClone(stored);
+    edit(altered);
+    assert.match(sealingRow(fixture(), { calls, rowCalls: [altered] }).join('\n'), pattern);
+  });
+}
+
+test('a list nested in a list is judged item by item, sealed where it names a refused call', () => {
+  const extra = { nested: [[{ id: 'fc_1', arguments: 'RAW-TEXT not json {' }]] };
+  assert.deepEqual(sealingRow(fixture(), { extra, storedExtra: { nested: [[{ id: 'fc_1', arguments: ']' }]] } }), []);
+  assert.match(sealingRow(fixture(), { extra, storedExtra: { nested: [[{ id: 'fc_1', arguments: 'x' }]] } }).join('\n'), /nested\[0\] is stored as written/);
+});
+
+test('an accepted call whose text names a key twice keeps its item with the one object it runs with', () => {
+  const calls = [{ id: 'fc_d', name: 'clock', arguments: '{"a":1,"a":2}', result_id: 'call_d' }];
+  const rowCalls = [{ id: 'fc_d', name: 'clock', arguments: { a: 2 }, result_id: 'call_d', reasoning_id: null, reasoning_summary: null }];
+  assert.deepEqual(sealingRow(fixture(), { calls, rowCalls, items: [item('d', '{"a":1,"a":2}')], stored: [item('d', '{"a":2}')] }), []);
+  assert.notDeepEqual(sealingRow(fixture(), { calls, rowCalls, items: [item('d', '{"a":1,"a":2}')] }), []);
+});
+
+test('an item naming two accepted calls may carry what either runs with', () => {
+  const calls = [
+    { id: 'fc_ok', name: 'clock', arguments: '{"a":1}', result_id: 'call_ok' },
+    { id: 'fc_ok2', name: 'clock', arguments: '{"b":2}', result_id: 'call_ok2' },
+  ];
+  const rowCalls = calls.map((call) => ({ ...call, arguments: JSON.parse(call.arguments), reasoning_id: null, reasoning_summary: null }));
+  const written = { id: 'fc_ok', type: 'function_call', status: 'completed', call_id: 'call_ok2', name: 'clock', arguments: '{"b":2}' };
+  assert.deepEqual(sealingRow(fixture(), { calls, rowCalls, items: [written] }), []);
+  assert.notDeepEqual(sealingRow(fixture(), { calls, rowCalls, items: [written], stored: [{ ...written, arguments: '{"c":3}' }] }), []);
 });
