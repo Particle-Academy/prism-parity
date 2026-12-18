@@ -647,7 +647,7 @@ for (const [name, edit, pattern] of [
   ['an approval response answering no request', (document) => everywhere(document, 'thr-0018', (rows) => { const row = rows.find((entry) => entry.type === 'tool_result' && (entry.tool_approval_responses ?? []).length > 0); row.tool_approval_responses[0].approval_id = 'apr_999'; }), /thr-0018\/php: approval response "apr_999" answers no approval request sent earlier/],
   ['every place row sent empty', (document) => { for (const row of document.cases) if (Array.isArray(row.place) && !['thr-0049', 'thr-0065'].includes(row.id)) for (const language of LANGUAGES) row.rows[language] = '[]'; }, /thr-0070\/php: this request sends \{"calls":2,"results":2\}/],
   ['a call dropped with its result', (document) => everywhere(document, 'thr-0070', (rows) => { rows.find((row) => row.type === 'assistant').tool_calls.pop(); rows.find((row) => row.type === 'tool_result').tool_results.pop(); }), /thr-0070\/php: this request sends/],
-  ['a call sent under another tool', (document) => everywhere(document, 'thr-0080', (rows) => { const call = rows.filter((row) => row.type === 'assistant')[1].tool_calls[0]; call.name = 'weather'; }), /thr-0080\/php: call "w1_1" sent is a call placed/],
+  ['a call sent under another tool', (document) => everywhere(document, 'thr-0080', (rows) => { const call = rows.filter((row) => row.type === 'assistant')[1].tool_calls[0]; call.name = 'weather'; }), /thr-0080\/php: call "w1_1" sent is the next call placed/],
 ]) {
   test(`harness-thread-rows contract checks what each request view sends: ${name}`, () => {
     const document = fixture();
@@ -655,3 +655,27 @@ for (const [name, edit, pattern] of [
     assert.match(failuresOf(document).join('\n'), pattern);
   });
 }
+
+const resultsOf = (rows) => rows.filter((row) => row.type === 'tool_result').flatMap((row) => row.tool_results);
+const callsOf = (rows) => rows.filter((row) => row.type === 'assistant').flatMap((row) => row.tool_calls);
+for (const [name, edit, pattern] of [
+  ['one call sent twice and another dropped', (document) => everywhere(document, 'thr-0071', (rows) => { callsOf(rows)[2].arguments = { city: 'Paris' }; Object.assign(resultsOf(rows)[2], { args: { city: 'Paris' }, result: 'Sunny in Paris' }); }), /thr-0071\/php: call "c1_2" sent is the next call placed/],
+  ['a repeated id sent under a made-up hashed id', (document) => everywhere(document, 'thr-0071', (rows) => { callsOf(rows)[2].id = 'zzz_0123456789abcdef'; resultsOf(rows)[2].tool_call_id = 'zzz_0123456789abcdef'; }), /thr-0071\/php: call "zzz_0123456789abcdef" sent is the next call placed/],
+  ['a repeated id sent under a later candidate', (document) => everywhere(document, 'thr-0071', (rows) => { callsOf(rows)[2].id = 'c1_7'; resultsOf(rows)[2].tool_call_id = 'c1_7'; }), /thr-0071\/php: call "c1_7" sent is the next call placed/],
+  ['two calls sharing an id swapped', (document) => everywhere(document, 'thr-0071', (rows) => { const calls = callsOf(rows); const results = resultsOf(rows); [calls[1].arguments, calls[2].arguments] = [calls[2].arguments, calls[1].arguments]; [results[1].args, results[2].args] = [results[2].args, results[1].args]; [results[1].result, results[2].result] = [results[2].result, results[1].result]; }), /thr-0071\/php: call "c1(_2)?" sent is the next call placed/],
+  ['result texts swapped between calls', (document) => everywhere(document, 'thr-0071', (rows) => { const results = resultsOf(rows); [results[0].result, results[2].result] = [results[2].result, results[0].result]; }), /thr-0071\/php: result for "c1_1" carries the result placed for its call/],
+  ['an approval answered twice', (document) => everywhere(document, 'thr-0018', (rows) => { const row = rows.find((entry) => entry.type === 'tool_result' && (entry.tool_approval_responses ?? []).length > 0); row.tool_approval_responses.push({ ...row.tool_approval_responses[0] }); }), /thr-0018\/php: approval .* is answered twice in one request/],
+]) {
+  test(`harness-thread-rows contract matches what each request view sends to what was placed: ${name}`, () => {
+    const document = fixture();
+    edit(document);
+    assert.match(failuresOf(document).join('\n'), pattern);
+  });
+}
+
+test('an accepted call is never sent as refused', () => {
+  const document = fixture();
+  const row = document.cases.find((entry) => Array.isArray(entry.place) && JSON.parse(entry.rows.php).some?.((r) => r.type === 'assistant' && r.tool_calls.some((c) => c.arguments_malformed !== true && Object.keys(c.arguments).length > 0)));
+  everywhere(document, row.id, (rows) => { const call = callsOf(rows).find((c) => c.arguments_malformed !== true && Object.keys(c.arguments).length > 0); call.arguments = ']'; call.arguments_malformed = true; });
+  assert.match(failuresOf(document).join('\n'), new RegExp(`${row.id}/php: call .* sent is the next call placed`));
+});

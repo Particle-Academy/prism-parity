@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 
 // What harness-thread-rows asserts on OUTPUT, in every language's recorded
@@ -127,7 +128,8 @@ const STORED_IDS = new Map([['thr-0079', { call_ids: ['w1', 'w1'], approval_tool
 
 // A request as a view sends it: no two calls share an id (a call's own id and result id may be one); every result
 // answers exactly one earlier call, by that call's own id, with its tool, its result id and the arguments it runs with,
-// at most once; every approval request names a call of its own step, every approval id is sent once, and every approval
+// at most once (a harness request view sends no result that answers no call, unlike core's wire mapping, which sends
+// one under its own id); every approval request names a call of its own step, every approval id is sent once, and every approval
 // response answers a request sent earlier.
 function wireIdFailures(where, rows) {
   if (!Array.isArray(rows)) return [`${where}: a request view sends a list of rows`];
@@ -136,6 +138,7 @@ function wireIdFailures(where, rows) {
   const taken = new Map();
   const answered = new Set();
   const approvals = new Set();
+  const responded = new Set();
   rows.forEach((row, at) => {
     if (!isObject(row)) { failures.push(`${where}: row ${at} is not a row`); return; }
     if (row.type === 'assistant') {
@@ -171,32 +174,85 @@ function wireIdFailures(where, rows) {
       }
       for (const response of Array.isArray(row.tool_approval_responses) ? row.tool_approval_responses : []) {
         if (!approvals.has(response?.approval_id)) failures.push(`${where}: approval response ${JSON.stringify(response?.approval_id)} answers no approval request sent earlier`);
+        if (responded.has(response?.approval_id)) failures.push(`${where}: approval ${JSON.stringify(response?.approval_id)} is answered twice in one request`);
+        responded.add(response?.approval_id);
       }
     }
   });
   return failures;
 }
 
-// Whether a sent id is a stored id, or one of its wire forms: <id>_<n>, or <prefix>_<16 hex>.
-const wireFormOf = (sent, stored) => sent === stored || (typeof sent === 'string' && typeof stored === 'string'
-  && (new RegExp(`^${stored.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}_[1-9]\\d*$`).test(sent) || /_[0-9a-f]{16}$/.test(sent)));
+// The texts a view sends for a call whose step closed with no result, or that a later step replaced.
+const VIEW_TEXTS = new Set(['Tool call was interrupted, it may have run', 'Tool call was not run because a later step replaced it']);
 
-// Each call a place row sends is a call placed: its tool as stored, its id the stored id or a wire form of it, its
-// arguments what the stored call runs with. The counts of calls and results sent are pinned per row.
+// The wire id a stored id takes for candidate n: <id>_<n> when the id is in the wire alphabet and the result fits 64
+// characters, else <prefix>_<first 16 hex of SHA-256 of id, newline, n>.
+function wireCandidate(id, n) {
+  if (/^[A-Za-z0-9_-]+$/.test(id) && `${id}_${n}`.length <= 64) return `${id}_${n}`;
+  const prefix = id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 47) || 'id';
+  return `${prefix}_${createHash('sha256').update(`${id}\n${n}`, 'utf8').digest('hex').slice(0, 16)}`;
+}
+
+// Each call a place row sends is the next placed call, in order, one to one (a placed call the view drops as a copy is
+// skipped): its tool as stored, its arguments what the stored call runs with, and its id the stored id when no earlier
+// id of the request took it, else the first wire candidate none took. Each result it sends carries the text of the
+// placed result of that placed call. The counts of calls and results sent are pinned per row.
 function placedCallFailures(where, place, rows) {
   const failures = [];
-  const stored = (Array.isArray(place) ? place : []).flatMap((row) => (row?.type === 'assistant' && Array.isArray(row.tool_calls) ? row.tool_calls : []));
+  const placed = (Array.isArray(place) ? place : []).flatMap((row) => (row?.type === 'assistant' && Array.isArray(row.tool_calls) ? row.tool_calls : [])).filter(isObject);
+  // Placed results by stored call id, in order: the k-th call placed under an id is answered by the k-th result under it.
+  const placedResults = new Map();
+  for (const row of Array.isArray(place) ? place : []) {
+    if (row?.type !== 'tool_result') continue;
+    for (const result of Array.isArray(row.tool_results) ? row.tool_results : []) {
+      if (!placedResults.has(result?.tool_call_id)) placedResults.set(result?.tool_call_id, []);
+      placedResults.get(result?.tool_call_id).push(result);
+    }
+  }
+  const runsWith = (candidate) => {
+    if (typeof candidate.arguments !== 'string') return exactParse(JSON.stringify(candidate.arguments ?? {}));
+    const ruled = ruledVerdict(candidate.arguments);
+    return ruled?.runs ? ruled.with : SEALED;
+  };
+  const sameArgs = (candidate, call) => {
+    const ran = runsWith(candidate);
+    return ran === SEALED ? (call.arguments === SEALED && call.arguments_malformed === true) : isDeepStrictEqual(ran, call.arguments);
+  };
+  const emitted = new Set();
+  const sentAs = new Map();
+  const usedResults = new Set();
+  let next = 0;
   for (const row of rows) {
-    if (row?.type !== 'assistant') continue;
-    for (const call of Array.isArray(row.tool_calls) ? row.tool_calls : []) {
-      const runsWith = (candidate) => {
-        if (typeof candidate.arguments !== 'string') return candidate.arguments ?? {};
-        const ruled = ruledVerdict(candidate.arguments);
-        return ruled?.runs ? ruled.with : SEALED;
-      };
-      const match = stored.some((candidate) => isObject(candidate) && candidate.name === call?.name && wireFormOf(call?.id, candidate.id)
-        && (isDeepStrictEqual(exactParse(JSON.stringify(runsWith(candidate))), call.arguments) || (call.arguments === SEALED && call.arguments_malformed === true)));
-      if (!match) failures.push(`${where}: call ${JSON.stringify(call?.id)} sent is a call placed, with its tool, id and arguments (sent ${JSON.stringify(call?.name)} ${exactStringify(call?.arguments)})`);
+    if (row?.type === 'assistant') {
+      for (const call of Array.isArray(row.tool_calls) ? row.tool_calls : []) {
+        const wireIdOf = (source) => {
+          if (typeof source.id !== 'string' || !emitted.has(source.id)) return source.id;
+          let n = 1;
+          while (emitted.has(wireCandidate(source.id, n))) n += 1;
+          return wireCandidate(source.id, n);
+        };
+        let at = next;
+        while (at < placed.length && !(placed[at].name === call?.name && sameArgs(placed[at], call) && wireIdOf(placed[at]) === call?.id)) at += 1;
+        if (at >= placed.length) { failures.push(`${where}: call ${JSON.stringify(call?.id)} sent is the next call placed, with its tool, the arguments it runs with, and its stored id or the first wire id no earlier id of the request took (sent ${JSON.stringify(call?.name)} ${exactStringify(call?.arguments)})`); continue; }
+        const source = placed[at];
+        next = at + 1;
+        sentAs.set(call.id, { source });
+        for (const id of [call.id, call.result_id]) if (typeof id === 'string' && id !== '') emitted.add(id);
+      }
+      for (const item of Array.isArray(row.additional_content?.output_items) ? row.additional_content.output_items : []) {
+        for (const id of [item?.id, item?.call_id]) if (typeof id === 'string' && id !== '') emitted.add(id);
+      }
+    }
+    if (row?.type === 'tool_result') {
+      for (const result of Array.isArray(row.tool_results) ? row.tool_results : []) {
+        const sent = sentAs.get(result?.tool_call_id);
+        // The text of a result placed for this call (by its stored id and the arguments it runs with), each used once;
+        // or a fixed text a view sends for a call it closed or replaced.
+        const candidates = sent === undefined ? [] : (placedResults.get(sent.source.id) ?? []).filter((placedResult) => !usedResults.has(placedResult) && isDeepStrictEqual(exactParse(JSON.stringify(placedResult.args ?? {})), runsWith(sent.source) === SEALED ? {} : runsWith(sent.source)) && isDeepStrictEqual(exactParse(JSON.stringify(placedResult.result)), result.result));
+        if (candidates.length > 0) usedResults.add(candidates[0]);
+        if (sent !== undefined && candidates.length === 0 && !VIEW_TEXTS.has(result.result)) failures.push(`${where}: result for ${JSON.stringify(result.tool_call_id)} carries the result placed for its call (sent ${exactStringify(result.result)})`);
+        if (typeof result?.tool_call_id === 'string') emitted.add(result.tool_call_id);
+      }
     }
   }
   return failures;
