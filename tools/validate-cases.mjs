@@ -25,7 +25,8 @@ export function validateCases(root = repository) {
   let failures = 0;
   for (const suite of suites) {
     try {
-      const document = JSON.parse(readFileSync(join(root, 'suites', suite, 'cases.json'), 'utf8'));
+      const text = readFileSync(join(root, 'suites', suite, 'cases.json'), 'utf8');
+      const document = JSON.parse(text);
       const { valid: schemaValid, errors } = check(document);
       const semantic = suite === 'stream-failure-usage' ? failureUsageCaseFailures(document)
         : suite === 'provider-configuration' ? providerConfigurationFailures(document)
@@ -35,7 +36,7 @@ export function validateCases(root = repository) {
                 : suite === 'per-call-url-guard' ? perCallUrlGuardFailures(document)
                   : suite === 'cross-origin-redirect' ? crossOriginRedirectFailures(document)
                     : suite === 'harness-approval-pairing' ? approvalPairingFailures(document)
-                      : suite === 'harness-thread-rows' ? threadRowsFailures(document)
+                      : suite === 'harness-thread-rows' ? threadRowsFailures(document, { text })
                       : EXPECTED_ONLY.has(suite) ? authoredColumnFailures(document) : [];
       const valid = schemaValid && semantic.length === 0;
       if (valid) console.log(`  ok — ${suite}`);
