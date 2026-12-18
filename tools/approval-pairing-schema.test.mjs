@@ -54,6 +54,9 @@ for (const [name, mutate, pattern] of [
   ['an in-window row with no turn', (document) => { delete windowRow(document).expected.turn; }, /an in-window row records turn \(expected\)/],
   ['a recorded in-window outcome with no turn', (document) => { delete windowRow(document).result.php.turn; }, /an in-window row records turn \(php\)/],
   ['a turn on a row that is not in-window', (document) => { first(document).expected.turn = windowRow(document).expected.turn; }, /only an in-window row records turn \(expected\)/],
+  ['an unsupplied-at-park call that runs', (document) => { document.cases.find((row) => row.supersede === 'unsupplied_at_park_resume').expected.ran = [1]; }, /an unsupplied-at-park row expects nothing to run/],
+  ['an unsupplied-at-park call sent with other text', (document) => { document.cases.find((row) => row.supersede === 'unsupplied_after_copy_resume').expected.wire_outcomes = ['echo 1']; }, /expects each call's sent answer to be "Tool call was not run because its tool is not offered"/],
+  ['a recorded unsupplied-at-park outcome with no wire_outcomes', (document) => { delete document.cases.find((row) => row.supersede === 'unsupplied_at_park_new_message').result.py.wire_outcomes; }, /an unsupplied-at-park row records wire_outcomes \(py\)/],
 ]) test(`harness-approval-pairing contract rejects ${name}`, () => {
   const document = fixture(); mutate(document); assert.match(approvalPairingFailures(document).join('\n'), pattern);
 });

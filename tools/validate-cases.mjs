@@ -12,6 +12,7 @@ import { credentialScopeFailures } from './credential-scope/contract.mjs';
 import { perCallUrlGuardFailures } from './per-call-url-guard/contract.mjs';
 import { crossOriginRedirectFailures } from './cross-origin-redirect/contract.mjs';
 import { approvalPairingFailures } from './approval-pairing/contract.mjs';
+import { threadRowsFailures } from './thread-rows/contract.mjs';
 
 const repository = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -32,7 +33,8 @@ export function validateCases(root = repository) {
               : suite === 'credential-scope' ? credentialScopeFailures(document)
                 : suite === 'per-call-url-guard' ? perCallUrlGuardFailures(document)
                   : suite === 'cross-origin-redirect' ? crossOriginRedirectFailures(document)
-                    : suite === 'harness-approval-pairing' ? approvalPairingFailures(document) : [];
+                    : suite === 'harness-approval-pairing' ? approvalPairingFailures(document)
+                      : suite === 'harness-thread-rows' ? threadRowsFailures(document) : [];
       const valid = schemaValid && semantic.length === 0;
       if (valid) console.log(`  ok — ${suite}`);
       else {
