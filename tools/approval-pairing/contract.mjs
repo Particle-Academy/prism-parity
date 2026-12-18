@@ -116,6 +116,7 @@ export function approvalPairingFailures(document) {
     if (DENIED_BEFORE_RUN.has(row.supersede)) {
       const calls = (row.calls ?? []).length;
       if (calls < 1) failures.push(`${row.id}: a denied-before-run row has at least one call, or it tests nothing`);
+      if (row.expected?.approvals !== calls) failures.push(`${row.id}: the step issues one approval per call (approvals ${JSON.stringify(row.expected?.approvals)})`);
       const outcome = row.expected ?? {};
       if (!isDeepStrictEqual(outcome.ran, [])) failures.push(`${row.id}: a call denied before it runs never runs (expected.ran ${JSON.stringify(outcome.ran)})`);
       if (outcome.free !== 0) failures.push(`${row.id}: nothing else runs either (expected.free ${JSON.stringify(outcome.free)})`);
@@ -158,6 +159,10 @@ export function approvalPairingFailures(document) {
     }
     // A row with a supersede or a later step records one refusal entry per round, so the count check above always runs.
     if ((row.supersede !== undefined || row.later !== undefined) && row.expected && !Array.isArray(row.expected.refusals)) failures.push(`${row.id}: a row with a supersede or a later step records refusals`);
+    // `later_outcomes` belongs to a row with a later step.
+    for (const [label, outcome] of [['expected', row.expected], ...Object.entries(row.result ?? {})]) {
+      if (outcome && Object.hasOwn(outcome, 'later_outcomes') && row.later === undefined) failures.push(`${row.id}: only a row with a later step records later_outcomes (${label})`);
+    }
     // A pinned row's scenario is its own: no later step is added to a host-step, in-window or denial row.
     if ((UNSUPPLIED.has(row.supersede) || IN_WINDOW.has(row.supersede) || DENIED_BEFORE_RUN.has(row.supersede)) && row.later !== undefined) failures.push(`${row.id}: a pinned host-step, in-window or denial row has no later step`);
     (row.rounds ?? []).forEach((round, r) => {
