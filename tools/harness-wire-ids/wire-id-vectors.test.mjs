@@ -398,6 +398,18 @@ test('core: the refused vectors, and the code each is refused with', () => {
     ['core-stored-block-without-call-repeats-id-contradiction-later-step', 'duplicate_tool_call_id'],
     ['core-stored-block-without-call-repeats-id-contradiction-own-step', 'duplicate_tool_call_id'],
     ['core-stored-item-without-call-repeats-call-id-contradiction', 'duplicate_tool_call_id'],
+    ['core-order-numeric-stored-id-before-contradiction', 'invalid_tool_call_id'],
+    ['core-order-empty-stored-id-before-contradiction', 'invalid_tool_call_id'],
+    ['core-order-contradiction-before-unanswered-stored-id-outside-alphabet', 'duplicate_tool_call_id'],
+    ['core-order-contradiction-before-unanswered-stored-block-without-name', 'duplicate_tool_call_id'],
+    ['core-order-stored-block-role-key-before-contradiction', 'unreplayable_stored_content'],
+    ['core-order-stored-block-role-key-before-stored-contradiction', 'unreplayable_stored_content'],
+    ['core-order-stored-contradiction-before-unanswered-stored-id-outside-alphabet', 'duplicate_tool_call_id'],
+    ['core-order-numeric-stored-call-id-before-contradiction', 'invalid_tool_call_id'],
+    ['core-order-contradiction-before-unanswered-stored-call-id-outside-alphabet', 'duplicate_tool_call_id'],
+    ['core-order-contradiction-before-unanswered-duplicate-stored-items', 'duplicate_tool_call_id'],
+    ['core-order-numeric-stored-id-before-stored-contradiction', 'invalid_tool_call_id'],
+    ['core-order-empty-stored-id-before-stored-contradiction', 'invalid_tool_call_id'],
     ...emptyId,
   ].sort());
 });
