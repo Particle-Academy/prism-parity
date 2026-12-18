@@ -8,7 +8,8 @@ import { isDeepStrictEqual } from 'node:util';
 const SELF_DECIDING = new Set(['altered_copy_after_approval', 'denial_after_run', 'concurrent_user', 'concurrent_text', 'approved_in_window', 'denied_in_window', 'denied_before_run', 'unsupplied_at_park_resume', 'unsupplied_at_park_new_message', 'unsupplied_after_copy_resume']);
 // G-493 (0.9.0): the rows whose call's tool no source supplied when its step parked, and the one answer each must
 // expect. A runner that runs the call once its tool is registered must fail the row, so the expectation itself is
-// pinned here: nothing ran, and the stored and the sent answer are exactly this text.
+// pinned here (nothing ran, and the stored and the sent answer are exactly this text), and every recorded outcome
+// must equal that pinned expectation.
 const UNSUPPLIED = new Map([
   ['unsupplied_at_park_resume', 'Tool call was not run because its tool is not offered'],
   ['unsupplied_at_park_new_message', 'Tool call was not run because a later step replaced it'],
@@ -63,6 +64,18 @@ export function approvalPairingFailures(document) {
       if (!isDeepStrictEqual(expected.ran, [])) failures.push(`${row.id}: an unsupplied-at-park row expects nothing to run`);
       if (!isDeepStrictEqual(expected.outcomes, answered)) failures.push(`${row.id}: an unsupplied-at-park row expects each call's stored answer to be ${JSON.stringify(unsupplied)}`);
       if (!isDeepStrictEqual(expected.wire_outcomes, answered)) failures.push(`${row.id}: an unsupplied-at-park row expects each call's sent answer to be ${JSON.stringify(unsupplied)}`);
+      // The pin holds for what each language RECORDED too: a recorded outcome that differs from the pinned expectation
+      // fails the row, whether or not the languages agree with one another.
+      for (const [language, outcome] of Object.entries(row.result ?? {})) {
+        if (outcome !== null && outcome !== undefined && !isDeepStrictEqual(outcome, expected)) failures.push(`${row.id}: ${language}'s recorded outcome differs from the pinned expectation`);
+      }
+    }
+    // DENIAL WINS (0.8.0): a call approved then denied before any resume never runs, in the expectation and in every
+    // recorded outcome.
+    if (row.supersede === 'denied_before_run') {
+      for (const [label, outcome] of [['expected', row.expected], ...Object.entries(row.result ?? {})]) {
+        if (outcome !== null && outcome !== undefined && !isDeepStrictEqual(outcome.ran, [])) failures.push(`${row.id}: a call denied before it runs never runs (${label}.ran ${JSON.stringify(outcome.ran)})`);
+      }
     }
     (row.rounds ?? []).forEach((round, r) => {
       const decided = new Set();
