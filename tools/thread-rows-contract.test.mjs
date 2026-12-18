@@ -701,3 +701,29 @@ test('a place row with no pinned request fails until one is added', () => {
   document.cases.push(copy);
   assert.match(failuresOf(document).join('\n'), /thr-0992\/php: what this row sends is pinned/);
 });
+
+for (const [name, edit, pattern] of [
+  ['a pinned row removed', (document) => { document.cases = document.cases.filter((entry) => entry.id !== 'thr-0047'); }, /thr-0047: a pinned request row is missing/],
+  ['a pinned row turned into another kind of row', (document) => { const row = document.cases.find((entry) => entry.id === 'thr-0041'); delete row.place; }, /thr-0041: a pinned request row is a place or in_run row/],
+  ['a recorded language set to not recorded', (document) => { const row = document.cases.find((entry) => entry.id === 'thr-0018'); row.rows.ts = null; row.rows.py = null; row.agrees = false; }, /thr-0018\/ts: a place or in_run row is recorded in every language/],
+  ['two results placed swapped', (document) => { const results = document.cases.find((entry) => entry.id === 'thr-0041').place.filter((row) => row.type === 'tool_result').flatMap((row) => row.tool_results); const texts = results.map((result) => result.result); results.forEach((result, at) => { result.result = texts[texts.length - 1 - at]; }); }, /thr-0041: this row is given the pinned input/],
+  ['an approval placed changed', (document) => { for (const row of document.cases.find((entry) => entry.id === 'thr-0018').place) for (const response of row.tool_approval_responses ?? []) response.approved = false; }, /thr-0018: this row is given the pinned input/],
+  ['a placed row removed', (document) => { const row = document.cases.find((entry) => entry.id === 'thr-0019'); row.place.splice(1, 1); }, /thr-0019: this row is given the pinned input/],
+  ['an in_run input changed', (document) => { const row = document.cases.find((entry) => isInRun(entry)); row.in_run.changed = true; }, /: this row is given the pinned input/],
+]) {
+  test(`harness-thread-rows contract pins each request row's input and recordings: ${name}`, () => {
+    const document = fixture();
+    edit(document);
+    assert.match(failuresOf(document).join('\n'), pattern);
+  });
+}
+
+function isInRun(entry) { return entry.in_run !== null && typeof entry.in_run === 'object' && !Array.isArray(entry.in_run); }
+
+test('a place row with no pinned input fails until one is added', () => {
+  const document = fixture();
+  const copy = structuredClone(document.cases.find((entry) => entry.id === 'thr-0070'));
+  copy.id = 'thr-0993';
+  document.cases.push(copy);
+  assert.match(failuresOf(document).join('\n'), /thr-0993: what this row is given is pinned/);
+});

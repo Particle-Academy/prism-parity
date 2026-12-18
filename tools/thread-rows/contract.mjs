@@ -127,6 +127,57 @@ const EXPECTED_SENT = new Map([
   ['thr-0080', 'ca6e3d93a7018822495c4ad5e5f600a1caea670b6ad0a828307736c472610f8b'],
 ]);
 
+// What each place and in_run row is given, as the SHA-256 of its place (or in_run) value written as {"place":…} (or
+// {"in_run":…}) with every number as written: the sent pin above holds only for this input, so editing a row's input
+// without recording it again fails.
+const EXPECTED_GIVEN = new Map([
+  ['thr-0018', '3c4a0d106f934645f04885151f8a5b0584e5584ce4d51308154f40b4e4aafb73'],
+  ['thr-0019', 'e623cbbe91eb7b988b50e3755a883b8918ec30deecf60dedf3790ca0c587dbc8'],
+  ['thr-0020', '3af2ae57d298005dab6ab75cc87dea6d21dad9b2e98a905b3928056824066d71'],
+  ['thr-0021', 'b23d0688869381f967089f3e27659528ce373b7daafd3505c1bbf3df45a1e747'],
+  ['thr-0024', 'c6369205374713baaf51de9e486ad90e05d6022607bd2766c7efbe649b3ecd6d'],
+  ['thr-0028', '40ee3d85f2045869c38751f7231257579365ac94f2dd84998dcd7d0e8b0facca'],
+  ['thr-0030', '1cc1780356cde52e0808cbe4ce7696a78ce1bf28db4dfe9d20a0e47cb45f9e76'],
+  ['thr-0031', '175e321fa5b5efcb1e0fe2db1d369bb2a4deebc95fc9c8362c7f7179dffe3f9a'],
+  ['thr-0032', '6055538a503965e15b49bd9fbff1bce9287d22f0362007c76be38f45ccc79479'],
+  ['thr-0033', 'f2eca97cb8ec041e5acf41b13fc0c8c5fcf19b6bd3257e4b24a8fee6501a9f3d'],
+  ['thr-0036', '179e29ccdaf37cc1c92344c0aabd52b1923ea66b4240225adec33352185f245d'],
+  ['thr-0037', '069e7f34171896eb59436ff46b4ee388c5a3c7d35ded405285276b5664f64378'],
+  ['thr-0038', 'e693a9a198d4f91c088008319c906c2fdc5d9c7373ac2f7f11a24b85ea8f2544'],
+  ['thr-0039', 'd3b2e5c7d5f727d9d44af7f5f4669dc18608cb58228b199f0de0f0d6b5c62035'],
+  ['thr-0040', '62d3d77934ad778a7faebe3fab1eaf07674d6dfbaed2be03f800fa1350b8bb1d'],
+  ['thr-0041', 'f25a8187db54ee33a8b766a4024b3fc8b7f47e2bb3cb8bc2609d880af865b112'],
+  ['thr-0042', '3103aa2b6d1ef325d6c98a600dd822caff6276f19d00bf3b457303c7b1416d21'],
+  ['thr-0043', 'ebd0843acab1def151b5171e525fe6ced63e5ecf5f1b709f2e0e194e93cb8539'],
+  ['thr-0044', '9b0e29d4e07998f2c811c2b28143126226183fa5a09c9d8be17ec8ad89f96a6a'],
+  ['thr-0045', '1df915ec922f9c3c22a5f1725da6d2e2fb8d4642b061738b1cc26d8888fe818f'],
+  ['thr-0046', 'f6c1fc66dcc33581efc00a73dbde69699f958e766444da1693805f4a63c84e0c'],
+  ['thr-0047', '99a0dfc2c5a985287d811bd1202a8fdceb27b3c4a281b1255de2bdad962e16c3'],
+  ['thr-0048', '2a45c928aa1fc7c0ddf35fe653e323ab07f984074d8e8a24b453ecb30c10cb90'],
+  ['thr-0049', 'a8808f08e69fb23997131725242a5b0d77f6eed20862d49dd326554f7ba07c6a'],
+  ['thr-0050', '6320c7434a0f64974dc41d7b7e87e838ba07610d354cc65aa92227b07d84b550'],
+  ['thr-0051', '72365fc5dffaaf3c8354dc1e937704ec5655a4cf1e824170714a7ab76641f255'],
+  ['thr-0052', 'fac9b04191cb693680873ca31b2ec4ba0c85fa372ec17231ba7ba07cb133159d'],
+  ['thr-0053', '50e1dbcc43217aba2547db742b2217e38199186415c2a3d3bd12fdfd071c0c2c'],
+  ['thr-0054', '3fac0bcf4f5a2b1bcf18ca1ed4ddddb2e32de4ba2d38ede45b17a5576192eaf5'],
+  ['thr-0055', '9cb7fe82b578fbaa91fe7d4f1313c6d1ab3414b37427d3f007114e1a01608ac7'],
+  ['thr-0056', '21226c53a4ef1e74b85eae4128937fabb655f049822be5b8d26d63995f809bc3'],
+  ['thr-0065', '0970e7c1fd9456f115cdbb16842dde3c5e6663d8d069b2f903a75392e2b64cd0'],
+  ['thr-0070', 'fc61f3a9a7d6c709b0c8aef422be18ed1a8913d6bc20b17d070944882ba0fa55'],
+  ['thr-0071', 'f3c9a377c993121de37717981792b5a81f35e223eaeb67f71c99cd9357a83304'],
+  ['thr-0072', '6e39b67446e3a8833ba2c53fa63d1c516bf6006cd58b25a731a943a87c776be1'],
+  ['thr-0073', '23335aabc2c871979d77bc426c5aced0e98e360368593a1b55f31cea0a10ed01'],
+  ['thr-0074', '0803b475dca2a0ffa26934ec883598c0a6bb70f6d06753e663ceb7f4b2963234'],
+  ['thr-0075', '173ea31b109a5dd37e95d15dff9eac6156f48f6ca0dd7324ee1d117b5186d673'],
+  ['thr-0076', 'd5b5ef9c159933eb5c66e50c8b135262935fcff605a2b5aa5c714a6d9d642600'],
+  ['thr-0077', '899748717fa6e026c36392883bfddcd31befae7a3bff7b5ba97ebc9c5616fad2'],
+  ['thr-0078', '93baee6cb5db74b4fd720dbb8ebbfc8883e2611ddb488bd44836986f74d12c18'],
+  ['thr-0079', '39b02cdba5b8390a95b74a80ad0b8b4c0013a5378d5ef53f1468c5225220529a'],
+  ['thr-0080', '072f3172c5f3a4beefa69d8178dc3d32d651f48f3b6a8dbc00cbd0b1ebc0f0aa'],
+]);
+// The pinned rows a language has not recorded yet, by id: every other pinned row is recorded in every language.
+const UNRECORDED = new Map([['thr-0078', ['py']], ['thr-0079', ['py']]]);
+
 // How many calls and results each place row sends: a call or result a view drops, or one it adds, fails.
 const SENT_COUNTS = new Map([
   ['thr-0018', { calls: 2, results: 1 }],
@@ -870,14 +921,27 @@ export function threadRowsFailures(text) {
       if (input.write === 'assistant') failures.push(...keptInPlaceFailures(where, input, row.rows[language]));
     }
   }
-  for (const id of [...REFUSING.keys(), ...STORED_IDS.keys()]) if (!byId.has(id)) failures.push(`${id}: a pinned request row is missing`);
-  for (const row of document.cases ?? []) {
+  for (const id of new Set([...REFUSING.keys(), ...STORED_IDS.keys(), ...EXPECTED_SENT.keys(), ...SENT_COUNTS.keys(), ...EXPECTED_GIVEN.keys()])) {
+    const row = byId.get(id);
+    if (!row) failures.push(`${id}: a pinned request row is missing`);
+    else if (!Array.isArray(row.place) && !isObject(row.in_run)) failures.push(`${id}: a pinned request row is a place or in_run row`);
+  }
+  for (const [at, row] of (document.cases ?? []).entries()) {
     if (!Array.isArray(row.place) && !isObject(row.in_run)) continue;
+    const exactRow = exactCases[at];
+    const given = createHash('sha256').update(exactStringify(Array.isArray(row.place) ? { place: exactRow.place } : { in_run: exactRow.in_run }), 'utf8').digest('hex');
+    const pinnedGiven = EXPECTED_GIVEN.get(row.id);
+    if (pinnedGiven === undefined) failures.push(`${row.id}: what this row is given is pinned in tools/thread-rows/contract.mjs (sha256 ${given})`);
+    else if (given !== pinnedGiven) failures.push(`${row.id}: this row is given the pinned input (sha256 ${pinnedGiven}; written ${given})`);
     for (const language of LANGUAGES) {
       const text = row.rows?.[language];
-      // A row a language did not record is checked once it is; it never agrees until then. A refusing row is recorded
-      // in every language.
-      if (text === null || text === undefined) { if (REFUSING.has(row.id)) failures.push(`${row.id}/${language}: this request is refused, recorded as {"refused":${JSON.stringify(REFUSING.get(row.id))}}`); continue; }
+      // Every place and in_run row is recorded in every language, but for the few listed as not yet recorded in one: those
+      // are checked once they are, and never agree until then.
+      if (text === null || text === undefined) {
+        if (REFUSING.has(row.id)) failures.push(`${row.id}/${language}: this request is refused, recorded as {"refused":${JSON.stringify(REFUSING.get(row.id))}}`);
+        else if (!(UNRECORDED.get(row.id) ?? []).includes(language)) failures.push(`${row.id}/${language}: a place or in_run row is recorded in every language`);
+        continue;
+      }
       let value;
       try { value = exactParse(text); } catch { failures.push(`${row.id}/${language}: the recorded rows are not JSON`); continue; }
       if (hasDuplicateKeys(text)) { failures.push(`${row.id}/${language}: the recorded rows name a key twice in one object`); continue; }
