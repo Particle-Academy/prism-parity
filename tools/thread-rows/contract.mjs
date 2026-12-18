@@ -294,8 +294,11 @@ function modelCallFailures(where, input, rows) {
   const failures = [];
   const [stored, decision] = Array.isArray(rows) ? rows : [];
   const call = stored?.tool_calls?.[0];
+  // A call is named by text ids; one written with ids of another type names no item, so it has no ruling.
+  if (typeof input.id !== 'string' || input.id === '' || typeof input.result_id !== 'string' || input.result_id === '') return [`${where}: no ruling is pinned for a model call written with id ${JSON.stringify(input.id)} and result id ${JSON.stringify(input.result_id)}; a call's ids are non-empty text`];
   if (!isObject(call) || !isObject(decision)) return [`${where}: a model_call row is the stored assistant row then core's decision`];
-  if (stored.tool_calls.length !== 1 || providerItems(stored).length !== 1 || rows.length !== 2) failures.push(`${where}: a model_call row stores exactly one call and one provider item, then core's decision`);
+  const writtenItems = stored?.additional_content?.output_items;
+  if (stored.tool_calls.length !== 1 || providerItems(stored).length !== 1 || !Array.isArray(writtenItems) || writtenItems.length !== 1 || rows.length !== 2) failures.push(`${where}: a model_call row stores exactly one call and one provider item, then core's decision`);
   const ruled = ruledVerdict(input.arguments);
   if (ruled === undefined) return [`${where}: no ruling is pinned for the raw argument text ${JSON.stringify(input.arguments)}; add one to tools/thread-rows/contract.mjs`];
   const item = providerItems(stored)[0];
@@ -334,7 +337,8 @@ function modelCallFailures(where, input, rows) {
 function sealFailures(where, input, rows) {
   const failures = [];
   const stored = (Array.isArray(rows) ? rows : []).filter((row) => isObject(row) && row.type === 'assistant');
-  const storedCalls = stored.flatMap((row) => row.tool_calls ?? []);
+  for (const row of stored) if (!Array.isArray(row.tool_calls)) failures.push(`${where}: a stored assistant row keeps its calls as a list (stored ${exactStringify(row.tool_calls)})`);
+  const storedCalls = stored.flatMap((row) => (Array.isArray(row.tool_calls) ? row.tool_calls : []));
   const inputCalls = input.tool_calls ?? [];
   const inputItems = deepItems(input);
   if (storedCalls.length !== inputCalls.length) failures.push(`${where}: the stored step holds ${storedCalls.length} call(s) for ${inputCalls.length} written`);
@@ -342,7 +346,7 @@ function sealFailures(where, input, rows) {
     const raw = inputCall?.arguments;
     // A call is named by text ids; one written with an id of another type names no item, so it has no ruling.
     for (const key of ['id', 'result_id']) {
-      if (inputCall?.[key] !== undefined && inputCall?.[key] !== null && (typeof inputCall[key] !== 'string' || inputCall[key] === '')) failures.push(`${where}: no ruling is pinned for a call written with ${key} ${JSON.stringify(inputCall[key])}; a call's ids are non-empty text`);
+      if ((key === 'id' || (inputCall?.[key] !== undefined && inputCall?.[key] !== null)) && (typeof inputCall?.[key] !== 'string' || inputCall[key] === '')) failures.push(`${where}: no ruling is pinned for a call written with ${key} ${JSON.stringify(inputCall?.[key])}; a call's ids are non-empty text`);
     }
     const matching = storedCalls.filter((call) => call?.id === inputCall?.id);
     if (matching.length !== 1) { failures.push(`${where}: call ${JSON.stringify(inputCall?.id)} is stored ${matching.length} time(s), not once`); continue; }
@@ -479,7 +483,10 @@ function keptInPlaceFailures(where, input, text) {
     if (!isDeepStrictEqual(Object.keys(stored).sort(), [...STORED_ROW_KEYS].sort())) failures.push(`${where}: the stored row has a stored assistant row's keys only (${JSON.stringify(Object.keys(stored))})`);
     if (stored.content !== input.content) failures.push(`${where}: the stored row's content is the content written`);
     if (!isDeepStrictEqual(stored.tool_approval_requests, input.approval_requests ?? [])) failures.push(`${where}: the stored row's approval requests are those written`);
-    if (!isDeepStrictEqual(Object.keys(stored.additional_content ?? {}).sort(), Object.keys(input.additional_content ?? {}).sort())) failures.push(`${where}: additional_content holds the keys written and nothing else (${JSON.stringify(Object.keys(stored.additional_content ?? {}))})`);
+    const writtenKeys = Object.keys(input.additional_content ?? {});
+    // Kept as an object; an empty one may be stored as an empty list, as PHP encodes it.
+    if (!isObject(stored.additional_content) && !(writtenKeys.length === 0 && isDeepStrictEqual(stored.additional_content, []))) failures.push(`${where}: additional_content is stored as an object (stored ${exactStringify(stored.additional_content)})`);
+    else if (!isDeepStrictEqual(Object.keys(stored.additional_content).sort(), writtenKeys.sort())) failures.push(`${where}: additional_content holds the keys written and nothing else (${JSON.stringify(Object.keys(stored.additional_content ?? {}))})`);
   }
   // Only the calls core refuses: an item naming an accepted call of the same row is not sealed.
   const refusedIds = new Set((input.tool_calls ?? [])
@@ -539,8 +546,15 @@ function sentOnceFailures(where, place, text) {
   return failures;
 }
 
-export function threadRowsFailures(document) {
+// With the case file's own text, each case input is read from it as the rows are, every number at its exact value;
+// without it, the input is read again from the document, and one holding an integer beyond 2^53 has no ruling.
+export function threadRowsFailures(document, { text } = {}) {
   const failures = [];
+  let exactCases;
+  if (typeof text === 'string') {
+    try { exactCases = exactParse(text).cases; } catch { return ['the case file is not JSON']; }
+    if (!Array.isArray(exactCases) || exactCases.length !== (document.cases ?? []).length) return ['the case file text is not the document checked'];
+  }
   const byId = new Map((document.cases ?? []).map((row) => [row.id, row]));
   for (const [id, pin] of PINNED) {
     const row = byId.get(id);
@@ -564,12 +578,13 @@ export function threadRowsFailures(document) {
     const same = texts.every((text) => typeof text === 'string' && text === texts[0]);
     if (row.agrees !== same) failures.push(`${row.id}: agrees is ${JSON.stringify(same)} for these recordings (${JSON.stringify(row.agrees)}); a row a language did not record never agrees`);
   }
-  for (const row of document.cases ?? []) {
+  for (const [at, row] of (document.cases ?? []).entries()) {
     if (!isObject(row.input) || (row.input.write !== 'model_call' && row.input.write !== 'assistant')) continue;
     // The case file is read with plain JSON: an integer beyond 2^53 in it was rounded when read, so what was written is no
     // longer known; anything else is read again as the rows are (-0 as 0).
-    if (hasUnsafeInteger(row.input)) { failures.push(`${row.id}: no ruling is pinned for an input with an integer beyond 2^53 (the case file rounds it when read); write it as text`); continue; }
-    const input = exactParse(JSON.stringify(row.input));
+    if (exactCases === undefined && hasUnsafeInteger(row.input)) { failures.push(`${row.id}: no ruling is pinned for an input with an integer beyond 2^53 (the case file rounds it when read); write it as text`); continue; }
+    const input = exactCases !== undefined ? exactCases[at]?.input : exactParse(JSON.stringify(row.input));
+    if (exactCases !== undefined && exactCases[at]?.id !== row.id) { failures.push(`${row.id}: the case file text is not the document checked`); continue; }
     for (const language of LANGUAGES) {
       const text = row.rows?.[language];
       if (typeof text !== 'string') {
