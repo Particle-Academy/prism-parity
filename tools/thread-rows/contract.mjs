@@ -288,15 +288,21 @@ function sealFailures(where, input, rows) {
       else if (!ruled.runs && !refused(storedCall)) failures.push(`${where}: call ${JSON.stringify(inputCall.id)} has argument text ${JSON.stringify(raw)} that is refused, so it is stored "]" with arguments_malformed (stored ${JSON.stringify(storedCall?.arguments)})`);
       else if (ruled.runs && !isDeepStrictEqual(storedCall?.arguments, ruled.with)) failures.push(`${where}: call ${JSON.stringify(inputCall.id)} is stored as the object it runs with, ${JSON.stringify(ruled.with)} (stored ${JSON.stringify(storedCall?.arguments)})`);
     }
-    if (!refused(storedCall)) continue;
+    // Arguments written as an object are what the call runs with, and are stored as written.
+    else if (!isDeepStrictEqual(storedCall?.arguments, raw ?? {})) failures.push(`${where}: call ${JSON.stringify(inputCall?.id)} is stored with the arguments written, ${JSON.stringify(raw ?? {})} (stored ${JSON.stringify(storedCall?.arguments)})`);
+    if (!isObject(storedCall)) continue;
+    // Every call record, refused or accepted, keeps the tool, result id and reasoning written, and nothing else.
+    const label = refused(storedCall) ? 'refused call' : 'call';
     const extra = Object.keys(storedCall).filter((key) => !CALL_KEYS.has(key));
-    if (extra.length > 0) failures.push(`${where}: refused call ${JSON.stringify(inputCall.id)} keeps no field beyond the record's own (${JSON.stringify(extra)})`);
-    if (storedCall.result_id !== (inputCall.result_id ?? null)) failures.push(`${where}: refused call ${JSON.stringify(inputCall.id)} keeps the result id written, ${JSON.stringify(inputCall.result_id ?? null)} (stored ${JSON.stringify(storedCall.result_id)})`);
-    if (storedCall.name !== inputCall.name) failures.push(`${where}: refused call ${JSON.stringify(inputCall.id)} keeps the tool written, ${JSON.stringify(inputCall.name)} (stored ${JSON.stringify(storedCall.name)})`);
+    if (extra.length > 0) failures.push(`${where}: ${label} ${JSON.stringify(inputCall.id)} keeps no field beyond the record's own (${JSON.stringify(extra)})`);
+    if (!refused(storedCall) && Object.hasOwn(storedCall, 'arguments_malformed')) failures.push(`${where}: call ${JSON.stringify(inputCall.id)} runs, so it is not marked arguments_malformed`);
+    if (storedCall.result_id !== (inputCall.result_id ?? null)) failures.push(`${where}: ${label} ${JSON.stringify(inputCall.id)} keeps the result id written, ${JSON.stringify(inputCall.result_id ?? null)} (stored ${JSON.stringify(storedCall.result_id)})`);
+    if (storedCall.name !== inputCall.name) failures.push(`${where}: ${label} ${JSON.stringify(inputCall.id)} keeps the tool written, ${JSON.stringify(inputCall.name)} (stored ${JSON.stringify(storedCall.name)})`);
     for (const key of ['reasoning_id', 'reasoning_summary']) {
       const written = inputCall[key] ?? null;
-      if (storedCall[key] !== written) failures.push(`${where}: refused call ${JSON.stringify(inputCall.id)} stores ${key} as written, ${JSON.stringify(written)} (stored ${JSON.stringify(storedCall[key])})`);
+      if (!isDeepStrictEqual(storedCall[key], written)) failures.push(`${where}: ${label} ${JSON.stringify(inputCall.id)} stores ${key} as written, ${JSON.stringify(written)} (stored ${JSON.stringify(storedCall[key])})`);
     }
+    if (!refused(storedCall)) continue;
     const identities = new Set([inputCall.id, inputCall.result_id].filter((value) => typeof value === 'string' && value !== ''));
     const named = namesCall(identities);
     // The raw text the provider sent for this call, in the call and in every item naming it.
@@ -326,6 +332,25 @@ function compactText(text) {
   }
   return out;
 }
+// Whether JSON text names a key twice in one object (a reader may take either value).
+function hasDuplicateKeys(text) {
+  if (compactText(text) === undefined) return false;
+  const stack = [];
+  let previous = null;
+  JSON_TOKEN.lastIndex = 0;
+  for (let match = JSON_TOKEN.exec(text); match !== null; match = JSON_TOKEN.exec(text)) {
+    const token = match[1];
+    if (token === '{') stack.push(new Set());
+    else if (token === '[') stack.push(null);
+    else if (token === '}' || token === ']') stack.pop();
+    else if (token === ':' && stack.at(-1) instanceof Set) {
+      if (stack.at(-1).has(previous)) return true;
+      stack.at(-1).add(previous);
+    }
+    previous = token.startsWith('"') ? JSON.parse(token) : previous;
+  }
+  return false;
+}
 const sameArgumentText = (got, written) => typeof got === 'string' && typeof written === 'string'
   && (got === written || (compactText(got) !== undefined && got === compactText(got) && compactText(got) === compactText(written)));
 
@@ -340,17 +365,19 @@ function keptAsWritten(got, written, context, sealed = false) {
   const ownItem = isOwnItem(written);
   // An own item is sealed exactly when it names a refused call; inside a sealed wrapper anything else stays sealed.
   if (ownItem || !sealed) sealed = namesCall(context.refusedIds)(written);
-  const accepted = sealed ? undefined : context.acceptedRuns.find(({ ids }) => namesCall(ids)(written))?.runs;
+  // The texts of the accepted calls this object names (one, as a rule; an object naming several may carry any of them).
+  const accepted = sealed ? [] : context.acceptedRuns.filter(({ ids }) => namesCall(ids)(written)).map(({ runs }) => runs);
+  const carriesRun = (stored, value) => accepted.some((runs) => (typeof value === 'string' ? sameArgumentText(stored, runs) : isDeepStrictEqual(stored, JSON.parse(runs))));
   return Object.keys(written).every((key) => {
     const value = written[key];
     if (ARGUMENT_FIELDS.includes(key)) {
       if (sealed) return got[key] === SEALED;
-      if (accepted !== undefined) return typeof value === 'string' ? sameArgumentText(got[key], accepted) : isDeepStrictEqual(got[key], JSON.parse(accepted));
+      if (accepted.length > 0) return carriesRun(got[key], value);
       return typeof value === 'string' ? sameArgumentText(got[key], value) : keptAsWritten(got[key], value, context, false);
     }
-    if (key === 'function' && isObject(value) && !sealed && accepted !== undefined && typeof value.arguments === 'string') {
+    if (key === 'function' && isObject(value) && !sealed && accepted.length > 0 && Object.hasOwn(value, 'arguments')) {
       return isObject(got[key]) && isDeepStrictEqual(Object.keys(got[key]).sort(), Object.keys(value).sort())
-        && Object.keys(value).every((inner) => (inner === 'arguments' ? sameArgumentText(got[key][inner], accepted) : keptAsWritten(got[key][inner], value[inner], context, false)));
+        && Object.keys(value).every((inner) => (inner === 'arguments' ? carriesRun(got[key][inner], value[inner]) : keptAsWritten(got[key][inner], value[inner], context, false)));
     }
     // A nested own item is judged by itself; anything else inside a sealed object is sealed with it.
     const child = isObject(value) && isOwnItem(value);
@@ -382,7 +409,8 @@ function keptInPlaceFailures(where, input, text) {
     if (typeof call?.arguments !== 'string') return [{ ids, runs: JSON.stringify(call?.arguments ?? {}) }];
     const ruled = ruledVerdict(call.arguments);
     if (ruled?.runs !== true) return [];
-    return [{ ids, runs: EMPTY_TEXTS.has(call.arguments) ? '{}' : call.arguments }];
+    // An empty text, or one naming a key twice, runs with the object it is ruled to; its item carries that object encoded.
+    return [{ ids, runs: EMPTY_TEXTS.has(call.arguments) || hasDuplicateKeys(call.arguments) ? JSON.stringify(ruled.with) : call.arguments }];
   });
   const context = { refusedIds, acceptedRuns };
   for (const key of Object.keys(input.additional_content ?? {})) {
@@ -394,7 +422,7 @@ function keptInPlaceFailures(where, input, text) {
     if (!Array.isArray(kept) || kept.length !== written.length) { failures.push(`${where}: every ${key} item written is stored (stored ${Array.isArray(kept) ? kept.length : 'none'} of ${written.length})`); continue; }
     written.forEach((item, at) => {
       const got = kept[at];
-      if (!isObject(item)) { if (!isDeepStrictEqual(got, item)) failures.push(`${where}: ${key}[${at}] is stored exactly as written`); return; }
+      if (!isObject(item)) { if (!keptAsWritten(got, item, context)) failures.push(`${where}: ${key}[${at}] is stored as written`); return; }
       if (!isObject(got) || got.id !== item.id || got.call_id !== item.call_id || got.type !== item.type || got.name !== item.name) failures.push(`${where}: ${key}[${at}] is stored in its place as written (id ${JSON.stringify(item.id)}, type ${JSON.stringify(item.type)})`);
       // An item naming a refused call is stored as written with every argument field, at any depth, "]": nothing is
       // added to it, nested or under another key.
