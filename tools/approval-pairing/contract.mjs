@@ -19,6 +19,7 @@ const UNSUPPLIED = new Map([
 // Every row whose step a host records with no offer the harness recorded must be listed here: the deny-only checks
 // below are keyed on these supersede kinds, and a new kind of host step joins this map when it joins the corpus.
 const IN_WINDOW = new Set(['approved_in_window', 'denied_in_window']);
+const IN_WINDOW_TURN = { awaiting_approval: true, pending: 0, decided_awaiting_resume: true, stopped_because: null };
 const DENIED_BEFORE_RUN = new Set(['denied_in_window', 'denied_before_run']);
 const DENIED = 'User denied tool execution';
 // 0.11.0: only a decision recorded through the harness's decision path authorizes a call. An approval a host writes
@@ -54,6 +55,8 @@ export function approvalPairingFailures(document) {
       const hasTurn = Object.hasOwn(outcome, 'turn');
       if (inWindow && !hasTurn) failures.push(`${row.id}: an in-window row records turn (${label})`);
       if (!inWindow && hasTurn) failures.push(`${row.id}: only an in-window row records turn (${label})`);
+      // The turn a host decides in: still awaiting approval, nothing pending, a decision awaiting resume, no stop reason.
+      if (inWindow && hasTurn && !isDeepStrictEqual(outcome.turn, IN_WINDOW_TURN)) failures.push(`${row.id}: an in-window row's turn is ${JSON.stringify(IN_WINDOW_TURN)} (${label}.turn ${JSON.stringify(outcome.turn)})`);
     }
     // `wire_outcomes` (0.9.0) is read only on the G-493 rows: required there, in `expected` and in every recorded
     // outcome, and on no other row. Their expectation must say the call never ran and was answered exactly once, as
