@@ -189,11 +189,6 @@ function hasUnreadableNumber(text) {
   } catch { return false; }
   return found;
 }
-// Whether a value already read (an object written in the case file) holds an integer a double cannot hold exactly: it was
-// rounded when the case file was read, so what was written is no longer known.
-const hasUnsafeInteger = (value) => (typeof value === 'number' ? Number.isInteger(value) && !Number.isSafeInteger(value)
-  : Array.isArray(value) ? value.some(hasUnsafeInteger) : isObject(value) ? Object.values(value).some(hasUnsafeInteger) : false);
-
 // What core does with a model call's raw argument text, as ruled: { runs, with } or undefined when no ruling covers it.
 function ruledVerdict(text) {
   if (typeof text !== 'string') return undefined;
@@ -473,6 +468,28 @@ function keptAsWritten(got, written, context, sealed = false) {
 
 // On a sealing row, every provider item written is stored in its place (same id, call_id and type), and an item that
 // names no refused call is stored exactly as written.
+// The approval requests written are stored as written. A row written to bind (bind: true) stores each with what the
+// harness binds it to beside it: the tool of the call it names and a sha256 digest of that call's arguments. That the
+// digest is the right one is for the harness's own tests and the languages' agreement; here, its form.
+function approvalRequestFailures(where, input, stored) {
+  const written = input.approval_requests ?? [];
+  const kept = stored.tool_approval_requests;
+  if (input.bind !== true) return isDeepStrictEqual(kept, written) ? [] : [`${where}: the stored row's approval requests are those written`];
+  if (!Array.isArray(kept) || kept.length !== written.length) return [`${where}: the stored row's approval requests are those written, each bound`];
+  const failures = [];
+  written.forEach((request, at) => {
+    const got = kept[at];
+    const { harness_call: bound, ...rest } = isObject(got) ? got : {};
+    const call = (input.tool_calls ?? []).find((entry) => entry?.id === request?.tool_call_id);
+    if (!isObject(got) || !isDeepStrictEqual(rest, request) || !isObject(bound)
+      || !isDeepStrictEqual(Object.keys(bound).sort(), ['args_digest', 'tool_name'])
+      || call === undefined || bound.tool_name !== call.name || typeof bound.args_digest !== 'string' || !/^sha256:[0-9a-f]{64}$/.test(bound.args_digest)) {
+      failures.push(`${where}: approval request ${at} is stored as written, bound to the tool of the call it names and a sha256 digest of its arguments`);
+    }
+  });
+  return failures;
+}
+
 function keptInPlaceFailures(where, input, text) {
   let rows;
   try { rows = exactParse(text); } catch { return []; }
@@ -482,7 +499,7 @@ function keptInPlaceFailures(where, input, text) {
   if (isObject(stored)) {
     if (!isDeepStrictEqual(Object.keys(stored).sort(), [...STORED_ROW_KEYS].sort())) failures.push(`${where}: the stored row has a stored assistant row's keys only (${JSON.stringify(Object.keys(stored))})`);
     if (stored.content !== input.content) failures.push(`${where}: the stored row's content is the content written`);
-    if (!isDeepStrictEqual(stored.tool_approval_requests, input.approval_requests ?? [])) failures.push(`${where}: the stored row's approval requests are those written`);
+    failures.push(...approvalRequestFailures(where, input, stored));
     const writtenKeys = Object.keys(input.additional_content ?? {});
     // Kept as an object; an empty one may be stored as an empty list, as PHP encodes it.
     if (!isObject(stored.additional_content) && !(writtenKeys.length === 0 && isDeepStrictEqual(stored.additional_content, []))) failures.push(`${where}: additional_content is stored as an object (stored ${exactStringify(stored.additional_content)})`);
@@ -548,13 +565,14 @@ function sentOnceFailures(where, place, text) {
 
 // With the case file's own text, each case input is read from it as the rows are, every number at its exact value;
 // without it, the input is read again from the document, and one holding an integer beyond 2^53 has no ruling.
-export function threadRowsFailures(document, { text } = {}) {
-  const failures = [];
+export function threadRowsFailures(text) {
+  // Read from the case file's own text, so every number is held at its exact value: a document already read with plain
+  // JSON has rounded them.
+  if (typeof text !== 'string') return ['the thread-rows contract reads the case file text, not a document already read'];
+  let document;
   let exactCases;
-  if (typeof text === 'string') {
-    try { exactCases = exactParse(text).cases; } catch { return ['the case file is not JSON']; }
-    if (!Array.isArray(exactCases) || exactCases.length !== (document.cases ?? []).length) return ['the case file text is not the document checked'];
-  }
+  try { document = JSON.parse(text); exactCases = exactParse(text).cases; } catch { return ['the case file is not JSON']; }
+  const failures = [];
   const byId = new Map((document.cases ?? []).map((row) => [row.id, row]));
   for (const [id, pin] of PINNED) {
     const row = byId.get(id);
@@ -582,9 +600,7 @@ export function threadRowsFailures(document, { text } = {}) {
     if (!isObject(row.input) || (row.input.write !== 'model_call' && row.input.write !== 'assistant')) continue;
     // The case file is read with plain JSON: an integer beyond 2^53 in it was rounded when read, so what was written is no
     // longer known; anything else is read again as the rows are (-0 as 0).
-    if (exactCases === undefined && hasUnsafeInteger(row.input)) { failures.push(`${row.id}: no ruling is pinned for an input with an integer beyond 2^53 (the case file rounds it when read); write it as text`); continue; }
-    const input = exactCases !== undefined ? exactCases[at]?.input : exactParse(JSON.stringify(row.input));
-    if (exactCases !== undefined && exactCases[at]?.id !== row.id) { failures.push(`${row.id}: the case file text is not the document checked`); continue; }
+    const input = exactCases[at].input;
     for (const language of LANGUAGES) {
       const text = row.rows?.[language];
       if (typeof text !== 'string') {
@@ -595,8 +611,8 @@ export function threadRowsFailures(document, { text } = {}) {
       try { rows = exactParse(text); } catch { failures.push(`${row.id}/${language}: the recorded rows are not JSON`); continue; }
       const where = `${row.id}/${language}`;
       failures.push(...(input.write === 'model_call' ? modelCallFailures(where, input, rows) : sealFailures(where, input, rows)));
-      // A sealing row, pinned or not: written with a call core refuses.
-      if (input.write === 'assistant' && (input.tool_calls ?? []).some((call) => typeof call?.arguments === 'string' && ruledVerdict(call.arguments)?.runs === false)) failures.push(...keptInPlaceFailures(where, input, text));
+      // Every assistant row written, sealing or not, is stored as written: each item kept in place.
+      if (input.write === 'assistant') failures.push(...keptInPlaceFailures(where, input, row.rows[language]));
     }
   }
   return failures;

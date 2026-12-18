@@ -35,7 +35,7 @@ export function validateCases(root = repository) {
                 : suite === 'per-call-url-guard' ? perCallUrlGuardFailures(document)
                   : suite === 'cross-origin-redirect' ? crossOriginRedirectFailures(document)
                     : suite === 'harness-approval-pairing' ? approvalPairingFailures(document)
-                      : suite === 'harness-thread-rows' ? threadRowsFailures(document, { text }) : [];
+                      : suite === 'harness-thread-rows' ? threadRowsFailures(text) : [];
       const valid = schemaValid && semantic.length === 0;
       if (valid) console.log(`  ok — ${suite}`);
       else {
