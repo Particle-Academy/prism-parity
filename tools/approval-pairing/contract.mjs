@@ -67,6 +67,7 @@ export function approvalPairingFailures(document) {
     // resume was refused too (a new message always replaces the step and answers its calls).
     if (unsupplied !== undefined) {
       const calls = (row.calls ?? []).length;
+      if (calls < 1) failures.push(`${row.id}: an unsupplied-at-park row has at least one call, or it tests nothing`);
       const expected = row.expected ?? {};
       const probeRefused = (expected.decision_refusals ?? []).includes('offer_probe_required');
       if (!isDeepStrictEqual(expected.ran, [])) failures.push(`${row.id}: an unsupplied-at-park row expects nothing to run`);
@@ -105,6 +106,7 @@ export function approvalPairingFailures(document) {
     // denial is what the thread records and what the call is answered with, and nothing else runs.
     if (DENIED_BEFORE_RUN.has(row.supersede)) {
       const calls = (row.calls ?? []).length;
+      if (calls < 1) failures.push(`${row.id}: a denied-before-run row has at least one call, or it tests nothing`);
       const outcome = row.expected ?? {};
       if (!isDeepStrictEqual(outcome.ran, [])) failures.push(`${row.id}: a call denied before it runs never runs (expected.ran ${JSON.stringify(outcome.ran)})`);
       if (outcome.free !== 0) failures.push(`${row.id}: nothing else runs either (expected.free ${JSON.stringify(outcome.free)})`);

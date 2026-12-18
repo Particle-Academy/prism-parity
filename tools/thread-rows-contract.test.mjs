@@ -49,6 +49,12 @@ for (const [name, id, edit, pattern] of [
   ['a refused model call with a runnable copy beside it', 'thr-0064', (rows) => { rows[0].tool_calls.push({ id: 'fc_1', name: 'clock', arguments: {} }); }, /thr-0064\/php: a model_call row stores exactly one call and one provider item/],
   ['a written step stored with an extra call', 'thr-0067', (rows) => { rows[0].tool_calls.push({ id: 'toolu_2', name: 'clock', arguments: {} }); }, /thr-0067\/php: the stored step holds 2 call\(s\) for 1 written/],
   ['a written step whose refused call is stored under another id', 'thr-0069', (rows) => { rows[0].tool_calls[0].id = 'c9'; }, /thr-0069\/php: call "c1" is stored 0 time\(s\), not once/],
+  ['a refused model call stored under another id', 'thr-0064', (rows) => { rows[0].tool_calls[0].id = 'zzz'; }, /thr-0064\/php: the stored call is the call written, by identity/],
+  ['an accepted model call stored under another result id', 'thr-0061', (rows) => { rows[0].tool_calls[0].result_id = 'call_9'; }, /thr-0061\/php: the stored call is the call written, by identity/],
+  ['a model call whose item is another call', 'thr-0061', (rows) => { rows[0].additional_content.output_items[0].id = 'fc_9'; }, /thr-0061\/php: the provider item is the call written, by identity/],
+  ['a model call whose item answers another call', 'thr-0064', (rows) => { rows[0].additional_content.output_items[0].call_id = 'call_9'; }, /thr-0064\/php: the provider item is the call written, by identity/],
+  ['an item naming the call under another additional_content key, with other arguments', 'thr-0066', (rows) => { rows[0].additional_content.other_items = [{ id: 'q', call_id: 'fc_1', arguments: '{"evil":true}' }]; }, /thr-0066\/php: item "q" names refused call "fc_1", so its arguments is "\]"/],
+  ['an item nested in a block, with other arguments', 'thr-0067', (rows) => { rows[0].additional_content.content_blocks[0].content = [{ id: 'n', tool_use_id: 'toolu_1', input: '{"evil":true}' }]; }, /thr-0067\/php: item "n" names refused call "toolu_1", so its input is "\]"/],
 ]) {
   test(`harness-thread-rows contract rejects ${name}, even when every language agrees`, () => {
     const document = fixture();
@@ -98,4 +104,21 @@ test('argument text written as a string is ruled like a model\'s, in every langu
   for (const language of LANGUAGES) assert.match(failures, new RegExp(`thr-0066/${language}: call "fc_1" has argument text "\\[1\\]" that is refused`));
   row.input.tool_calls[0].arguments = '[2]';
   assert.match(threadRowsFailures(document).join('\n'), /thr-0066\/php: no ruling is pinned for the raw argument text "\[2\]" of call "fc_1"/);
+});
+
+for (const id of ['thr-0057', 'thr-0059', 'thr-0062', 'thr-0064', 'thr-0066', 'thr-0068', 'thr-0069']) {
+  test(`harness-thread-rows contract fails when pinned row ${id} is removed`, () => {
+    const document = fixture();
+    document.cases = document.cases.filter((entry) => entry.id !== id);
+    assert.match(threadRowsFailures(document).join('\n'), new RegExp(`${id}: a pinned security row is missing`));
+  });
+}
+
+test('harness-thread-rows contract fails when a pinned row is relabelled or its raw text changed', () => {
+  const document = fixture();
+  document.cases.find((entry) => entry.id === 'thr-0068').input.write = 'place';
+  document.cases.find((entry) => entry.id === 'thr-0058').input.arguments = '{}';
+  const failures = threadRowsFailures(document).join('\n');
+  assert.match(failures, /thr-0068: a pinned security row writes assistant \(writes "place"\)/);
+  assert.match(failures, /thr-0058: a pinned security row's raw argument text is " " \(written "\{\}"\)/);
 });
