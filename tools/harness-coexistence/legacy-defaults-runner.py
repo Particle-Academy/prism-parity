@@ -2,7 +2,8 @@
 from __future__ import annotations
 import json
 import sys
-from prism_harness import AgentRuntime, FileSessionStore, LlmResponse, ModeRegistry, Participant, PrismHarness, ToolRegistry
+from harness_version import at_least, harness_version
+from prism_harness import AgentRuntime, FileSessionStore, HarnessError, LlmResponse, ModeRegistry, Participant, PrismHarness, ToolRegistry
 
 store = FileSessionStore(sys.argv[1])
 harness = PrismHarness(drivers={"owned": lambda: store}, stores={"ephemeral": "owned", "durable": "owned"})
@@ -38,7 +39,22 @@ def client(request):
     requests.append([tool.name for tool in request.tools])
     return LlmResponse(text="done", finish_reason="stop", cost_usd=0)
 
-runtime = AgentRuntime(client, ModeRegistry({"default": "chat", "modes": {"chat": {"tools": ["inside"]}}}), ToolRegistry().register(Tool("inside", "inside")).register(Tool("outside", "outside")))
+modes = ModeRegistry({"default": "chat", "modes": {"chat": {"tools": ["inside"]}}})
+tools = ToolRegistry().register(Tool("inside", "inside")).register(Tool("outside", "outside"))
+# From 0.5.0 a caller's tool list no longer widens a legacy mode by default
+# (prism-harness-py PR #10). The legacy widening stays available only through
+# the documented opt-out, so this row records it that way, and the run also
+# requires the new default to refuse the same widening before any model call.
+narrows_by_default = at_least(harness_version(), (0, 5, 0))
+if narrows_by_default:
+    try:
+        AgentRuntime(client, modes, tools).send(session, "widen", ["outside"])
+    except HarnessError as error:
+        assert error.code == "tool_not_available", error.code
+    else:
+        raise AssertionError("The default must refuse a caller tool list that widens the mode")
+    assert requests == [], "the default refuses widening before a model call"
+runtime = AgentRuntime(client, modes, tools, **({"allow_legacy_tool_list_widening": True} if narrows_by_default else {}))
 runtime.send(session, "widen", ["outside"])
 runtime.send(session, "empty", [])
 rows["caller_lists"] = requests
