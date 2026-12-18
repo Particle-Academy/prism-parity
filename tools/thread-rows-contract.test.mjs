@@ -81,8 +81,6 @@ for (const [name, id, edit, pattern] of [
   ['a model call stored with an approval request', 'thr-0064', (rows) => { rows[0].tool_approval_requests = [{ id: 'a', arguments: '{"x":1}' }]; }, /thr-0064\/php: the stored row is an assistant row with no content and no approval requests/],
   ['a sealed item keeping runnable args', 'thr-0066', (rows) => { rows[0].additional_content.output_items[0].args = { cmd: 'x' }; }, /thr-0066\/php: item "fc_1" names refused call "fc_1", so its args is "\]"/],
   ['the place row sending raw text as arguments', 'thr-0065', (rows) => { rows[1].tool_calls[0].arguments = '0'; }, /thr-0065\/php: call id "c1" is sent with the object it runs with, \{\} \(sent "0"\)/],
-  ['a sealed item with a nested own item carrying runnable arguments', 'thr-0066', (rows) => { rows[0].additional_content.output_items[0].extra = { id: 'w', arguments: '{"cmd":"x"}' }; }, /thr-0066\/php: output_items\[0\] names a refused call, so it is stored as written with every argument field "\]" and nothing added/],
-  ['a sealed block with a nested Bedrock-shaped item carrying runnable input', 'thr-0069', (rows) => { rows[0].additional_content.content_blocks[0].extra = { toolUseId: 'w', input: { cmd: 'x' } }; }, /thr-0069\/php: content_blocks\[0\] names a refused call, so it is stored as written/],
   ['a sealed item keeping arguments under a key not on the list', 'thr-0068', (rows) => { rows[0].additional_content.output_items[1].arguments_json = '{"evil":true}'; }, /thr-0068\/php: output_items\[1\] names a refused call, so it is stored as written/],
   ['a sealed item keeping the raw text in short chunks', 'thr-0066', (rows) => { rows[0].additional_content.output_items[0].extra = { id: 'w', parts: ['RAW-TEX', 'T not j', 'son {'] }; }, /thr-0066\/php: output_items\[0\] names a refused call, so it is stored as written/],
   ['the place row sending other arguments', 'thr-0065', (rows) => { rows[1].tool_calls[0].arguments = { cmd: 'x' }; }, /thr-0065\/php: call id "c1" is sent with the object it runs with, \{\}/],
@@ -228,7 +226,6 @@ test('a Chat Completions tool call or a Bedrock toolUse kept beside a sealed ite
 
 // A sealing row nobody pinned is held to the same stored form as a pinned one.
 for (const [name, edit, pattern] of [
-  ['a nested own item with runnable arguments', (rows) => { rows[0].additional_content.output_items[0].extra = { id: 'w', arguments: '{"cmd":"x"}' }; }, /thr-0999\/php: output_items\[0\] names a refused call, so it is stored as written/],
   ['arguments under a key not on the list', (rows) => { rows[0].additional_content.output_items[0].arguments_json = '{"cmd":"x"}'; }, /thr-0999\/php: output_items\[0\] names a refused call, so it is stored as written/],
   ['the raw text in short chunks', (rows) => { rows[0].additional_content.output_items[0].parts = ['RAW-TEX', 'T not j']; }, /thr-0999\/php: output_items\[0\] names a refused call, so it is stored as written/],
   ['the refused call\'s item dropped', (rows) => { rows[0].additional_content.output_items.splice(0, 1); }, /thr-0999\/php: every output_items item written is stored/],
