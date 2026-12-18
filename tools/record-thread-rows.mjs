@@ -43,7 +43,16 @@ export function rowsFor(testCase, m) {
   // The rows as stored, placed and then folded: what the runtime
   // SENDS (the request view, which drops a host row's provider
   // content that is not its own; the replay view is what readers see).
-  if (testCase.place !== undefined) return m.requestView(asStored(m, testCase.place));
+  // A request the view refuses is recorded as the refusal, {"refused": "<code>"};
+  // only that refusal is recorded, and any other error stops the run.
+  if (testCase.place !== undefined) {
+    try {
+      return m.requestView(asStored(m, testCase.place));
+    } catch (error) {
+      if (error?.code === 'duplicate_tool_call_id') return { refused: error.code };
+      throw error;
+    }
+  }
 
   if (testCase.read === 'approval_states') {
     const ended = m.endedByStart(asStored(m, testCase.stored ?? []));

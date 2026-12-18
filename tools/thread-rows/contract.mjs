@@ -79,17 +79,63 @@ const modelCall = (text) => ({ write: 'model_call', id: 'fc_1', result_id: 'call
 // The rows a request view refuses, each with the one code it refuses with in every language. A request view refuses
 // nothing else: any other row recorded as refused fails.
 const REFUSING = new Map([['thr-0049', 'duplicate_tool_call_id']]);
+// How many calls and results each place row sends: a call or result a view drops, or one it adds, fails.
+const SENT_COUNTS = new Map([
+  ['thr-0018', { calls: 2, results: 1 }],
+  ['thr-0019', { calls: 1, results: 1 }],
+  ['thr-0020', { calls: 1, results: 1 }],
+  ['thr-0021', { calls: 1, results: 1 }],
+  ['thr-0024', { calls: 2, results: 1 }],
+  ['thr-0028', { calls: 1, results: 1 }],
+  ['thr-0030', { calls: 2, results: 2 }],
+  ['thr-0031', { calls: 2, results: 1 }],
+  ['thr-0032', { calls: 2, results: 1 }],
+  ['thr-0033', { calls: 1, results: 0 }],
+  ['thr-0036', { calls: 1, results: 1 }],
+  ['thr-0037', { calls: 1, results: 1 }],
+  ['thr-0038', { calls: 1, results: 1 }],
+  ['thr-0039', { calls: 1, results: 1 }],
+  ['thr-0040', { calls: 2, results: 1 }],
+  ['thr-0041', { calls: 1, results: 1 }],
+  ['thr-0042', { calls: 1, results: 1 }],
+  ['thr-0043', { calls: 1, results: 1 }],
+  ['thr-0044', { calls: 0, results: 0 }],
+  ['thr-0045', { calls: 1, results: 1 }],
+  ['thr-0046', { calls: 1, results: 1 }],
+  ['thr-0047', { calls: 1, results: 1 }],
+  ['thr-0048', { calls: 1, results: 1 }],
+  ['thr-0050', { calls: 2, results: 2 }],
+  ['thr-0051', { calls: 1, results: 1 }],
+  ['thr-0052', { calls: 2, results: 2 }],
+  ['thr-0053', { calls: 1, results: 1 }],
+  ['thr-0054', { calls: 2, results: 2 }],
+  ['thr-0055', { calls: 2, results: 1 }],
+  ['thr-0056', { calls: 2, results: 1 }],
+  ['thr-0065', { calls: 2, results: 2 }],
+  ['thr-0070', { calls: 2, results: 2 }],
+  ['thr-0071', { calls: 3, results: 3 }],
+  ['thr-0072', { calls: 2, results: 2 }],
+  ['thr-0073', { calls: 2, results: 2 }],
+  ['thr-0074', { calls: 2, results: 2 }],
+  ['thr-0075', { calls: 4, results: 4 }],
+  ['thr-0076', { calls: 1, results: 1 }],
+  ['thr-0077', { calls: 2, results: 2 }],
+  ['thr-0080', { calls: 2, results: 1 }],
+]);
 // What a run stores for the ids of its calls and approvals (observe: stored_ids): the ids the model sent, never a wire id.
 const STORED_IDS = new Map([['thr-0079', { call_ids: ['w1', 'w1'], approval_tool_call_ids: ['w1'] }]]);
 
-// A request as a view sends it: no two calls share an id (a call's own id and result id may be one), every result
-// answers exactly one earlier call by that call's own ids and tool, at most once, and every approval request names a call
-// of its own step.
+// A request as a view sends it: no two calls share an id (a call's own id and result id may be one); every result
+// answers exactly one earlier call, by that call's own id, with its tool, its result id and the arguments it runs with,
+// at most once; every approval request names a call of its own step, every approval id is sent once, and every approval
+// response answers a request sent earlier.
 function wireIdFailures(where, rows) {
   if (!Array.isArray(rows)) return [`${where}: a request view sends a list of rows`];
   const failures = [];
-  const owner = new Map();
+  const byId = new Map();
+  const taken = new Map();
   const answered = new Set();
+  const approvals = new Set();
   rows.forEach((row, at) => {
     if (!isObject(row)) { failures.push(`${where}: row ${at} is not a row`); return; }
     if (row.type === 'assistant') {
@@ -99,26 +145,60 @@ function wireIdFailures(where, rows) {
         if (typeof call.id !== 'string' || call.id === '') failures.push(`${where}: row ${at} call ${index} is sent with an id`);
         for (const id of [call.id, call.result_id]) {
           if (typeof id !== 'string' || id === '') continue;
-          if (owner.has(id) && owner.get(id).call !== call) failures.push(`${where}: id ${JSON.stringify(id)} is sent for two calls in one request`);
-          owner.set(id, { call, key: `${at}:${index}` });
-          own.add(id);
+          if (taken.has(id) && taken.get(id) !== call) failures.push(`${where}: id ${JSON.stringify(id)} is sent for two calls in one request`);
+          taken.set(id, call);
         }
+        if (typeof call.id === 'string') { byId.set(call.id, { call, key: `${at}:${index}` }); own.add(call.id); }
       });
       for (const request of Array.isArray(row.tool_approval_requests) ? row.tool_approval_requests : []) {
         if (!own.has(request?.tool_call_id)) failures.push(`${where}: approval request ${JSON.stringify(request?.approval_id)} names a call of its own step by the id it is sent under (names ${JSON.stringify(request?.tool_call_id)})`);
+        if (approvals.has(request?.approval_id)) failures.push(`${where}: approval id ${JSON.stringify(request?.approval_id)} is sent for two requests`);
+        approvals.add(request?.approval_id);
       }
     }
     if (row.type === 'tool_result') {
       for (const result of Array.isArray(row.tool_results) ? row.tool_results : []) {
-        const found = owner.get(result?.tool_call_id);
-        if (found === undefined) { failures.push(`${where}: result for ${JSON.stringify(result?.tool_call_id)} answers no earlier call of the request`); continue; }
-        if (result.tool_name !== found.call.name) failures.push(`${where}: result for ${JSON.stringify(result.tool_call_id)} is sent with its call's tool, ${JSON.stringify(found.call.name)} (sent ${JSON.stringify(result.tool_name)})`);
-        if ((result.tool_call_result_id ?? null) !== (found.call.result_id ?? null)) failures.push(`${where}: result for ${JSON.stringify(result.tool_call_id)} is sent with its call's result id, ${JSON.stringify(found.call.result_id ?? null)} (sent ${JSON.stringify(result.tool_call_result_id)})`);
+        const found = byId.get(result?.tool_call_id);
+        if (found === undefined) { failures.push(`${where}: result for ${JSON.stringify(result?.tool_call_id)} answers no earlier call of the request by its id`); continue; }
+        const { call } = found;
+        if (result.tool_name !== call.name) failures.push(`${where}: result for ${JSON.stringify(result.tool_call_id)} is sent with its call's tool, ${JSON.stringify(call.name)} (sent ${JSON.stringify(result.tool_name)})`);
+        if ((result.tool_call_result_id ?? null) !== (call.result_id ?? null)) failures.push(`${where}: result for ${JSON.stringify(result.tool_call_id)} is sent with its call's result id, ${JSON.stringify(call.result_id ?? null)} (sent ${JSON.stringify(result.tool_call_result_id)})`);
+        // A refused call (arguments "]") ran with nothing, so its result carries {}.
+        const ranWith = call.arguments_malformed === true ? {} : call.arguments;
+        if (!isDeepStrictEqual(result.args, ranWith)) failures.push(`${where}: result for ${JSON.stringify(result.tool_call_id)} carries its call's arguments, ${exactStringify(ranWith)} (sent ${exactStringify(result.args)})`);
         if (answered.has(found.key)) failures.push(`${where}: call ${JSON.stringify(result.tool_call_id)} is answered twice in one request`);
         answered.add(found.key);
       }
+      for (const response of Array.isArray(row.tool_approval_responses) ? row.tool_approval_responses : []) {
+        if (!approvals.has(response?.approval_id)) failures.push(`${where}: approval response ${JSON.stringify(response?.approval_id)} answers no approval request sent earlier`);
+      }
     }
   });
+  return failures;
+}
+
+// Whether a sent id is a stored id, or one of its wire forms: <id>_<n>, or <prefix>_<16 hex>.
+const wireFormOf = (sent, stored) => sent === stored || (typeof sent === 'string' && typeof stored === 'string'
+  && (new RegExp(`^${stored.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}_[1-9]\\d*$`).test(sent) || /_[0-9a-f]{16}$/.test(sent)));
+
+// Each call a place row sends is a call placed: its tool as stored, its id the stored id or a wire form of it, its
+// arguments what the stored call runs with. The counts of calls and results sent are pinned per row.
+function placedCallFailures(where, place, rows) {
+  const failures = [];
+  const stored = (Array.isArray(place) ? place : []).flatMap((row) => (row?.type === 'assistant' && Array.isArray(row.tool_calls) ? row.tool_calls : []));
+  for (const row of rows) {
+    if (row?.type !== 'assistant') continue;
+    for (const call of Array.isArray(row.tool_calls) ? row.tool_calls : []) {
+      const runsWith = (candidate) => {
+        if (typeof candidate.arguments !== 'string') return candidate.arguments ?? {};
+        const ruled = ruledVerdict(candidate.arguments);
+        return ruled?.runs ? ruled.with : SEALED;
+      };
+      const match = stored.some((candidate) => isObject(candidate) && candidate.name === call?.name && wireFormOf(call?.id, candidate.id)
+        && (isDeepStrictEqual(exactParse(JSON.stringify(runsWith(candidate))), call.arguments) || (call.arguments === SEALED && call.arguments_malformed === true)));
+      if (!match) failures.push(`${where}: call ${JSON.stringify(call?.id)} sent is a call placed, with its tool, id and arguments (sent ${JSON.stringify(call?.name)} ${exactStringify(call?.arguments)})`);
+    }
+  }
   return failures;
 }
 
@@ -131,7 +211,15 @@ function viewFailures(row, language, value) {
   if (refusing !== undefined) return isDeepStrictEqual(value, { refused: refusing }) ? [] : [`${where}: this request is refused, recorded as {"refused":${JSON.stringify(refusing)}}`];
   if (refusedWith !== undefined) return [`${where}: a request view refuses only the rows pinned to refuse (recorded refused ${JSON.stringify(refusedWith)})`];
   if (STORED_IDS.has(row.id)) return isDeepStrictEqual(value, STORED_IDS.get(row.id)) ? [] : [`${where}: a run stores the ids its model sent, ${JSON.stringify(STORED_IDS.get(row.id))}`];
-  return wireIdFailures(where, value);
+  const failures = wireIdFailures(where, value);
+  if (Array.isArray(row.place) && Array.isArray(value)) {
+    failures.push(...placedCallFailures(where, row.place, value));
+    const counts = SENT_COUNTS.get(row.id);
+    const sent = { calls: value.flatMap((entry) => (entry?.type === 'assistant' && Array.isArray(entry.tool_calls) ? entry.tool_calls : [])).length, results: value.flatMap((entry) => (entry?.type === 'tool_result' && Array.isArray(entry.tool_results) ? entry.tool_results : [])).length };
+    if (counts === undefined) failures.push(`${where}: the calls and results a place row sends are pinned in tools/thread-rows/contract.mjs (sends ${JSON.stringify(sent)})`);
+    else if (!isDeepStrictEqual(sent, counts)) failures.push(`${where}: this request sends ${JSON.stringify(counts)} (sends ${JSON.stringify(sent)})`);
+  }
+  return failures;
 }
 
 const PINNED = new Map([

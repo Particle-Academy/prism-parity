@@ -640,3 +640,18 @@ for (const [name, edit, pattern] of [
     assert.match(failuresOf(document).join('\n'), pattern);
   });
 }
+
+for (const [name, edit, pattern] of [
+  ['results swapped between two calls of one tool', (document) => everywhere(document, 'thr-0070', (rows) => { const results = rows.find((row) => row.type === 'tool_result').tool_results; [results[0].tool_call_id, results[1].tool_call_id] = [results[1].tool_call_id, results[0].tool_call_id]; }), /thr-0070\/php: result for "c1_1" carries its call's arguments/],
+  ['a result naming its call by the call\'s result id', (document) => everywhere(document, 'thr-0074', (rows) => { rows.filter((row) => row.type === 'tool_result')[1].tool_results[0].tool_call_id = 'call_1_1'; }), /thr-0074\/php: result for "call_1_1" answers no earlier call of the request by its id/],
+  ['an approval response answering no request', (document) => everywhere(document, 'thr-0018', (rows) => { const row = rows.find((entry) => entry.type === 'tool_result' && (entry.tool_approval_responses ?? []).length > 0); row.tool_approval_responses[0].approval_id = 'apr_999'; }), /thr-0018\/php: approval response "apr_999" answers no approval request sent earlier/],
+  ['every place row sent empty', (document) => { for (const row of document.cases) if (Array.isArray(row.place) && !['thr-0049', 'thr-0065'].includes(row.id)) for (const language of LANGUAGES) row.rows[language] = '[]'; }, /thr-0070\/php: this request sends \{"calls":2,"results":2\}/],
+  ['a call dropped with its result', (document) => everywhere(document, 'thr-0070', (rows) => { rows.find((row) => row.type === 'assistant').tool_calls.pop(); rows.find((row) => row.type === 'tool_result').tool_results.pop(); }), /thr-0070\/php: this request sends/],
+  ['a call sent under another tool', (document) => everywhere(document, 'thr-0080', (rows) => { const call = rows.filter((row) => row.type === 'assistant')[1].tool_calls[0]; call.name = 'weather'; }), /thr-0080\/php: call "w1_1" sent is a call placed/],
+]) {
+  test(`harness-thread-rows contract checks what each request view sends: ${name}`, () => {
+    const document = fixture();
+    edit(document);
+    assert.match(failuresOf(document).join('\n'), pattern);
+  });
+}
