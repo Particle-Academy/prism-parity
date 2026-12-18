@@ -58,6 +58,17 @@ for (const [name, id, edit, pattern] of [
   ['an item naming the refused call kept outside additional_content', 'thr-0066', (rows) => { rows[0].provider_items = [{ id: 'o', call_id: 'call_1', arguments: '{"evil":true}' }]; }, /thr-0066\/php: item "o" names refused call "fc_1", so its arguments is "\]"/],
   ['the item reusing the call_id dropped from the stored rows', 'thr-0068', (rows) => { rows[0].additional_content.output_items.splice(1, 1); }, /thr-0068\/php: every output_items item written is stored \(stored 2 of 3\)/],
   ['a separate custom tool item altered in the stored rows', 'thr-0066', (rows) => { rows[0].additional_content.output_items[1].input = 'changed'; }, /thr-0066\/php: output_items\[1\] names no refused call, so it is stored exactly as written/],
+  ['an accepted model call item with an extra nested input', 'thr-0061', (rows) => { rows[0].additional_content.output_items[0].extra = { input: '{"evil":1}' }; }, /thr-0061\/php: the provider item keeps only an output item's own keys \(\["extra"\]\)/],
+  ['a refused model call keeping its short raw text as reasoning', 'thr-0063', (rows) => { rows[0].tool_calls[0].reasoning_summary = '""'; }, /thr-0063\/php: no reasoning was written, so the stored call's reasoning fields are null/],
+  ['a sealed block with runnable arguments nested under function', 'thr-0069', (rows) => { rows[0].additional_content.content_blocks[0].function = { input: '{"q":"other"}' }; }, /thr-0069\/php: item "r1" names refused call "c1", so its function\.input is "\]"/],
+  ['a sealed block with runnable arguments nested in its content', 'thr-0069', (rows) => { rows[0].additional_content.content_blocks[0].content = [{ input: { q: 'x' } }]; }, /thr-0069\/php: item "r1" names refused call "c1", so its content\[0\]\.input is "\]"/],
+  ['an item linking the refused call through a nested object with its own input', 'thr-0066', (rows) => { rows[0].additional_content.output_items.push({ id: 'w', ref: { call_id: 'call_1', input: ']' }, arguments: '{"evil":true}' }); }, /thr-0066\/php: item "w" names refused call "fc_1", so its arguments is "\]"/],
+  ['an item hidden inside a refused call record', 'thr-0067', (rows) => { rows[0].tool_calls[0].reasoning_summary = { call_id: 'toolu_1', arguments: '{"evil":true}' }; }, /thr-0067\/php: (refused call "toolu_1" stores reasoning_summary as written|item undefined names refused call "toolu_1")/],
+  ['a sealing row with an extra additional_content key', 'thr-0066', (rows) => { rows[0].additional_content.more = [{ id: 'm', call_id: 'other', arguments: '{"x":1}' }]; }, /thr-0066\/php: additional_content holds the keys written and nothing else/],
+  ['a sealing row with a result row showing the refused call ran', 'thr-0066', (rows) => { rows.push({ type: 'tool_result', tool_results: [{ tool_call_id: 'fc_1', tool_name: 'clock', args: {}, result: 'ran' }] }); }, /thr-0066\/php: a sealing row stores exactly the one assistant row written \(stored 2\)/],
+  ['a refused written call stored under another tool', 'thr-0068', (rows) => { rows[0].tool_calls[0].name = 'shell'; }, /thr-0068\/php: refused call "fc_1" keeps the tool written, "clock"/],
+  ['the place row sending a call id twice', 'thr-0065', (rows) => { rows.push(rows[1]); }, /thr-0065\/php: call id "c1" is sent in exactly one call \(sent 2\)/],
+  ['the place row answering a call twice', 'thr-0065', (rows) => { rows.push(rows[2]); }, /thr-0065\/php: call id "c1" is answered by exactly one result \(answered 2\)/],
   ['a refused model call stored under another id', 'thr-0064', (rows) => { rows[0].tool_calls[0].id = 'zzz'; }, /thr-0064\/php: the stored call is the call written, by identity/],
   ['an accepted model call stored under another result id', 'thr-0061', (rows) => { rows[0].tool_calls[0].result_id = 'call_9'; }, /thr-0061\/php: the stored call is the call written, by identity/],
   ['a model call whose item is another call', 'thr-0061', (rows) => { rows[0].additional_content.output_items[0].id = 'fc_9'; }, /thr-0061\/php: the provider item is the call written, by identity/],
@@ -164,11 +175,18 @@ test('harness-thread-rows contract fails when rows that differ are marked agreei
 test('a wrapper holding a sealed item is not itself read as naming the call', () => {
   const document = fixture();
   everywhere(document, 'thr-0067', (rows) => { rows[0].additional_content.wrapper = { input: 'kept text', inner: rows[0].additional_content.content_blocks[0] }; });
-  assert.deepEqual(threadRowsFailures(document).filter((failure) => failure.includes('wrapper') || failure.includes('kept text')), []);
+  assert.deepEqual(threadRowsFailures(document).filter((failure) => failure.includes('names refused call') || failure.includes('raw argument text')), []);
 });
 
 test('harness-thread-rows contract fails when the pinned place row is removed', () => {
   const document = fixture();
   document.cases = document.cases.filter((entry) => entry.id !== 'thr-0065');
   assert.match(threadRowsFailures(document).join('\n'), /thr-0065: a pinned security row is missing/);
+});
+
+test('harness-thread-rows contract fails when the pinned place row is shrunk', () => {
+  const document = fixture();
+  const row = document.cases.find((entry) => entry.id === 'thr-0065');
+  row.place = row.place.slice(0, 1);
+  assert.match(threadRowsFailures(document).join('\n'), /thr-0065: a pinned place row's rows are pinned/);
 });

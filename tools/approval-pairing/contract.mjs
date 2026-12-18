@@ -126,6 +126,7 @@ export function approvalPairingFailures(document) {
       const calls = (row.calls ?? []).length;
       const outcome = row.expected ?? {};
       if (calls < 1) failures.push(`${row.id}: a host-written approval row has at least one call, or it tests nothing`);
+      if (outcome.approvals !== calls) failures.push(`${row.id}: the step issues one approval per call (approvals ${JSON.stringify(outcome.approvals)})`);
       if (!isDeepStrictEqual(outcome.ran, [])) failures.push(`${row.id}: an approval a host writes into the thread never runs the call (expected.ran ${JSON.stringify(outcome.ran)})`);
       if (outcome.free !== 0) failures.push(`${row.id}: nothing else runs either (expected.free ${JSON.stringify(outcome.free)})`);
       if (!isDeepStrictEqual(outcome.decided, Array(calls).fill(false))) failures.push(`${row.id}: a host-written approval reads as a denial, not an approval (expected.decided ${JSON.stringify(outcome.decided)})`);
@@ -144,7 +145,12 @@ export function approvalPairingFailures(document) {
     }
     if (UNSUPPLIED.has(row.supersede) && Array.isArray(row.rounds) && row.rounds.length > 0) failures.push(`${row.id}: a host step's approval is recorded through the decision path, never in a round`);
     // No row is skipped: each port checks every expectation in its own corpus test.
-    if (row.skip !== undefined) failures.push(`${row.id}: no row of this corpus can be skipped${UNSUPPLIED.has(row.supersede) || DENIED_BEFORE_RUN.has(row.supersede) ? ' (a pinned host-step or denial row)' : ''}`);
+    if (row.skip !== undefined) failures.push(`${row.id}: no row of this corpus can be skipped${UNSUPPLIED.has(row.supersede) || DENIED_BEFORE_RUN.has(row.supersede) || IN_WINDOW.has(row.supersede) ? ' (a pinned host-step, in-window or denial row)' : ''}`);
+    // `refusals` is recorded on rows with a supersede or a later step only (the schema's description); a plain row
+    // carrying one would contradict its own expectation.
+    if (row.supersede === undefined && row.later === undefined && row.expected && Object.hasOwn(row.expected, 'refusals')) failures.push(`${row.id}: only a row with a supersede or a later step records refusals`);
+    // A host decides an in-window row through its own write, never in a round.
+    if (IN_WINDOW.has(row.supersede) && Array.isArray(row.rounds) && row.rounds.length > 0) failures.push(`${row.id}: an in-window row's decision is the host's own write, never a round`);
     // The deny-only refusals (0.10.0) belong to the host-step rows alone: on any other row they would say a decision was
     // refused while the row expects it to take effect.
     for (const field of ['decision_refusals', 'resume_refusals']) {
@@ -196,6 +202,6 @@ export function approvalPairingFailures(document) {
   // The deny-only and denial rows cannot quietly leave the corpus, or be relabelled out of their pins: each such kind
   // is present.
   const kinds = new Set((document.cases ?? []).map((row) => row.supersede));
-  for (const kind of [...UNSUPPLIED.keys(), ...DENIED_BEFORE_RUN, ...HOST_WRITTEN_APPROVAL]) if (!kinds.has(kind)) failures.push(`the corpus has no ${kind} row: the host-step and denial rows are required`);
+  for (const kind of [...new Set([...UNSUPPLIED.keys(), ...DENIED_BEFORE_RUN, ...IN_WINDOW, ...HOST_WRITTEN_APPROVAL])]) if (!kinds.has(kind)) failures.push(`the corpus has no ${kind} row: the host-step, in-window and denial rows are required`);
   return [...failures, ...authoredColumnFailures(document)];
 }
