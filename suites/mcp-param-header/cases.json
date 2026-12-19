@@ -2,7 +2,7 @@
   "suite": "mcp-param-header",
   "schema_version": 1,
   "corpus_version": "0.1.52",
-  "generated_by": "tools/mcp-param-header/import-vectors.mjs from vectors sha256 70f359a6eb26355f6ae9bbb205655cdca07e26caf00586ee248b441cf5308a40",
+  "generated_by": "tools/mcp-param-header/import-vectors.mjs from vectors sha256 15fddcbf2e7f819df3e0d8eec37444ea7fa622e9274733a84e56054a419252e8",
   "scope": "The Mcp-Param-V header MirroredParameters builds for one call, from a tool whose one property v carries x-mcp-header, for each argument value.",
   "cases": [
     {
@@ -19,11 +19,17 @@
         "header": "eu-west"
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "header": "eu-west"
+        },
+        "ts": {
+          "header": "eu-west"
+        },
+        "py": {
+          "header": "eu-west"
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
       "id": "mph-0002",
@@ -39,11 +45,17 @@
         "header": ""
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "header": ""
+        },
+        "ts": {
+          "header": ""
+        },
+        "py": {
+          "header": ""
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
       "id": "mph-0003",
@@ -59,11 +71,17 @@
         "header": "=?base64?IGxlYWQ=?="
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "header": "=?base64?IGxlYWQ=?="
+        },
+        "ts": {
+          "header": "=?base64?IGxlYWQ=?="
+        },
+        "py": {
+          "header": "=?base64?IGxlYWQ=?="
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
       "id": "mph-0004",
@@ -79,11 +97,17 @@
         "header": "=?base64?dHJhaWwg?="
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "header": "=?base64?dHJhaWwg?="
+        },
+        "ts": {
+          "header": "=?base64?dHJhaWwg?="
+        },
+        "py": {
+          "header": "=?base64?dHJhaWwg?="
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
       "id": "mph-0005",
@@ -99,11 +123,17 @@
         "header": "=?base64?YQ0KWC1PdGhlcjogMQ==?="
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "header": "=?base64?YQ0KWC1PdGhlcjogMQ==?="
+        },
+        "ts": {
+          "header": "=?base64?YQ0KWC1PdGhlcjogMQ==?="
+        },
+        "py": {
+          "header": "=?base64?YQ0KWC1PdGhlcjogMQ==?="
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
       "id": "mph-0006",
@@ -119,11 +149,17 @@
         "header": "=?base64?PT9iYXNlNjQ/WVE9PT89?="
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "header": "=?base64?PT9iYXNlNjQ/WVE9PT89?="
+        },
+        "ts": {
+          "header": "=?base64?PT9iYXNlNjQ/WVE9PT89?="
+        },
+        "py": {
+          "header": "=?base64?PT9iYXNlNjQ/WVE9PT89?="
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
       "id": "mph-0007",
@@ -139,11 +175,17 @@
         "header": "=?base64?Y2Fmw6k=?="
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "header": "=?base64?Y2Fmw6k=?="
+        },
+        "ts": {
+          "header": "=?base64?Y2Fmw6k=?="
+        },
+        "py": {
+          "header": "=?base64?Y2Fmw6k=?="
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
       "id": "mph-0008",
@@ -159,11 +201,17 @@
         "header": "=?base64?YeKAqGI=?="
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "header": "=?base64?YeKAqGI=?="
+        },
+        "ts": {
+          "header": "=?base64?YeKAqGI=?="
+        },
+        "py": {
+          "header": "=?base64?YeKAqGI=?="
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
       "id": "mph-0009",
@@ -179,11 +227,17 @@
         "header": "=?base64?dGFiCWhlcmU=?="
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "header": "=?base64?dGFiCWhlcmU=?="
+        },
+        "ts": {
+          "header": "=?base64?dGFiCWhlcmU=?="
+        },
+        "py": {
+          "header": "=?base64?dGFiCWhlcmU=?="
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
       "id": "mph-0010",
@@ -199,11 +253,17 @@
         "header": "~!@#$%^&*()_+{}|:<>?"
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "header": "~!@#$%^&*()_+{}|:<>?"
+        },
+        "ts": {
+          "header": "~!@#$%^&*()_+{}|:<>?"
+        },
+        "py": {
+          "header": "~!@#$%^&*()_+{}|:<>?"
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
       "id": "mph-0011",
@@ -219,11 +279,17 @@
         "header": "=?base64?YeKArmI=?="
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "header": "=?base64?YeKArmI=?="
+        },
+        "ts": {
+          "header": "=?base64?YeKArmI=?="
+        },
+        "py": {
+          "header": "=?base64?YeKArmI=?="
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
       "id": "mph-0012",
@@ -239,11 +305,17 @@
         "header": "=?base64?bnVsAHg=?="
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "header": "=?base64?bnVsAHg=?="
+        },
+        "ts": {
+          "header": "=?base64?bnVsAHg=?="
+        },
+        "py": {
+          "header": "=?base64?bnVsAHg=?="
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
       "id": "mph-0013",
@@ -259,11 +331,17 @@
         "header": "42"
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "header": "42"
+        },
+        "ts": {
+          "header": "42"
+        },
+        "py": {
+          "header": "42"
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
       "id": "mph-0014",
@@ -279,11 +357,17 @@
         "header": "-7"
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "header": "-7"
+        },
+        "ts": {
+          "header": "-7"
+        },
+        "py": {
+          "header": "-7"
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
       "id": "mph-0015",
@@ -299,11 +383,17 @@
         "header": "0"
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "header": "0"
+        },
+        "ts": {
+          "header": "0"
+        },
+        "py": {
+          "header": "0"
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
       "id": "mph-0016",
@@ -319,11 +409,17 @@
         "refused": "mirrored_parameter_refused"
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "refused": "mirrored_parameter_refused"
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
       "id": "mph-0017",
@@ -339,11 +435,17 @@
         "refused": "mirrored_parameter_refused"
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "refused": "mirrored_parameter_refused"
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
       "id": "mph-0018",
@@ -359,11 +461,17 @@
         "refused": "mirrored_parameter_refused"
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "refused": "mirrored_parameter_refused"
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
       "id": "mph-0019",
@@ -379,11 +487,17 @@
         "header": "3"
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "header": "3"
+        },
+        "ts": {
+          "header": "3"
+        },
+        "py": {
+          "header": "3"
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
       "id": "mph-0020",
@@ -399,11 +513,17 @@
         "header": "0"
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "header": "0"
+        },
+        "ts": {
+          "header": "0"
+        },
+        "py": {
+          "header": "0"
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
       "id": "mph-0021",
@@ -419,14 +539,124 @@
         "header": "-42"
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "header": "-42"
+        },
+        "ts": {
+          "header": "-42"
+        },
+        "py": {
+          "header": "-42"
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
       "id": "mph-0022",
+      "title": "integer given 9007199254740991",
+      "since": "0.1.52",
+      "notes": "A plain printable value is placed in the header as written.",
+      "given": {
+        "kind": "mirror",
+        "type": "integer",
+        "value_json": "9007199254740991"
+      },
+      "prediction": {
+        "header": "9007199254740991"
+      },
+      "result": {
+        "php": {
+          "header": "9007199254740991"
+        },
+        "ts": {
+          "header": "9007199254740991"
+        },
+        "py": {
+          "header": "9007199254740991"
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0023",
+      "title": "integer given -9007199254740991",
+      "since": "0.1.52",
+      "notes": "A plain printable value is placed in the header as written.",
+      "given": {
+        "kind": "mirror",
+        "type": "integer",
+        "value_json": "-9007199254740991"
+      },
+      "prediction": {
+        "header": "-9007199254740991"
+      },
+      "result": {
+        "php": {
+          "header": "-9007199254740991"
+        },
+        "ts": {
+          "header": "-9007199254740991"
+        },
+        "py": {
+          "header": "-9007199254740991"
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0024",
+      "title": "integer given 9007199254740991.0",
+      "since": "0.1.52",
+      "notes": "A plain printable value is placed in the header as written.",
+      "given": {
+        "kind": "mirror",
+        "type": "integer",
+        "value_json": "9007199254740991.0"
+      },
+      "prediction": {
+        "header": "9007199254740991"
+      },
+      "result": {
+        "php": {
+          "header": "9007199254740991"
+        },
+        "ts": {
+          "header": "9007199254740991"
+        },
+        "py": {
+          "header": "9007199254740991"
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0025",
+      "title": "integer given -9007199254740991.0",
+      "since": "0.1.52",
+      "notes": "A plain printable value is placed in the header as written.",
+      "given": {
+        "kind": "mirror",
+        "type": "integer",
+        "value_json": "-9007199254740991.0"
+      },
+      "prediction": {
+        "header": "-9007199254740991"
+      },
+      "result": {
+        "php": {
+          "header": "-9007199254740991"
+        },
+        "ts": {
+          "header": "-9007199254740991"
+        },
+        "py": {
+          "header": "-9007199254740991"
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0026",
       "title": "integer given 9007199254740992.0",
       "since": "0.1.52",
       "notes": "A plain printable value is placed in the header as written.",
@@ -448,14 +678,20 @@
       },
       "divergence": "prism-mcp-ts receives parsed values only, where 2^53 and 2^53+1 are the same number, so it refuses every integer beyond 2^53-1 rather than send a changed value.",
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "header": "9007199254740992"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "header": "9007199254740992"
+        }
       },
       "agrees": false
     },
     {
-      "id": "mph-0023",
+      "id": "mph-0027",
       "title": "integer given -9007199254740992.0",
       "since": "0.1.52",
       "notes": "A plain printable value is placed in the header as written.",
@@ -477,14 +713,20 @@
       },
       "divergence": "prism-mcp-ts receives parsed values only, where 2^53 and 2^53+1 are the same number, so it refuses every integer beyond 2^53-1 rather than send a changed value.",
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "header": "-9007199254740992"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "header": "-9007199254740992"
+        }
       },
       "agrees": false
     },
     {
-      "id": "mph-0024",
+      "id": "mph-0028",
       "title": "integer given 1.8014398509481984e+16",
       "since": "0.1.52",
       "notes": "Hostile: a value that is not a integer where the schema declares one is refused, not turned into a header.",
@@ -497,14 +739,20 @@
         "refused": "mirrored_parameter_refused"
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "refused": "mirrored_parameter_refused"
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
-      "id": "mph-0025",
+      "id": "mph-0029",
       "title": "integer given 1.5e+300",
       "since": "0.1.52",
       "notes": "Hostile: a value that is not a integer where the schema declares one is refused, not turned into a header.",
@@ -517,14 +765,20 @@
         "refused": "mirrored_parameter_refused"
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "refused": "mirrored_parameter_refused"
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
-      "id": "mph-0026",
+      "id": "mph-0030",
       "title": "boolean given true",
       "since": "0.1.52",
       "notes": "A plain printable value is placed in the header as written.",
@@ -537,14 +791,20 @@
         "header": "true"
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "header": "true"
+        },
+        "ts": {
+          "header": "true"
+        },
+        "py": {
+          "header": "true"
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
-      "id": "mph-0027",
+      "id": "mph-0031",
       "title": "boolean given false",
       "since": "0.1.52",
       "notes": "A plain printable value is placed in the header as written.",
@@ -557,14 +817,20 @@
         "header": "false"
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "header": "false"
+        },
+        "ts": {
+          "header": "false"
+        },
+        "py": {
+          "header": "false"
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
-      "id": "mph-0028",
+      "id": "mph-0032",
       "title": "boolean given \"true\"",
       "since": "0.1.52",
       "notes": "Hostile: a value that is not a boolean where the schema declares one is refused, not turned into a header.",
@@ -577,14 +843,20 @@
         "refused": "mirrored_parameter_refused"
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "refused": "mirrored_parameter_refused"
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
-      "id": "mph-0029",
+      "id": "mph-0033",
       "title": "boolean given 1",
       "since": "0.1.52",
       "notes": "Hostile: a value that is not a boolean where the schema declares one is refused, not turned into a header.",
@@ -597,14 +869,20 @@
         "refused": "mirrored_parameter_refused"
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "refused": "mirrored_parameter_refused"
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
-      "id": "mph-0030",
+      "id": "mph-0034",
       "title": "string given 42",
       "since": "0.1.52",
       "notes": "Hostile: a value that is not a string where the schema declares one is refused, not turned into a header.",
@@ -617,14 +895,20 @@
         "refused": "mirrored_parameter_refused"
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "refused": "mirrored_parameter_refused"
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
-      "id": "mph-0031",
+      "id": "mph-0035",
       "title": "string given true",
       "since": "0.1.52",
       "notes": "Hostile: a value that is not a string where the schema declares one is refused, not turned into a header.",
@@ -637,14 +921,20 @@
         "refused": "mirrored_parameter_refused"
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "refused": "mirrored_parameter_refused"
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
-      "id": "mph-0032",
+      "id": "mph-0036",
       "title": "string given null",
       "since": "0.1.52",
       "notes": "A value the declared type cannot carry, or an absent one, adds no header at all.",
@@ -657,14 +947,20 @@
         "header": null
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "header": null
+        },
+        "ts": {
+          "header": null
+        },
+        "py": {
+          "header": null
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
-      "id": "mph-0033",
+      "id": "mph-0037",
       "title": "string given [\"a\"]",
       "since": "0.1.52",
       "notes": "A value the declared type cannot carry, or an absent one, adds no header at all.",
@@ -677,14 +973,20 @@
         "header": null
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "header": null
+        },
+        "ts": {
+          "header": null
+        },
+        "py": {
+          "header": null
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
-      "id": "mph-0034",
+      "id": "mph-0038",
       "title": "string given {\"k\":\"v\"}",
       "since": "0.1.52",
       "notes": "A value the declared type cannot carry, or an absent one, adds no header at all.",
@@ -697,14 +999,20 @@
         "header": null
       },
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "header": null
+        },
+        "ts": {
+          "header": null
+        },
+        "py": {
+          "header": null
+        }
       },
-      "agrees": false
+      "agrees": true
     },
     {
-      "id": "mph-0035",
+      "id": "mph-0039",
       "title": "integer given 9007199254740993",
       "since": "0.1.52",
       "notes": "A plain printable value is placed in the header as written.",
@@ -726,14 +1034,20 @@
       },
       "divergence": "Beyond 2^53 the outcome differs by language by design. prism-mcp-ts receives parsed values only, where 2^53 and 2^53+1 are the same number, so it refuses every integer beyond 2^53-1 rather than send a changed value.",
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "header": "9007199254740993"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "header": "9007199254740993"
+        }
       },
       "agrees": false
     },
     {
-      "id": "mph-0036",
+      "id": "mph-0040",
       "title": "integer given 9223372036854775808",
       "since": "0.1.52",
       "notes": "Hostile: a value that is not a integer where the schema declares one is refused, not turned into a header.",
@@ -755,9 +1069,15 @@
       },
       "divergence": "Beyond 2^53 the outcome differs by language by design. 2^63 decodes to a float in prism-mcp and a double in prism-mcp-ts, both refused; prism-mcp-py keeps the integer exactly.",
       "result": {
-        "php": null,
-        "ts": null,
-        "py": null
+        "php": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "header": "9223372036854775808"
+        }
       },
       "agrees": false
     }
