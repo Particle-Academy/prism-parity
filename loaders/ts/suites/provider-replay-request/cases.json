@@ -405,7 +405,7 @@
             "id": "rpl-0008",
             "title": "Anthropic replay normalizes empty tool input as an object",
             "since": "0.1.10",
-            "notes": "Stored tool_use retains its call id and object input instead of becoming a JSON list.",
+            "notes": "Stored tool_use retains its call id and object input instead of becoming a JSON list. The stored block is the turn's own call: the assistant message makes that call, so the block is sent as stored.",
             "builder": [
                 {
                     "call": "using",
@@ -431,6 +431,14 @@
                             {
                                 "$": "AssistantMessage",
                                 "content": "Legacy fallback must not duplicate replay",
+                                "toolCalls": [
+                                    {
+                                        "$": "ToolCall",
+                                        "id": "call_owned_replay",
+                                        "name": "lookup",
+                                        "arguments": {}
+                                    }
+                                ],
                                 "additionalContent": {
                                     "content_blocks": [
                                         {
