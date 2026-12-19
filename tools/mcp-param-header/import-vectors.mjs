@@ -69,10 +69,17 @@ export function buildDocument(bytes, sha256, version = readFileSync(join(root, '
     assert(sent.every((outcome) => /^-?\d+$/.test(outcome.header)), 'a per-language row sends integer headers only');
     const refusedOthers = others.every((outcome) => typeof outcome.refused === 'string');
     // Each note is written only when every clause of it holds for every language.
-    if (sent.length > 0 && refusedOthers && sent.every((outcome) => BigInt(outcome.header) !== written)) {
+    // Hostile: a float literal the decoder rounds, and every sender sends that
+    // rounded number, never the written one. Boundary: an integer at or beyond
+    // 2^53 that every sender sends as written.
+    const floatLiteral = /[.eE]/.test(valueJson);
+    const decoded = Number(valueJson);
+    const rounded = floatLiteral && Number.isInteger(decoded) && BigInt(decoded) !== written ? BigInt(decoded) : null;
+    if (sent.length > 0 && refusedOthers && rounded !== null && sent.every((outcome) => BigInt(outcome.header) === rounded)) {
       return 'Hostile: a number literal the JSON decoder rounds before the client sees it, so no language sends it as written: a language sends the decoded number, the same one the request body carries, or refuses it.';
     }
-    if (sent.length > 0 && refusedOthers && sent.every((outcome) => BigInt(outcome.header) === written)) {
+    const atOrBeyond = written >= 2n ** 53n || written <= -(2n ** 53n);
+    if (sent.length > 0 && refusedOthers && atOrBeyond && sent.every((outcome) => BigInt(outcome.header) === written)) {
       return 'Boundary: an integer at or beyond 2^53. Each language either sends the number its JSON decoder produced, here the number as written, or refuses one beyond its own exact-integer limit.';
     }
     throw new assert.AssertionError({ message: `no per-language note fits the outcomes for ${valueJson}: ${JSON.stringify(byLanguage)}` });
