@@ -16,7 +16,7 @@ Inputs: `PRISM_MCP_AUTOLOAD` names the PHP installation's autoloader,
 never values taken from a fixture.
 
 Arguments are JSON text (`value_json`), and each language decodes it with its
-own JSON decoder, so `3.0`, `-0.0`, `1.5e+300` and integers beyond 2^53 reach
+own JSON decoder, so `3.0`, `-0.0`, `1.5e+300` and integers at or beyond 2^53 reach
 each language as written. A row whose outcome differs by language carries
 `prediction_by_language` and a `divergence` note saying why; every other row has
 one `prediction` for all three.

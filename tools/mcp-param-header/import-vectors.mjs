@@ -63,12 +63,19 @@ export function buildDocument(bytes, sha256, version = readFileSync(join(root, '
     const integerText = /^(-?\d+)(?:\.0+)?$/.exec(valueJson);
     assert(type === 'integer' && integerText, `per-language rows are integers written as whole numbers, not ${valueJson}`);
     const written = BigInt(integerText[1]);
-    const sent = Object.values(byLanguage).filter((outcome) => typeof outcome.header === 'string');
+    const outcomes = Object.values(byLanguage);
+    const sent = outcomes.filter((outcome) => typeof outcome.header === 'string');
+    const others = outcomes.filter((outcome) => typeof outcome.header !== 'string');
     assert(sent.every((outcome) => /^-?\d+$/.test(outcome.header)), 'a per-language row sends integer headers only');
-    if (sent.some((outcome) => BigInt(outcome.header) !== written)) {
+    const refusedOthers = others.every((outcome) => typeof outcome.refused === 'string');
+    // Each note is written only when every clause of it holds for every language.
+    if (sent.length > 0 && refusedOthers && sent.every((outcome) => BigInt(outcome.header) !== written)) {
       return 'Hostile: a number literal the JSON decoder rounds before the client sees it, so no language sends it as written: a language sends the decoded number, the same one the request body carries, or refuses it.';
     }
-    return 'Boundary: an integer at or beyond 2^53. A language that holds it as an exact integer sends it as written; any other refuses it rather than risk sending another number.';
+    if (sent.length > 0 && refusedOthers && sent.every((outcome) => BigInt(outcome.header) === written)) {
+      return 'Boundary: an integer at or beyond 2^53. Each language either sends the number its JSON decoder produced, here the number as written, or refuses one beyond its own exact-integer limit.';
+    }
+    throw new assert.AssertionError({ message: `no per-language note fits the outcomes for ${valueJson}: ${JSON.stringify(byLanguage)}` });
   };
 
   const cases = vectors.rows.map((row, index) => {

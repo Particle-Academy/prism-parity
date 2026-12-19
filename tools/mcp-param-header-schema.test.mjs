@@ -127,7 +127,8 @@ test('the corpus is the import of the committed vectors, row for row', () => {
 // A per-language note is a claim about every language, so the importer must
 // refuse to write one its outcomes do not support rather than pick the nearest.
 const perLanguageRow = (outcomes) => {
-  const bytes = Buffer.from(JSON.stringify({ rows: [{ type: 'integer', value: 9007199254740993, note: 'differs by language', outcomes }] }));
+  // Written as text: a JavaScript number cannot hold 2^53+1, and the importer reads the source text.
+  const bytes = Buffer.from(`{"rows":[{"type":"integer","value":9007199254740993,"note":"differs by language","outcomes":${JSON.stringify(outcomes)}}]}`);
   return () => buildDocument(bytes, createHash('sha256').update(bytes).digest('hex'), '0.0.0').cases[0].notes;
 };
 test('the importer refuses a per-language note its outcomes do not support', () => {

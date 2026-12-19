@@ -659,7 +659,7 @@
       "id": "mph-0026",
       "title": "integer given 9007199254740992.0",
       "since": "0.1.52",
-      "notes": "Boundary: an integer at or beyond 2^53. A language that holds it as an exact integer sends it as written; any other refuses it rather than risk sending another number.",
+      "notes": "Boundary: an integer at or beyond 2^53. Each language either sends the number its JSON decoder produced, here the number as written, or refuses one beyond its own exact-integer limit.",
       "given": {
         "kind": "mirror",
         "type": "integer",
@@ -694,7 +694,7 @@
       "id": "mph-0027",
       "title": "integer given -9007199254740992.0",
       "since": "0.1.52",
-      "notes": "Boundary: an integer at or beyond 2^53. A language that holds it as an exact integer sends it as written; any other refuses it rather than risk sending another number.",
+      "notes": "Boundary: an integer at or beyond 2^53. Each language either sends the number its JSON decoder produced, here the number as written, or refuses one beyond its own exact-integer limit.",
       "given": {
         "kind": "mirror",
         "type": "integer",
@@ -1015,7 +1015,7 @@
       "id": "mph-0039",
       "title": "integer given 9007199254740993",
       "since": "0.1.52",
-      "notes": "Boundary: an integer at or beyond 2^53. A language that holds it as an exact integer sends it as written; any other refuses it rather than risk sending another number.",
+      "notes": "Boundary: an integer at or beyond 2^53. Each language either sends the number its JSON decoder produced, here the number as written, or refuses one beyond its own exact-integer limit.",
       "given": {
         "kind": "mirror",
         "type": "integer",
@@ -1050,7 +1050,7 @@
       "id": "mph-0040",
       "title": "integer given 9223372036854775808",
       "since": "0.1.52",
-      "notes": "Boundary: an integer at or beyond 2^53. A language that holds it as an exact integer sends it as written; any other refuses it rather than risk sending another number.",
+      "notes": "Boundary: an integer at or beyond 2^53. Each language either sends the number its JSON decoder produced, here the number as written, or refuses one beyond its own exact-integer limit.",
       "given": {
         "kind": "mirror",
         "type": "integer",
