@@ -7737,6 +7737,16 @@
                   },
                   "isError": {
                     "type": "boolean"
+                  },
+                  "php_server_hex": {
+                    "type": "string",
+                    "pattern": "^([0-9a-f]{2})+$",
+                    "maxLength": 2048
+                  },
+                  "php_tool_hex": {
+                    "type": "string",
+                    "pattern": "^([0-9a-f]{2})+$",
+                    "maxLength": 2048
                   }
                 },
                 "required": [

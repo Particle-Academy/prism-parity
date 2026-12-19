@@ -44,6 +44,16 @@ test('a surrogate pair written as two code points is refused, not compared', () 
   const document = fixture(); document.cases[0].given.tool = [0xD83D, 0xDE00];
   assert.match(mcpFrameHeaderFailures(document).join('\n'), /surrogate pair/);
 });
+test('a lone surrogate needs ill-formed bytes for PHP, and those bytes must be ill-formed', () => {
+  const withoutBytes = fixture(); withoutBytes.cases[0].given.tool = [97, 0xD800];
+  assert.match(mcpFrameHeaderFailures(withoutBytes).join('\n'), /PHP needs its own ill-formed bytes/);
+  const wellFormed = fixture(); wellFormed.cases[0].given.tool = [97, 0xD800]; wellFormed.cases[0].given.php_tool_hex = '61efbfbd';
+  assert.match(mcpFrameHeaderFailures(wellFormed).join('\n'), /well-formed UTF-8/);
+  const unneeded = fixture(); unneeded.cases[0].given.php_tool_hex = '61c3';
+  assert.match(mcpFrameHeaderFailures(unneeded).join('\n'), /only for a tool that is ill-formed/);
+  const odd = fixture(); odd.cases[0].given.php_tool_hex = '61c';
+  assert.equal(check(odd).valid, false);
+});
 test('forged agreement cannot hide native drift', () => {
   const document = fixture(); document.cases[1].result.py = { ...document.cases[1].result.py, closed: false };
   assert.match(mcpFrameHeaderFailures(document).join('\n'), /agreement differs/);

@@ -9,6 +9,21 @@ function pairedSurrogates(points) {
   return points.some((point, index) => point >= 0xD800 && point <= 0xDBFF && points[index + 1] >= 0xDC00 && points[index + 1] <= 0xDFFF);
 }
 
+const isSurrogate = (point) => point >= 0xD800 && point <= 0xDFFF;
+
+// PHP holds bytes and cannot hold a lone surrogate, so a value that is
+// ill-formed in TypeScript and Python is given to PHP as its own ill-formed
+// bytes. Those bytes are only for that purpose: they must not be well-formed
+// UTF-8, or the row would compare two different inputs.
+function illFormedUtf8(hex) {
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(Buffer.from(hex, 'hex'));
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 export function mcpFrameHeaderFailures(document) {
   const failures = [];
   const seen = new Set();
@@ -17,7 +32,12 @@ export function mcpFrameHeaderFailures(document) {
     if (seen.has(row.id)) failures.push(`${row.id}: duplicate MCP frame header identity`);
     seen.add(row.id);
     for (const field of ['server', 'tool']) {
-      if (pairedSurrogates(row.given?.[field] ?? [])) failures.push(`${row.id}: ${field} writes a surrogate pair as two code points`);
+      const points = row.given?.[field] ?? [];
+      const phpHex = row.given?.[`php_${field}_hex`];
+      if (pairedSurrogates(points)) failures.push(`${row.id}: ${field} writes a surrogate pair as two code points`);
+      if (points.some(isSurrogate) && phpHex === undefined) failures.push(`${row.id}: ${field} holds a lone surrogate, so PHP needs its own ill-formed bytes`);
+      if (phpHex !== undefined && !points.some(isSurrogate)) failures.push(`${row.id}: php_${field}_hex is only for a ${field} that is ill-formed in TypeScript and Python`);
+      if (phpHex !== undefined && !illFormedUtf8(phpHex)) failures.push(`${row.id}: php_${field}_hex is well-formed UTF-8, so it is not the same input`);
     }
     const complete = languages.every((language) => row.result?.[language] !== null && row.result?.[language] !== undefined);
     if (!complete) failures.push(`${row.id}: all native observations are required`);

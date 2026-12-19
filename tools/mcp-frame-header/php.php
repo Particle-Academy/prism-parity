@@ -71,10 +71,13 @@ foreach ($input['cases'] as $entry) {
     if ($given['kind'] !== 'header') {
         throw new RuntimeException('Unknown frame header operation.');
     }
-    $server = fromCodePoints($given['server']);
+    // A value that is ill-formed in TypeScript and Python is given to PHP as
+    // its own ill-formed bytes; the contract checks they are ill-formed.
+    $server = isset($given['php_server_hex']) ? hex2bin($given['php_server_hex']) : fromCodePoints($given['server']);
+    $tool = isset($given['php_tool_hex']) ? hex2bin($given['php_tool_hex']) : fromCodePoints($given['tool']);
     $config = ServerConfig::fromArray($server, ['url' => 'https://owned.invalid', 'trust' => ['tools' => '*']]);
     $client = new FrameHeaderClient($config, ['content' => [['type' => 'text', 'text' => 'payload']], 'isError' => $given['isError']]);
-    $definition = ToolDefinition::from($server, ['name' => fromCodePoints($given['tool']), 'description' => 'Owned fixture', 'inputSchema' => ['type' => 'object', 'properties' => []]]);
+    $definition = ToolDefinition::from($server, ['name' => $tool, 'description' => 'Owned fixture', 'inputSchema' => ['type' => 'object', 'properties' => []]]);
     $remote = new RemoteTool($client, $definition, new AllowAll, new ResultGuard($config->maxResultBytes), 'owned');
     try {
         $text = $remote->__invoke();

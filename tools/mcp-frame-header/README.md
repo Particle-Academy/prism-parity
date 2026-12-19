@@ -15,11 +15,14 @@ Inputs: `PRISM_MCP_AUTOLOAD` names the PHP installation's autoloader,
 `PRISM_MCP_PY_BINARY` override the interpreters. These are operator choices,
 never values taken from a fixture.
 
-Names are code point lists, so a lone surrogate can be written down. PHP receives
-a surrogate as its three-byte encoding, the only form in which it can reach PHP:
-its JSON decoder refuses one on the wire. A high surrogate written directly
-before a low one is refused by the contract, because that is one character in
-TypeScript and Python and two in PHP.
+Names are code point lists, so a lone surrogate can be written down. PHP holds
+bytes and cannot hold a lone surrogate, so a row whose name holds one also gives
+PHP its own ill-formed UTF-8 bytes (`php_server_hex`, `php_tool_hex`), chosen so
+that all three languages are owed the same header: each lone surrogate and each
+maximal subpart of an ill-formed sequence becomes one U+FFFD. The contract
+requires those bytes whenever a name holds a lone surrogate and refuses them when
+they are well-formed. A high surrogate written directly before a low one is
+refused by the contract, because that is one character in TypeScript and Python.
 
 PHP refuses stray HTTP, TypeScript refuses fetch, and Python fences DNS and
 connect. The body of a frame and the text PHP's ToolCallFailed puts before it

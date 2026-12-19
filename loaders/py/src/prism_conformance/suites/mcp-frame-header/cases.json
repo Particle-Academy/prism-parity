@@ -1,7 +1,7 @@
 {
   "suite": "mcp-frame-header",
   "schema_version": 1,
-  "corpus_version": "0.1.0",
+  "corpus_version": "0.2.0",
   "generated_by": "PENDING",
   "scope": "The frame header ResultGuard writes before a result reaches the model, in all three MCP packages.",
   "cases": [
@@ -353,9 +353,9 @@
     },
     {
       "id": "mfh-0008",
-      "title": "lone surrogates and a valid pair",
+      "title": "malformed text, each language given its own malformed form",
       "since": "0.1.52",
-      "notes": "Malformed text: a lone high and a lone low surrogate each become one U+FFFD; a valid astral character is kept. PHP receives the surrogates as their three-byte encodings, which only application configuration can produce, because its JSON decoder refuses them on the wire.",
+      "notes": "Malformed text becomes U+FFFD before it is escaped. A string in TypeScript and Python can be ill-formed only by a lone surrogate, and each one becomes one U+FFFD. PHP holds bytes, and each maximal subpart of an ill-formed UTF-8 sequence becomes one U+FFFD: a lone lead byte C3, an encoded surrogate ED A0 80 (three), a truncated four-byte sequence F0 9F 98 (one), an overlong C0 AF (two) and F5. Each language is given the form it can hold, chosen so that all three are owed the same header; a valid astral character is kept.",
       "given": {
         "kind": "header",
         "server": [
@@ -369,26 +369,35 @@
           55296,
           98,
           56320,
+          56320,
+          56320,
           99,
+          55357,
+          100,
+          56320,
+          56320,
+          101,
+          57343,
           128512
         ],
-        "isError": false
+        "isError": false,
+        "php_tool_hex": "61c362eda08063f09f9864c0af65f5f09f9880"
       },
       "prediction": {
-        "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"a\ufffdb\ufffdc\ud83d\ude00\" id=\"NONCE\">",
+        "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"a\ufffdb\ufffd\ufffd\ufffdc\ufffdd\ufffd\ufffde\ufffd\ud83d\ude00\" id=\"NONCE\">",
         "closed": true
       },
       "result": {
         "php": {
-          "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"a\ufffdb\ufffdc\ud83d\ude00\" id=\"NONCE\">",
+          "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"a\ufffdb\ufffd\ufffd\ufffdc\ufffdd\ufffd\ufffde\ufffd\ud83d\ude00\" id=\"NONCE\">",
           "closed": true
         },
         "ts": {
-          "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"a\ufffdb\ufffdc\ud83d\ude00\" id=\"NONCE\">",
+          "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"a\ufffdb\ufffd\ufffd\ufffdc\ufffdd\ufffd\ufffde\ufffd\ud83d\ude00\" id=\"NONCE\">",
           "closed": true
         },
         "py": {
-          "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"a\ufffdb\ufffdc\ud83d\ude00\" id=\"NONCE\">",
+          "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"a\ufffdb\ufffd\ufffd\ufffdc\ufffdd\ufffd\ufffde\ufffd\ud83d\ude00\" id=\"NONCE\">",
           "closed": true
         }
       },
@@ -547,9 +556,9 @@
     },
     {
       "id": "mfh-0012",
-      "title": "bidi override is left as text",
+      "title": "bidi override is escaped",
       "since": "0.1.52",
-      "notes": "Invisible bidi override, pinned as deliberately NOT escaped: it changes how a name is displayed, not how the header parses. Recorded so a change to that decision is visible.",
+      "notes": "An invisible bidirectional override becomes a numeric reference, as every bidirectional control does, so a server-chosen name cannot change how the header around it is displayed.",
       "given": {
         "kind": "header",
         "server": [
@@ -566,20 +575,20 @@
         "isError": false
       },
       "prediction": {
-        "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"a\u202eb\" id=\"NONCE\">",
+        "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"a&#8238;b\" id=\"NONCE\">",
         "closed": true
       },
       "result": {
         "php": {
-          "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"a\u202eb\" id=\"NONCE\">",
+          "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"a&#8238;b\" id=\"NONCE\">",
           "closed": true
         },
         "ts": {
-          "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"a\u202eb\" id=\"NONCE\">",
+          "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"a&#8238;b\" id=\"NONCE\">",
           "closed": true
         },
         "py": {
-          "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"a\u202eb\" id=\"NONCE\">",
+          "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"a&#8238;b\" id=\"NONCE\">",
           "closed": true
         }
       },
