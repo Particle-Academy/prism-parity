@@ -8,6 +8,7 @@ const check = compile(JSON.parse(readFileSync(new URL('../schema/cases.schema.js
 const fixture = () => JSON.parse(readFileSync(new URL('../suites/harness-approval-pairing/cases.json', import.meta.url), 'utf8'));
 const first = (document) => document.cases[0];
 const laterRow = (document) => document.cases.find((row) => row.later);
+const windowRow = (document) => document.cases.find((row) => row.supersede === 'approved_in_window');
 
 test('harness-approval-pairing contract rejects a row with no rounds unless its supersede records the decisions', () => {
   const document = fixture();
@@ -34,6 +35,10 @@ for (const [name, mutate] of [
   ['a later step without calls', (document) => { laterRow(document).later.calls = []; }],
   ['extra data in a later result', (document) => { laterRow(document).later.result.run_id = 'run_x'; }],
   ['a negative resume count', (document) => { laterRow(document).later.resumes = -1; }],
+  ['an unknown supersede kind', (document) => { windowRow(document).supersede = 'approved_later'; }],
+  ['extra data in a turn', (document) => { windowRow(document).expected.turn.run_id = 'run_x'; }],
+  ['a turn without stopped_because', (document) => { delete windowRow(document).expected.turn.stopped_because; }],
+  ['a negative pending count', (document) => { windowRow(document).expected.turn.pending = -1; }],
 ]) test(`harness-approval-pairing schema rejects ${name}`, () => {
   const document = fixture(); mutate(document); assert.equal(check(document).valid, false);
 });
@@ -46,6 +51,9 @@ for (const [name, mutate, pattern] of [
   ['agreement that hides a changed outcome', (document) => { first(document).result.ts = { approvals: 2, free: 0, ran: [1, 2] }; }, /agreement does not match/],
   ['a later round past the later approvals', (document) => { laterRow(document).later.rounds = [[[1, true]]]; }, /later step issued 1/],
   ['a later result approving an approval never issued', (document) => { laterRow(document).later.result.approved = [3]; }, /later\.result approves 3/],
+  ['an in-window row with no turn', (document) => { delete windowRow(document).expected.turn; }, /an in-window row records turn \(expected\)/],
+  ['a recorded in-window outcome with no turn', (document) => { delete windowRow(document).result.php.turn; }, /an in-window row records turn \(php\)/],
+  ['a turn on a row that is not in-window', (document) => { first(document).expected.turn = windowRow(document).expected.turn; }, /only an in-window row records turn \(expected\)/],
 ]) test(`harness-approval-pairing contract rejects ${name}`, () => {
   const document = fixture(); mutate(document); assert.match(approvalPairingFailures(document).join('\n'), pattern);
 });
