@@ -2511,7 +2511,7 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "description": "0.9.0 (G-472): a model call with raw arguments as the provider sent them. The rows are the assistant row the call is stored as (the call `id`/`result_id`/`tool` with `arguments`, and one OpenAI function_call output item {id, type: function_call, status: completed, arguments, call_id: result_id, name: tool} carrying the same raw value), then core's decision {runs, runs_with}: whether the handler runs and the object it gets (null when it does not run).",
+          "description": "0.9.0: a model call with raw arguments as the provider sent them. The rows are the assistant row the call is stored as (the call `id`/`result_id`/`tool` with `arguments`, and one OpenAI function_call output item {id, type: function_call, status: completed, arguments, call_id: result_id, name: tool} carrying the same raw value), then core's decision {runs, runs_with}: whether the handler runs and the object it gets (null when it does not run).",
           "required": [
             "write",
             "id",

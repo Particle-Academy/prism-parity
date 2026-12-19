@@ -88,7 +88,7 @@ export function rowsFor(testCase, m) {
   }
 
   if (input.write === 'model_call') {
-    // 0.9.0 (G-472): as the runtime records a model call: the call as core
+    // 0.9.0: as the runtime records a model call: the call as core
     // decoded it ({} when refused), a refused call marked, then the row stored
     // as what ran; then core's own decision: whether it runs, and with what.
     const usable = m.usableArguments(input.arguments);
@@ -114,7 +114,7 @@ export function rowsFor(testCase, m) {
       input.additional_content,
       input.approval_requests,
     );
-    // 0.9.0 (G-503): a host call's arguments may be its raw text, passed
+    // 0.9.0: a host call's arguments may be its raw text, passed
     // through; the row is then the step as Thread.record() STORES it.
     row.tool_calls = row.tool_calls.map((call, at) => (typeof input.tool_calls[at].arguments === 'string' ? { ...call, arguments: input.tool_calls[at].arguments } : call));
     return [bind(m.storedAsRun(row))];
