@@ -5,7 +5,16 @@ import { isDeepStrictEqual } from 'node:util';
 // the index names an approval the first step issued, no approval is decided
 // twice in one round, `ran` is sorted, and `agrees` matches the recorded
 // outcomes rather than being asserted beside them.
-const SELF_DECIDING = new Set(['altered_copy_after_approval', 'denial_after_run', 'concurrent_user', 'concurrent_text']);
+const SELF_DECIDING = new Set(['altered_copy_after_approval', 'denial_after_run', 'concurrent_user', 'concurrent_text', 'approved_in_window', 'denied_in_window', 'denied_before_run', 'unsupplied_at_park_resume', 'unsupplied_at_park_new_message', 'unsupplied_after_copy_resume']);
+// (0.9.0) The rows whose call's tool no source supplied when its step parked, and the one answer each must
+// expect. A runner that runs the call once its tool is registered must fail the row, so the expectation itself is
+// pinned here: nothing ran, and the stored and the sent answer are exactly this text.
+const UNSUPPLIED = new Map([
+  ['unsupplied_at_park_resume', 'Tool call was not run because its tool is not offered'],
+  ['unsupplied_at_park_new_message', 'Tool call was not run because a later step replaced it'],
+  ['unsupplied_after_copy_resume', 'Tool call was not run because its tool is not offered'],
+]);
+const IN_WINDOW = new Set(['approved_in_window', 'denied_in_window']);
 
 export function approvalPairingFailures(document) {
   const failures = [];
@@ -17,8 +26,8 @@ export function approvalPairingFailures(document) {
     // A row decides its approvals in rounds, except the supersede kinds whose own
     // setup records the decisions and then only resumes: `altered_copy_after_approval`
     // (0.4.0), `denial_after_run` (0.5.0), `concurrent_user` and `concurrent_text`
-// (0.6.0). The schema allows an empty `rounds`
-    // list; only these may use it.
+    // (0.6.0), `approved_in_window` and `denied_in_window` (0.7.0), `denied_before_run` (0.8.0). The schema
+    // allows an empty `rounds` list; only these may use it.
     if (!Array.isArray(row.rounds) || (row.rounds.length === 0 && !SELF_DECIDING.has(row.supersede))) {
       failures.push(`${row.id}: a row decides its approvals in at least one round (only ${[...SELF_DECIDING].join(' and ')} have none)`);
     }
@@ -27,6 +36,34 @@ export function approvalPairingFailures(document) {
     const concurrent = row.supersede === 'concurrent_user' || row.supersede === 'concurrent_text';
     if (concurrent && row.expected?.sent !== true) failures.push(`${row.id}: a concurrent row expects sent: true`);
     if (!concurrent && row.expected !== undefined && Object.hasOwn(row.expected, 'sent')) failures.push(`${row.id}: only a concurrent row records sent`);
+    // `turn` (0.7.0) is read from the parking send's response, which only the
+    // in-window rows inspect: it is required on them and on no other row, in
+    // `expected` and in every recorded outcome.
+    const inWindow = IN_WINDOW.has(row.supersede);
+    for (const [label, outcome] of [['expected', row.expected], ...Object.entries(row.result ?? {})]) {
+      if (outcome === undefined || outcome === null) continue;
+      const hasTurn = Object.hasOwn(outcome, 'turn');
+      if (inWindow && !hasTurn) failures.push(`${row.id}: an in-window row records turn (${label})`);
+      if (!inWindow && hasTurn) failures.push(`${row.id}: only an in-window row records turn (${label})`);
+    }
+    // `wire_outcomes` (0.9.0) is read only on the unsupplied-at-park rows: required there, in `expected` and in every recorded
+    // outcome, and on no other row. Their expectation must say the call never ran and was answered exactly once, as
+    // the ruling says, so a runner that runs it cannot match the row.
+    const unsupplied = UNSUPPLIED.get(row.supersede);
+    for (const [label, outcome] of [['expected', row.expected], ...Object.entries(row.result ?? {})]) {
+      if (outcome === undefined || outcome === null) continue;
+      const hasWire = Object.hasOwn(outcome, 'wire_outcomes');
+      if (unsupplied !== undefined && !hasWire) failures.push(`${row.id}: an unsupplied-at-park row records wire_outcomes (${label})`);
+      if (unsupplied === undefined && hasWire) failures.push(`${row.id}: only an unsupplied-at-park row records wire_outcomes (${label})`);
+    }
+    if (unsupplied !== undefined) {
+      const calls = (row.calls ?? []).length;
+      const expected = row.expected ?? {};
+      const answered = Array(calls).fill(unsupplied);
+      if (!isDeepStrictEqual(expected.ran, [])) failures.push(`${row.id}: an unsupplied-at-park row expects nothing to run`);
+      if (!isDeepStrictEqual(expected.outcomes, answered)) failures.push(`${row.id}: an unsupplied-at-park row expects each call's stored answer to be ${JSON.stringify(unsupplied)}`);
+      if (!isDeepStrictEqual(expected.wire_outcomes, answered)) failures.push(`${row.id}: an unsupplied-at-park row expects each call's sent answer to be ${JSON.stringify(unsupplied)}`);
+    }
     (row.rounds ?? []).forEach((round, r) => {
       const decided = new Set();
       for (const decision of round) {

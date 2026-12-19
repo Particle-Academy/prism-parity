@@ -1262,8 +1262,11 @@
           "type": "string"
         },
         "arguments": {
-          "type": "object",
-          "description": "Arbitrary tool arguments are stored and replayed as data."
+          "type": [
+            "object",
+            "string"
+          ],
+          "description": "Arbitrary tool arguments are stored and replayed as data. A string (0.9.0) is the raw text a host passes for a call, as the provider sent it."
         },
         "result_id": {
           "oneOf": [
@@ -1583,10 +1586,18 @@
               "type": "string"
             },
             "ts": {
-              "type": "string"
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "null when not yet recorded by that port (0.8.0); otherwise the rows that port produced."
             },
             "py": {
-              "type": "string"
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "null when not yet recorded by that port (0.8.0); otherwise the rows that port produced."
             }
           },
           "required": [
@@ -2496,6 +2507,35 @@
             "decisions"
           ],
           "description": "0.6.0 (G-387 round 16): the row the runtime stores when it answers the step at `position` of `stored` with `results` and `decisions`: only the results the step does not already hold (call id, tool name, canonical arguments, occurrence by occurrence), the step mark last; no row when nothing is left."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "0.9.0: a model call with raw arguments as the provider sent them. The rows are the assistant row the call is stored as (the call `id`/`result_id`/`tool` with `arguments`, and one OpenAI function_call output item {id, type: function_call, status: completed, arguments, call_id: result_id, name: tool} carrying the same raw value), then core's decision {runs, runs_with}: whether the handler runs and the object it gets (null when it does not run).",
+          "required": [
+            "write",
+            "id",
+            "result_id",
+            "tool",
+            "arguments"
+          ],
+          "properties": {
+            "write": {
+              "const": "model_call"
+            },
+            "id": {
+              "type": "string"
+            },
+            "result_id": {
+              "type": "string"
+            },
+            "tool": {
+              "type": "string"
+            },
+            "arguments": {
+              "description": "The raw arguments exactly as the provider sent them."
+            }
+          }
         }
       ]
     },
@@ -10803,6 +10843,45 @@
         "sent": {
           "type": "boolean",
           "description": "Rows with `supersede` `concurrent_user` or `concurrent_text` only (0.6.0, G-387 round 17): true when every request the fake model received answers every call of every step it carries, exactly once, in that step's own result run."
+        },
+        "turn": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "awaiting_approval",
+            "pending",
+            "decided_awaiting_resume",
+            "stopped_because"
+          ],
+          "properties": {
+            "awaiting_approval": {
+              "type": "boolean"
+            },
+            "pending": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "decided_awaiting_resume": {
+              "type": "boolean"
+            },
+            "stopped_because": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "description": "Rows with `supersede` `approved_in_window` or `denied_in_window` only (0.7.0): the turn the parking send's response reports, read before the resume."
+        },
+        "wire_outcomes": {
+          "type": "array",
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": "Rows with `supersede` `unsupplied_at_park_resume` or `unsupplied_at_park_new_message` or `unsupplied_after_copy_resume` only (0.9.0): for each call of the first step, in call order, the output it was given in the LAST request the fake model received that carried the call (read from the request bodies), or null when no request carried an output for it."
         }
       }
     },
@@ -10879,10 +10958,26 @@
               "$ref": "#/$defs/harnessApprovalPairingOutcome"
             },
             "ts": {
-              "$ref": "#/$defs/harnessApprovalPairingOutcome"
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/harnessApprovalPairingOutcome"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The measured outcome, or null when not yet recorded by that port (0.7.0)."
             },
             "py": {
-              "$ref": "#/$defs/harnessApprovalPairingOutcome"
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/harnessApprovalPairingOutcome"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The measured outcome, or null when not yet recorded by that port (0.7.0)."
             }
           }
         },
@@ -10899,9 +10994,15 @@
             "host_result",
             "denial_after_run",
             "concurrent_user",
-            "concurrent_text"
+            "concurrent_text",
+            "approved_in_window",
+            "denied_in_window",
+            "denied_before_run",
+            "unsupplied_at_park_resume",
+            "unsupplied_at_park_new_message",
+            "unsupplied_after_copy_resume"
           ],
-          "description": "DECISION B (0.2.0): the row written after the park that supersedes the parked step, before the rounds. `new_message_failed` (0.3.0, G-404): a new message whose turn's provider request then fails. `altered_copy` / `altered_copy_after_approval` (0.4.0, G-387 round 15): a host copy of the parked step that keeps its approval requests and alters each call's `n` by +100, before the rounds, or after every pending approval was recorded approved (then one resume). `host_result` (0.5.0, G-387 round 16): a host records a result row (`host`) for the first gated call, before the rounds. `denial_after_run` (0.5.0): every pending approval recorded approved, one resume, then a host records a decision row denying each (reason `Too late.`). `concurrent_user` / `concurrent_text` (0.6.0, G-387 round 17): every pending approval recorded approved; WHILE the resume runs the first `echo` call, a host records ONE user row `A host row while the call runs.` (or ONE assistant text row `A host note while the call runs.`); then one more turn, prompt `later`."
+          "description": "DECISION B (0.2.0): the row written after the park that supersedes the parked step, before the rounds. `new_message_failed` (0.3.0, G-404): a new message whose turn's provider request then fails. `altered_copy` / `altered_copy_after_approval` (0.4.0, G-387 round 15): a host copy of the parked step that keeps its approval requests and alters each call's `n` by +100, before the rounds, or after every pending approval was recorded approved (then one resume). `host_result` (0.5.0, G-387 round 16): a host records a result row (`host`) for the first gated call, before the rounds. `denial_after_run` (0.5.0): every pending approval recorded approved, one resume, then a host records a decision row denying each (reason `Too late.`). `concurrent_user` / `concurrent_text` (0.6.0, G-387 round 17): every pending approval recorded approved; WHILE the resume runs the first `echo` call, a host records ONE user row `A host row while the call runs.` (or ONE assistant text row `A host note while the call runs.`); then one more turn, prompt `later`. `approved_in_window` / `denied_in_window` (0.7.0): a host records a decision (approve / deny) of every pending approval at RunFinished of the parking send, before it returns; `turn` is read from that send's response; then one resume with an empty prompt. `denied_before_run` (0.8.0, DENIAL WINS): every pending approval recorded approved, then denied, through the session's decision path, both before any resume; then one resume. `unsupplied_at_park_resume` / `unsupplied_at_park_new_message` (0.9.0): echo is listed and gated but registered by no source while the step parks; the parking send's model reply is text, and a host records the step (the row's calls, one approval request `apr_<call id>` per call) through the session's thread; every pending approval is recorded approved through the session's decision path with no resume; echo is then registered; then one resume with an empty prompt, or a new message `Something else.`. `unsupplied_after_copy_resume` (0.9.0): as `unsupplied_at_park_resume`, but the host first records an answered `free` call `f1` with no arguments (user `Free first.`, the call, its result `free ok`, user `Now echo.`) and the parked step carries an exact copy of `f1` before the row's calls; `outcomes` is read in the parked step's segment, the second assistant row with tool calls."
         },
         "later": {
           "type": "object",

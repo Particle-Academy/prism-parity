@@ -29,7 +29,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Particle-Academy/prism-harness
-          ref: c8bd2faf90c8bea6f6576fa3db864e7c7b06f646
+          ref: 6354f0ad17604b94da60b65cb483e13cbdfa867b
           path: .harness-runtimes/approval-php
           persist-credentials: false
       - uses: actions/checkout@v4

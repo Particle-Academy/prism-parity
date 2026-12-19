@@ -41,7 +41,7 @@ from prism_harness.thread_rows import (  # noqa: E402
     owned_rows,
     paired_requests,
     pending_approval_ids,
-    placed_view,
+    placed_rows,
     started_row,
     step_calls,
 )
@@ -89,8 +89,9 @@ def rows_for(case: dict[str, Any]) -> list[Any]:
     if "place" in case:
         # 0.5.1 (G-387 round 15): the rows AS STORED, ``harness: true`` on a
         # row the harness wrote, positions 1-based by index; what a provider
-        # is sent (the harness's own placement, then the fold).
-        return placed_view(case["place"])
+        # is sent (the harness's own placement, then the fold), as a READER
+        # takes it: a tail step's open calls are left open (round 18).
+        return placed_rows(case["place"])
 
     spec = case["input"]
 
@@ -218,7 +219,9 @@ def main() -> int:
 
         at = raw.index(f'"id": "{case["id"]}"')
         quote = raw.index('"py": ', at) + len('"py": ')
-        raw = raw[:quote] + encode(produced) + raw[string_end(raw, quote) :]
+        # A row not recorded yet carries ``"py": null`` (round 18).
+        end = quote + len("null") if raw.startswith("null", quote) else string_end(raw, quote)
+        raw = raw[:quote] + encode(produced) + raw[end:]
 
         agrees = produced == case["rows"]["php"] and produced == case["rows"]["ts"]
         value_at = raw.index('"agrees": ', at) + len('"agrees": ')
