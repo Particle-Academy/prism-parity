@@ -1,5 +1,5 @@
 The MCP frame header corpus runs each package's real framing path on server and
-tool names chosen the way an attacker would choose them, and compares the header
+tool names that carry header syntax, controls and ill-formed text, and compares the header
 line the three languages write. `result` columns are native execution output.
 `prediction` was written from the escaping rule before any implementation ran,
 and agreement cannot override a failed prediction.
@@ -22,7 +22,8 @@ that all three languages are owed the same header: each lone surrogate and each
 maximal subpart of an ill-formed sequence becomes one U+FFFD. The contract
 requires those bytes whenever a name holds a lone surrogate and refuses them when
 they are well-formed. A high surrogate written directly before a low one is
-refused by the contract, because that is one character in TypeScript and Python.
+refused by the contract, because TypeScript reads that pair as one character, so
+the same list would not be the same input in every language.
 
 PHP refuses stray HTTP, TypeScript refuses fetch, and Python fences DNS and
 connect. The body of a frame and the text PHP's ToolCallFailed puts before it

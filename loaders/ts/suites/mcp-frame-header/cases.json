@@ -90,9 +90,9 @@
     },
     {
       "id": "mfh-0003",
-      "title": "forged id attribute",
+      "title": "id-like text in the tool name",
       "since": "0.1.52",
-      "notes": "Attacker-chosen name that looks like an id attribute. It stays escaped text inside the tool attribute, so the only id attribute in the header is the one that closes the frame.",
+      "notes": "Hostile: a server-chosen name that looks like an id attribute. It stays escaped text inside the tool attribute, so the only id attribute in the header is the one that closes the frame.",
       "given": {
         "kind": "header",
         "server": [
@@ -198,7 +198,7 @@
       "id": "mfh-0005",
       "title": "closing delimiter in the tool name",
       "since": "0.1.52",
-      "notes": "Attacker-chosen name carrying the closing delimiter. It must reach the model as escaped text inside an attribute, never as markup.",
+      "notes": "Hostile: a server-chosen name carrying the closing delimiter. It must reach the model as escaped text inside an attribute, never as markup.",
       "given": {
         "kind": "header",
         "server": [
@@ -598,7 +598,7 @@
       "id": "mfh-0013",
       "title": "entity-looking input is escaped again",
       "since": "0.1.52",
-      "notes": "Attacker-chosen text that already looks escaped must not be decoded or passed through; the ampersand is escaped like any other.",
+      "notes": "Hostile: server-chosen text that already looks escaped must not be decoded or passed through; the ampersand is escaped like any other.",
       "given": {
         "kind": "header",
         "server": [
@@ -637,6 +637,145 @@
         },
         "py": {
           "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"&amp;quot;&amp;#10;\" id=\"NONCE\">",
+          "closed": true
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mfh-0014",
+      "title": "tab and apostrophe in the tool name",
+      "since": "0.1.52",
+      "notes": "Hostile: a tab and an apostrophe in a server-chosen tool name. The header escapes both, unlike the body, which keeps a tab as text, so a header built with the body rule differs here.",
+      "given": {
+        "kind": "header",
+        "server": [
+          97,
+          99,
+          109,
+          101
+        ],
+        "tool": [
+          97,
+          9,
+          98,
+          39,
+          99
+        ],
+        "isError": false
+      },
+      "prediction": {
+        "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"a&#9;b&#039;c\" id=\"NONCE\">",
+        "closed": true
+      },
+      "result": {
+        "php": {
+          "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"a&#9;b&#039;c\" id=\"NONCE\">",
+          "closed": true
+        },
+        "ts": {
+          "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"a&#9;b&#039;c\" id=\"NONCE\">",
+          "closed": true
+        },
+        "py": {
+          "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"a&#9;b&#039;c\" id=\"NONCE\">",
+          "closed": true
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mfh-0015",
+      "title": "every bidirectional control is escaped",
+      "since": "0.1.52",
+      "notes": "Hostile: each of the twelve bidirectional controls in one server-chosen name. Every one becomes a numeric reference, so a build that escapes only some of them differs here.",
+      "given": {
+        "kind": "header",
+        "server": [
+          97,
+          99,
+          109,
+          101
+        ],
+        "tool": [
+          97,
+          1564,
+          8206,
+          8207,
+          8234,
+          8235,
+          8236,
+          8237,
+          8238,
+          8294,
+          8295,
+          8296,
+          8297,
+          98
+        ],
+        "isError": false
+      },
+      "prediction": {
+        "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"a&#1564;&#8206;&#8207;&#8234;&#8235;&#8236;&#8237;&#8238;&#8294;&#8295;&#8296;&#8297;b\" id=\"NONCE\">",
+        "closed": true
+      },
+      "result": {
+        "php": {
+          "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"a&#1564;&#8206;&#8207;&#8234;&#8235;&#8236;&#8237;&#8238;&#8294;&#8295;&#8296;&#8297;b\" id=\"NONCE\">",
+          "closed": true
+        },
+        "ts": {
+          "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"a&#1564;&#8206;&#8207;&#8234;&#8235;&#8236;&#8237;&#8238;&#8294;&#8295;&#8296;&#8297;b\" id=\"NONCE\">",
+          "closed": true
+        },
+        "py": {
+          "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"a&#1564;&#8206;&#8207;&#8234;&#8235;&#8236;&#8237;&#8238;&#8294;&#8295;&#8296;&#8297;b\" id=\"NONCE\">",
+          "closed": true
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mfh-0016",
+      "title": "neighbours of the bidirectional controls stay as they are",
+      "since": "0.1.52",
+      "notes": "Boundary control: the code points on either side of each bidirectional range are ordinary text and are not escaped, so a build that escapes a wider range differs here.",
+      "given": {
+        "kind": "header",
+        "server": [
+          97,
+          99,
+          109,
+          101
+        ],
+        "tool": [
+          97,
+          1563,
+          1565,
+          8205,
+          8208,
+          8239,
+          8293,
+          8298,
+          98
+        ],
+        "isError": false
+      },
+      "prediction": {
+        "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"a\u061b\u061d\u200d\u2010\u202f\u2065\u206ab\" id=\"NONCE\">",
+        "closed": true
+      },
+      "result": {
+        "php": {
+          "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"a\u061b\u061d\u200d\u2010\u202f\u2065\u206ab\" id=\"NONCE\">",
+          "closed": true
+        },
+        "ts": {
+          "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"a\u061b\u061d\u200d\u2010\u202f\u2065\u206ab\" id=\"NONCE\">",
+          "closed": true
+        },
+        "py": {
+          "header": "<untrusted-tool-output source=\"mcp:acme\" tool=\"a\u061b\u061d\u200d\u2010\u202f\u2065\u206ab\" id=\"NONCE\">",
           "closed": true
         }
       },

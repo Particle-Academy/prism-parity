@@ -241,19 +241,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Particle-Academy/prism-mcp
-          ref: e7623d4c0daf8b993fc2c486bb0090c2f3584f25
+          ref: 1de314c3859628dbd04629b80d8e81dbbad67323
           path: prism-mcp
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: Particle-Academy/prism-mcp-ts
-          ref: 55c68141d91f7452e4ed088415456af76235bcbe
+          ref: 913403fc288273bdaa5d9361333b1dc8ebabec10
           path: prism-mcp-ts
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: Particle-Academy/prism-mcp-py
-          ref: e6da80cd5caf4d526b93e8dde4ea713218a65ce6
+          ref: 6b6ae1eea3c9c0a90cd95c37cd915f5e586d876a
           path: prism-mcp-py
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -372,24 +372,24 @@ jobs:
         with:
           path: prism-parity
           persist-credentials: false
-      # Candidate sources under test. Re-pin to the merged main commits, then to
+      # Candidate sources under test. Pinned to the merged main commits; re-pin to
       # the released tags, as each package ships.
       - uses: actions/checkout@v4
         with:
           repository: Particle-Academy/prism-mcp
-          ref: 9cd6ad8e0df8db15a5fdb330a3b0949c5f39f843
+          ref: e7623d4c0daf8b993fc2c486bb0090c2f3584f25
           path: prism-mcp
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: Particle-Academy/prism-mcp-ts
-          ref: bb5336fd218b94aecf80b0402e5f80ae38df41b9
+          ref: 55c68141d91f7452e4ed088415456af76235bcbe
           path: prism-mcp-ts
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: Particle-Academy/prism-mcp-py
-          ref: f19848269819bb6f85110a8c4eb99b190bece88d
+          ref: e6da80cd5caf4d526b93e8dde4ea713218a65ce6
           path: prism-mcp-py
           persist-credentials: false
       - uses: actions/setup-node@v4
