@@ -2,7 +2,7 @@
   "suite": "mcp-param-header",
   "schema_version": 1,
   "corpus_version": "0.1.52",
-  "generated_by": "tools/mcp-param-header/import-vectors.mjs from vectors sha256 15fddcbf2e7f819df3e0d8eec37444ea7fa622e9274733a84e56054a419252e8",
+  "generated_by": "tools/mcp-param-header/import-vectors.mjs from vectors sha256 e939388ef4df3989426293303664bdc0c9205b2beeb4eeb28c0c1aa57e8f6bd8",
   "scope": "The Mcp-Param-V header MirroredParameters builds for one call, from a tool whose one property v carries x-mcp-header, for each argument value.",
   "cases": [
     {
@@ -399,7 +399,7 @@
       "id": "mph-0016",
       "title": "integer given 3.5",
       "since": "0.1.52",
-      "notes": "Hostile: a value that is not a integer where the schema declares one is refused, not turned into a header.",
+      "notes": "Hostile: a value that is not an integer where the schema declares one is refused, not turned into a header.",
       "given": {
         "kind": "mirror",
         "type": "integer",
@@ -425,7 +425,7 @@
       "id": "mph-0017",
       "title": "integer given \"42\"",
       "since": "0.1.52",
-      "notes": "Hostile: a value that is not a integer where the schema declares one is refused, not turned into a header.",
+      "notes": "Hostile: a value that is not an integer where the schema declares one is refused, not turned into a header.",
       "given": {
         "kind": "mirror",
         "type": "integer",
@@ -451,7 +451,7 @@
       "id": "mph-0018",
       "title": "integer given true",
       "since": "0.1.52",
-      "notes": "Hostile: a value that is not a integer where the schema declares one is refused, not turned into a header.",
+      "notes": "Hostile: a value that is not an integer where the schema declares one is refused, not turned into a header.",
       "given": {
         "kind": "mirror",
         "type": "integer",
@@ -729,7 +729,7 @@
       "id": "mph-0028",
       "title": "integer given 1.8014398509481984e+16",
       "since": "0.1.52",
-      "notes": "Hostile: a value that is not a integer where the schema declares one is refused, not turned into a header.",
+      "notes": "Hostile: a value that is not an integer where the schema declares one is refused, not turned into a header.",
       "given": {
         "kind": "mirror",
         "type": "integer",
@@ -755,7 +755,7 @@
       "id": "mph-0029",
       "title": "integer given 1.5e+300",
       "since": "0.1.52",
-      "notes": "Hostile: a value that is not a integer where the schema declares one is refused, not turned into a header.",
+      "notes": "Hostile: a value that is not an integer where the schema declares one is refused, not turned into a header.",
       "given": {
         "kind": "mirror",
         "type": "integer",
@@ -1050,7 +1050,7 @@
       "id": "mph-0040",
       "title": "integer given 9223372036854775808",
       "since": "0.1.52",
-      "notes": "Hostile: a value that is not a integer where the schema declares one is refused, not turned into a header.",
+      "notes": "Hostile: a value that is not an integer where the schema declares one is refused, not turned into a header.",
       "given": {
         "kind": "mirror",
         "type": "integer",
@@ -1077,6 +1077,76 @@
         },
         "py": {
           "header": "9223372036854775808"
+        }
+      },
+      "agrees": false
+    },
+    {
+      "id": "mph-0041",
+      "title": "integer given 9007199254740993.0",
+      "since": "0.1.52",
+      "notes": "A plain printable value is placed in the header as written.",
+      "given": {
+        "kind": "mirror",
+        "type": "integer",
+        "value_json": "9007199254740993.0"
+      },
+      "prediction_by_language": {
+        "php": {
+          "header": "9007199254740992"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "header": "9007199254740992"
+        }
+      },
+      "divergence": "A float literal beyond 2^53 is rounded by every JSON decoder before the client sees it, here to 2^53. prism-mcp and prism-mcp-py send the integer the decoder produced, the same number the request body carries; prism-mcp-ts refuses because 2^53 is not a safe integer.",
+      "result": {
+        "php": {
+          "header": "9007199254740992"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "header": "9007199254740992"
+        }
+      },
+      "agrees": false
+    },
+    {
+      "id": "mph-0042",
+      "title": "integer given -9007199254740993.0",
+      "since": "0.1.52",
+      "notes": "A plain printable value is placed in the header as written.",
+      "given": {
+        "kind": "mirror",
+        "type": "integer",
+        "value_json": "-9007199254740993.0"
+      },
+      "prediction_by_language": {
+        "php": {
+          "header": "-9007199254740992"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "header": "-9007199254740992"
+        }
+      },
+      "divergence": "A float literal beyond 2^53 is rounded by every JSON decoder before the client sees it, here to -2^53. prism-mcp and prism-mcp-py send the integer the decoder produced, the same number the request body carries; prism-mcp-ts refuses because -2^53 is not a safe integer.",
+      "result": {
+        "php": {
+          "header": "-9007199254740992"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "header": "-9007199254740992"
         }
       },
       "agrees": false

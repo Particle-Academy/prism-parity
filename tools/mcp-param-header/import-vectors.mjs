@@ -47,7 +47,7 @@ const outcome = (row, where) => {
 const ascii = (text) => text.replace(/[^\x20-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
 const noteFor = (type, expected) => {
-  if ('refused' in expected) return `Hostile: a value that is not a ${type} where the schema declares one is refused, not turned into a header.`;
+  if ('refused' in expected) return `Hostile: a value that is not ${/^[aeiou]/.test(type) ? "an" : "a"} ${type} where the schema declares one is refused, not turned into a header.`;
   if (expected.header === null) return 'A value the declared type cannot carry, or an absent one, adds no header at all.';
   return expected.header.startsWith('=?base64?')
     ? 'Hostile: a model-chosen value with a line break, a control or non-ASCII character, edge whitespace or the encoded-form prefix travels encoded, so it cannot add a header line or pass for an encoded value.'
