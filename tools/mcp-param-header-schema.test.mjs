@@ -126,9 +126,9 @@ test('the corpus is the import of the committed vectors, row for row', () => {
 
 // A per-language note is a claim about every language, so the importer must
 // refuse to write one its outcomes do not support rather than pick the nearest.
-const perLanguageRow = (outcomes) => {
+const perLanguageRow = (outcomes, valueText = '9007199254740993') => {
   // Written as text: a JavaScript number cannot hold 2^53+1, and the importer reads the source text.
-  const bytes = Buffer.from(`{"rows":[{"type":"integer","value":9007199254740993,"note":"differs by language","outcomes":${JSON.stringify(outcomes)}}]}`);
+  const bytes = Buffer.from(`{"rows":[{"type":"integer","value":${valueText},"note":"differs by language","outcomes":${JSON.stringify(outcomes)}}]}`);
   return () => buildDocument(bytes, createHash('sha256').update(bytes).digest('hex'), '0.0.0').cases[0].notes;
 };
 test('the importer refuses a per-language note its outcomes do not support', () => {
@@ -137,5 +137,17 @@ test('the importer refuses a per-language note its outcomes do not support', () 
   // One language sends no header without refusing, so "refuses" would be false.
   assert.throws(perLanguageRow({ php: { header: '9007199254740993' }, ts: { header: null }, py: { header: '9007199254740993' } }), /note/);
   assert.match(perLanguageRow({ php: { header: '9007199254740993' }, ts: { refused: 'mirrored_parameter_refused' }, py: { header: '9007199254740993' } })(), /^Boundary: /);
-  assert.match(perLanguageRow({ php: { header: '9007199254740992' }, ts: { refused: 'mirrored_parameter_refused' }, py: { header: '9007199254740992' } })(), /^Hostile: /);
+  assert.match(perLanguageRow({ php: { header: '9007199254740992' }, ts: { refused: 'mirrored_parameter_refused' }, py: { header: '9007199254740992' } }, '9007199254740993.0')(), /^Hostile: /);
+});
+test('a per-language note is refused when its magnitude or rounding clause is false', () => {
+  const refused = { refused: 'mirrored_parameter_refused' };
+  // Boundary says "at or beyond 2^53": a small integer is not one.
+  assert.throws(perLanguageRow({ php: { header: '5' }, ts: refused, py: { header: '5' } }, '5'), /note/);
+  // Hostile says the DECODER rounded: an integer literal is held exactly by PHP and Python, so a changed header is not the decoder's doing.
+  assert.throws(perLanguageRow({ php: { header: '9007199254740992' }, ts: refused, py: { header: '9007199254740992' } }), /note/);
+  // Hostile says a language sends the decoded number: 1 is not what 9007199254740993.0 decodes to.
+  assert.throws(perLanguageRow({ php: { header: '1' }, ts: refused, py: { header: '1' } }, '9007199254740993.0'), /note/);
+  // A float literal the decoder holds exactly is not rounded, so a changed header is not a decoder effect.
+  assert.throws(perLanguageRow({ php: { header: '6' }, ts: refused, py: { header: '6' } }, '5.0'), /note/);
+  assert.match(perLanguageRow({ php: { header: '9007199254740992' }, ts: refused, py: { header: '9007199254740992' } }, '9007199254740993.0')(), /^Hostile: /);
 });
