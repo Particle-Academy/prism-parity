@@ -70,11 +70,14 @@ export function buildDocument(bytes, sha256, version = readFileSync(join(root, '
     const decoded = Number(valueJson);
     // Each language's own exact-integer limit, as the packages apply it: a
     // refusal is only described as a limit when the value is beyond it.
+    // TypeScript: beyond 2^53-1. PHP: an integer literal outside int64, or a
+    // float literal beyond 2^53. Python: a float literal beyond 2^53; it holds
+    // every integer exactly.
     const magnitude = (value) => (value < 0n ? -value : value);
     const beyondLimit = {
       ts: () => magnitude(BigInt(decoded)) > 2n ** 53n - 1n,
       php: () => (floatLiteral ? magnitude(BigInt(decoded)) > 2n ** 53n : written > 2n ** 63n - 1n || written < -(2n ** 63n)),
-      py: () => false,
+      py: () => floatLiteral && magnitude(BigInt(decoded)) > 2n ** 53n,
     };
     const refusedOthers = Object.entries(byLanguage)
       .filter(([, outcome]) => typeof outcome.header !== 'string')
@@ -82,14 +85,15 @@ export function buildDocument(bytes, sha256, version = readFileSync(join(root, '
     // Each note is written only when every clause of it holds for every language.
     // Hostile: a float literal the decoder rounds, every sender sends that
     // rounded number, never the written one, and every other language refuses a
-    // value beyond its limit. Boundary: an integer at or beyond 2^53 that every
-    // sender sends as written, and every other language refuses beyond its limit.
+    // value beyond its limit. Boundary: an integer at or beyond 2^53 the decoder
+    // did not round, that every sender sends as written, and every other
+    // language refuses beyond its limit.
     const rounded = floatLiteral && Number.isInteger(decoded) && BigInt(decoded) !== written ? BigInt(decoded) : null;
     if (sent.length > 0 && refusedOthers && rounded !== null && sent.every((outcome) => BigInt(outcome.header) === rounded)) {
       return 'Hostile: a number literal the JSON decoder rounds before the client sees it, so no language sends it as written: a language sends the decoded number or refuses it as beyond its own exact-integer limit.';
     }
     const atOrBeyond = written >= 2n ** 53n || written <= -(2n ** 53n);
-    if (sent.length > 0 && refusedOthers && atOrBeyond && sent.every((outcome) => BigInt(outcome.header) === written)) {
+    if (sent.length > 0 && refusedOthers && atOrBeyond && rounded === null && sent.every((outcome) => BigInt(outcome.header) === written)) {
       return 'Boundary: an integer at or beyond 2^53. Each language either sends the number its JSON decoder produced, here the number as written, or refuses one beyond its own exact-integer limit.';
     }
     throw new assert.AssertionError({ message: `no per-language note fits the outcomes for ${valueJson}: ${JSON.stringify(byLanguage)}` });
