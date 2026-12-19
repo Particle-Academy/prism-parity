@@ -659,7 +659,7 @@
       "id": "mph-0026",
       "title": "integer given 9007199254740992.0",
       "since": "0.1.52",
-      "notes": "A plain printable value is placed in the header as written.",
+      "notes": "Boundary: an integer at or beyond 2^53. A language that holds it as an exact integer sends it as written; any other refuses it rather than risk sending another number.",
       "given": {
         "kind": "mirror",
         "type": "integer",
@@ -694,7 +694,7 @@
       "id": "mph-0027",
       "title": "integer given -9007199254740992.0",
       "since": "0.1.52",
-      "notes": "A plain printable value is placed in the header as written.",
+      "notes": "Boundary: an integer at or beyond 2^53. A language that holds it as an exact integer sends it as written; any other refuses it rather than risk sending another number.",
       "given": {
         "kind": "mirror",
         "type": "integer",
@@ -1015,7 +1015,7 @@
       "id": "mph-0039",
       "title": "integer given 9007199254740993",
       "since": "0.1.52",
-      "notes": "A plain printable value is placed in the header as written.",
+      "notes": "Boundary: an integer at or beyond 2^53. A language that holds it as an exact integer sends it as written; any other refuses it rather than risk sending another number.",
       "given": {
         "kind": "mirror",
         "type": "integer",
@@ -1050,7 +1050,7 @@
       "id": "mph-0040",
       "title": "integer given 9223372036854775808",
       "since": "0.1.52",
-      "notes": "Hostile: a value that is not an integer where the schema declares one is refused, not turned into a header.",
+      "notes": "Boundary: an integer at or beyond 2^53. A language that holds it as an exact integer sends it as written; any other refuses it rather than risk sending another number.",
       "given": {
         "kind": "mirror",
         "type": "integer",
@@ -1085,7 +1085,7 @@
       "id": "mph-0041",
       "title": "integer given 9007199254740993.0",
       "since": "0.1.52",
-      "notes": "A plain printable value is placed in the header as written.",
+      "notes": "Hostile: a number literal the JSON decoder rounds before the client sees it, so no language sends it as written: a language sends the decoded number, the same one the request body carries, or refuses it.",
       "given": {
         "kind": "mirror",
         "type": "integer",
@@ -1120,7 +1120,7 @@
       "id": "mph-0042",
       "title": "integer given -9007199254740993.0",
       "since": "0.1.52",
-      "notes": "A plain printable value is placed in the header as written.",
+      "notes": "Hostile: a number literal the JSON decoder rounds before the client sees it, so no language sends it as written: a language sends the decoded number, the same one the request body carries, or refuses it.",
       "given": {
         "kind": "mirror",
         "type": "integer",

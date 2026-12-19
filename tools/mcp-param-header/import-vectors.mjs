@@ -55,6 +55,22 @@ export function buildDocument(bytes, sha256, version = readFileSync(join(root, '
       : 'A plain printable value is placed in the header as written.';
   };
 
+  // A per-language row is described by what EVERY language does with it, never
+  // by one column: these rows exist because the languages differ. The written
+  // number is read exactly from its text, so a header carrying a number the
+  // decoder rounded is told apart from one carrying the number as written.
+  const perLanguageNote = (type, valueJson, byLanguage) => {
+    const integerText = /^(-?\d+)(?:\.0+)?$/.exec(valueJson);
+    assert(type === 'integer' && integerText, `per-language rows are integers written as whole numbers, not ${valueJson}`);
+    const written = BigInt(integerText[1]);
+    const sent = Object.values(byLanguage).filter((outcome) => typeof outcome.header === 'string');
+    assert(sent.every((outcome) => /^-?\d+$/.test(outcome.header)), 'a per-language row sends integer headers only');
+    if (sent.some((outcome) => BigInt(outcome.header) !== written)) {
+      return 'Hostile: a number literal the JSON decoder rounds before the client sees it, so no language sends it as written: a language sends the decoded number, the same one the request body carries, or refuses it.';
+    }
+    return 'Boundary: an integer at or beyond 2^53. A language that holds it as an exact integer sends it as written; any other refuses it rather than risk sending another number.';
+  };
+
   const cases = vectors.rows.map((row, index) => {
     const id = `mph-${String(index + 1).padStart(4, '0')}`;
     assert(['string', 'integer', 'boolean'].includes(row.type), `${id}: unknown type`);
@@ -69,7 +85,7 @@ export function buildDocument(bytes, sha256, version = readFileSync(join(root, '
       assert(typeof row.note === 'string' && row.note.trim() !== '', `${id}: a per-language row needs a note`);
       const byLanguage = Object.fromEntries(languages.map((language) => [language, outcome(perLanguage[language] ?? {}, `${id}/${language}`)]));
       Object.assign(entry, {
-        notes: noteFor(row.type, byLanguage.php),
+        notes: perLanguageNote(row.type, valueJson, byLanguage),
         given: { kind: 'mirror', type: row.type, value_json: valueJson },
         prediction_by_language: byLanguage,
         divergence: row.note,
