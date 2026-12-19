@@ -159,70 +159,88 @@ test('a per-language note is refused when a language refuses a value within its 
   assert.throws(perLanguageRow({ php: { header: '9007199254740993' }, ts: refused, py: refused }), /note/);
 });
 
-// Every clause of each per-language note, with a check that it holds and a
-// vector where only that clause is false and the import must stop. The note
-// text is required to be exactly these clauses and their joining words, so a
-// clause added to a template without an entry here fails this test.
+// Every clause of each per-language note, in order, with the vectors that
+// make it false and must stop the import. The note text must be exactly these
+// clauses and joining words in this order, so a clause added, dropped or moved
+// in a template fails here. A vector is false in its own clause; where it is
+// also false in another, `also` says which. Two Hostile clauses cannot be made
+// false alone: once the value is rounded, sending the decoded number implies not
+// sending the written one, and sending the written number implies not sending
+// the decoded one.
 const R = { refused: 'mirrored_parameter_refused' };
 const h = (header) => ({ header });
+const v = (value, outcomes, also = []) => ({ value, outcomes, also });
 const NOTES = {
   Hostile: {
-    example: [{ php: h('9007199254740992'), ts: R, py: h('9007199254740992') }, '9007199254740993.0'],
-    joins: ['Hostile:', ',', 'so', ':', 'or', '.'],
-    clauses: {
-      'a number literal the JSON decoder rounds before the client sees it': [
-        [{ php: h('9007199254740992'), ts: R, py: h('9007199254740992') }, '9007199254740993'],
-        [{ php: h('6'), ts: R, py: h('6') }, '5.0'],
-      ],
-      'no language sends it as written': [
-        [{ php: h('9007199254740993'), ts: R, py: h('9007199254740992') }, '9007199254740993.0'],
-      ],
-      'a language sends the decoded number': [
-        [{ php: h('1'), ts: R, py: h('1') }, '9007199254740993.0'],
-      ],
-      'refuses it as beyond its own exact-integer limit': [
-        [{ php: h('9007199254740992'), ts: R, py: R }, '9007199254740993.0'],
-        [{ php: h('9007199254740992'), ts: h(null), py: h('9007199254740992') }, '9007199254740993.0'],
-      ],
-    },
+    example: v('9007199254740993.0', { php: h('9007199254740992'), ts: R, py: h('9007199254740992') }),
+    template: [
+      'Hostile:',
+      ['a number literal the JSON decoder rounds before the client sees it', [
+        v('9007199254740993', { php: h('9007199254740992'), ts: R, py: h('9007199254740992') }, ['a language sends the decoded number']),
+        v('5.0', { php: h('6'), ts: R, py: h('6') }, ['a language sends the decoded number', 'refuses it as beyond its own exact-integer limit']),
+      ]],
+      ', so',
+      ['no language sends it as written', [
+        v('9007199254740993.0', { php: h('9007199254740993'), ts: R, py: h('9007199254740992') }, ['a language sends the decoded number']),
+      ]],
+      ':',
+      ['a language sends the decoded number', [
+        v('9007199254740993.0', { php: h('1'), ts: R, py: h('1') }),
+      ]],
+      'or',
+      ['refuses it as beyond its own exact-integer limit', [
+        v('9007199254740993.0', { php: h('9007199254740992'), ts: R, py: R }),
+        v('9007199254740993.0', { php: h('9007199254740992'), ts: h(null), py: h('9007199254740992') }),
+      ]],
+      '.',
+    ],
   },
   Boundary: {
-    example: [{ php: h('9007199254740993'), ts: R, py: h('9007199254740993') }, '9007199254740993'],
-    joins: ['Boundary:', '.', ',', ',', 'or', '.'],
-    clauses: {
-      'an integer at or beyond 2^53': [
-        [{ php: h('5'), ts: R, py: h('5') }, '5'],
-      ],
-      'Each language either sends the number its JSON decoder produced': [
-        [{ php: h('9007199254740993'), ts: R, py: h('9007199254740993') }, '9007199254740993.0'],
-        [{ php: h('-9007199254740993'), ts: R, py: h('-9007199254740993') }, '-9007199254740993.0'],
-      ],
-      'here the number as written': [
-        [{ php: h('9007199254740993'), ts: R, py: h('9007199254740992') }, '9007199254740993'],
-      ],
-      'refuses one beyond its own exact-integer limit': [
-        [{ php: R, ts: R, py: h('9007199254740993') }, '9007199254740993'],
-        [{ php: h('9007199254740993'), ts: R, py: R }, '9007199254740993'],
-        [{ php: h('9007199254740993'), ts: h(null), py: h('9007199254740993') }, '9007199254740993'],
-      ],
-    },
+    example: v('9007199254740993', { php: h('9007199254740993'), ts: R, py: h('9007199254740993') }),
+    template: [
+      'Boundary:',
+      ['an integer at or beyond 2^53', [
+        v('5', { php: h('5'), ts: h('5'), py: h('5') }),
+        v('9007199254740991', { php: h('9007199254740991'), ts: h('9007199254740991'), py: h('9007199254740991') }),
+        v('5', { php: h('5'), ts: R, py: h('5') }, ['refuses one beyond its own exact-integer limit']),
+      ]],
+      '.',
+      ['Each language either sends the number its JSON decoder produced', [
+        v('9007199254740993.0', { php: h('9007199254740993'), ts: R, py: h('9007199254740993') }, ['here the number as written']),
+        v('-9007199254740993.0', { php: h('-9007199254740993'), ts: R, py: h('-9007199254740993') }, ['here the number as written']),
+      ]],
+      ',',
+      ['here the number as written', [
+        v('9007199254740993', { php: h('9007199254740993'), ts: R, py: h('9007199254740992') }, ['Each language either sends the number its JSON decoder produced']),
+      ]],
+      ', or',
+      ['refuses one beyond its own exact-integer limit', [
+        v('9007199254740993', { php: R, ts: R, py: h('9007199254740993') }),
+        v('9007199254740993', { php: h('9007199254740993'), ts: R, py: R }),
+        v('9007199254740993', { php: h('9007199254740993'), ts: h(null), py: h('9007199254740993') }),
+        // An integer whose double is beyond 2^53: PHP and Python hold it as an
+        // integer, so judging it by their float rule would call this a limit.
+        v('9007199254740995', { php: h('9007199254740995'), ts: R, py: R }),
+        v('9007199254740995', { php: R, ts: R, py: h('9007199254740995') }),
+      ]],
+      '.',
+    ],
   },
 };
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 for (const [kind, note] of Object.entries(NOTES)) {
   test(`every clause of the ${kind} note is checked and has a must-throw case`, () => {
-    const text = perLanguageRow(...note.example)();
-    assert.ok(text.startsWith(`${kind}: `), `the example must produce a ${kind} note: ${text}`);
-    let rest = text;
-    for (const clause of Object.keys(note.clauses)) {
-      assert.ok(rest.includes(clause), `${kind} note no longer says: ${clause}`);
-      rest = rest.replace(clause, ' ');
-    }
-    for (const join of note.joins) rest = rest.replace(join, ' ');
-    assert.equal(rest.trim(), '', `${kind} note says something no clause entry covers: ${rest.trim()}`);
-    for (const [clause, vectors] of Object.entries(note.clauses)) {
+    const text = perLanguageRow(note.example.outcomes, note.example.value)();
+    const parts = note.template.map((part) => (typeof part === 'string' ? part : part[0]));
+    const exact = new RegExp(`^${parts.map(escapeRegExp).join('\\s*')}$`);
+    assert.match(text, exact, `${kind} note is not exactly its enumerated clauses in order: ${text}`);
+    const clauses = note.template.filter((part) => typeof part !== 'string');
+    const named = new Set(clauses.map(([clause]) => clause));
+    for (const [clause, vectors] of clauses) {
       assert.ok(vectors.length > 0, `${kind}: no must-throw case for: ${clause}`);
-      for (const [outcomes, valueText] of vectors) {
-        assert.throws(perLanguageRow(outcomes, valueText), /note/, `${kind}: '${clause}' not checked for ${valueText} ${JSON.stringify(outcomes)}`);
+      for (const vector of vectors) {
+        for (const other of vector.also) assert.ok(named.has(other), `${kind}: unknown clause in also: ${other}`);
+        assert.throws(perLanguageRow(vector.outcomes, vector.value), /note/, `${kind}: '${clause}' not checked for ${vector.value} ${JSON.stringify(vector.outcomes)}`);
       }
     }
   });
