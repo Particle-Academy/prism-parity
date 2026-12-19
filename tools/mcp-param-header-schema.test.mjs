@@ -155,6 +155,79 @@ test('a per-language note is refused when a language refuses a value within its 
   const refused = { refused: 'mirrored_parameter_refused' };
   // PHP holds the integer literal 2^53+1 exactly, as an int, so its refusal is not a limit.
   assert.throws(perLanguageRow({ php: refused, ts: refused, py: { header: '9007199254740993' } }), /note/);
-  // Python has no exact-integer limit, so its refusal is never one.
+  // Python holds every integer exactly, so refusing one is never a limit.
   assert.throws(perLanguageRow({ php: { header: '9007199254740993' }, ts: refused, py: refused }), /note/);
+});
+
+// Every clause of each per-language note, with a check that it holds and a
+// vector where only that clause is false and the import must stop. The note
+// text is required to be exactly these clauses and their joining words, so a
+// clause added to a template without an entry here fails this test.
+const R = { refused: 'mirrored_parameter_refused' };
+const h = (header) => ({ header });
+const NOTES = {
+  Hostile: {
+    example: [{ php: h('9007199254740992'), ts: R, py: h('9007199254740992') }, '9007199254740993.0'],
+    joins: ['Hostile:', ',', 'so', ':', 'or', '.'],
+    clauses: {
+      'a number literal the JSON decoder rounds before the client sees it': [
+        [{ php: h('9007199254740992'), ts: R, py: h('9007199254740992') }, '9007199254740993'],
+        [{ php: h('6'), ts: R, py: h('6') }, '5.0'],
+      ],
+      'no language sends it as written': [
+        [{ php: h('9007199254740993'), ts: R, py: h('9007199254740992') }, '9007199254740993.0'],
+      ],
+      'a language sends the decoded number': [
+        [{ php: h('1'), ts: R, py: h('1') }, '9007199254740993.0'],
+      ],
+      'refuses it as beyond its own exact-integer limit': [
+        [{ php: h('9007199254740992'), ts: R, py: R }, '9007199254740993.0'],
+        [{ php: h('9007199254740992'), ts: h(null), py: h('9007199254740992') }, '9007199254740993.0'],
+      ],
+    },
+  },
+  Boundary: {
+    example: [{ php: h('9007199254740993'), ts: R, py: h('9007199254740993') }, '9007199254740993'],
+    joins: ['Boundary:', '.', ',', ',', 'or', '.'],
+    clauses: {
+      'an integer at or beyond 2^53': [
+        [{ php: h('5'), ts: R, py: h('5') }, '5'],
+      ],
+      'Each language either sends the number its JSON decoder produced': [
+        [{ php: h('9007199254740993'), ts: R, py: h('9007199254740993') }, '9007199254740993.0'],
+        [{ php: h('-9007199254740993'), ts: R, py: h('-9007199254740993') }, '-9007199254740993.0'],
+      ],
+      'here the number as written': [
+        [{ php: h('9007199254740993'), ts: R, py: h('9007199254740992') }, '9007199254740993'],
+      ],
+      'refuses one beyond its own exact-integer limit': [
+        [{ php: R, ts: R, py: h('9007199254740993') }, '9007199254740993'],
+        [{ php: h('9007199254740993'), ts: R, py: R }, '9007199254740993'],
+        [{ php: h('9007199254740993'), ts: h(null), py: h('9007199254740993') }, '9007199254740993'],
+      ],
+    },
+  },
+};
+for (const [kind, note] of Object.entries(NOTES)) {
+  test(`every clause of the ${kind} note is checked and has a must-throw case`, () => {
+    const text = perLanguageRow(...note.example)();
+    assert.ok(text.startsWith(`${kind}: `), `the example must produce a ${kind} note: ${text}`);
+    let rest = text;
+    for (const clause of Object.keys(note.clauses)) {
+      assert.ok(rest.includes(clause), `${kind} note no longer says: ${clause}`);
+      rest = rest.replace(clause, ' ');
+    }
+    for (const join of note.joins) rest = rest.replace(join, ' ');
+    assert.equal(rest.trim(), '', `${kind} note says something no clause entry covers: ${rest.trim()}`);
+    for (const [clause, vectors] of Object.entries(note.clauses)) {
+      assert.ok(vectors.length > 0, `${kind}: no must-throw case for: ${clause}`);
+      for (const [outcomes, valueText] of vectors) {
+        assert.throws(perLanguageRow(outcomes, valueText), /note/, `${kind}: '${clause}' not checked for ${valueText} ${JSON.stringify(outcomes)}`);
+      }
+    }
+  });
+}
+// Python refuses a float beyond 2^53 as PHP does, so that refusal is a limit.
+test('a Python refusal of a float literal beyond 2^53 is a limit', () => {
+  assert.match(perLanguageRow({ php: h('9007199254740996'), ts: R, py: R }, '9007199254740995.0')(), /^Hostile: /);
 });
