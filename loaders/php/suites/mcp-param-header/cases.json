@@ -1085,7 +1085,7 @@
       "id": "mph-0041",
       "title": "integer given 9007199254740993.0",
       "since": "0.1.52",
-      "notes": "Hostile: a number literal the JSON decoder rounds before the client sees it, so no language sends it as written: a language sends the decoded number, the same one the request body carries, or refuses it.",
+      "notes": "Hostile: a number literal the JSON decoder rounds before the client sees it, so no language sends it as written: a language sends the decoded number or refuses it as beyond its own exact-integer limit.",
       "given": {
         "kind": "mirror",
         "type": "integer",
@@ -1120,7 +1120,7 @@
       "id": "mph-0042",
       "title": "integer given -9007199254740993.0",
       "since": "0.1.52",
-      "notes": "Hostile: a number literal the JSON decoder rounds before the client sees it, so no language sends it as written: a language sends the decoded number, the same one the request body carries, or refuses it.",
+      "notes": "Hostile: a number literal the JSON decoder rounds before the client sees it, so no language sends it as written: a language sends the decoded number or refuses it as beyond its own exact-integer limit.",
       "given": {
         "kind": "mirror",
         "type": "integer",

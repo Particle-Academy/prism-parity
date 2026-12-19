@@ -65,18 +65,28 @@ export function buildDocument(bytes, sha256, version = readFileSync(join(root, '
     const written = BigInt(integerText[1]);
     const outcomes = Object.values(byLanguage);
     const sent = outcomes.filter((outcome) => typeof outcome.header === 'string');
-    const others = outcomes.filter((outcome) => typeof outcome.header !== 'string');
     assert(sent.every((outcome) => /^-?\d+$/.test(outcome.header)), 'a per-language row sends integer headers only');
-    const refusedOthers = others.every((outcome) => typeof outcome.refused === 'string');
-    // Each note is written only when every clause of it holds for every language.
-    // Hostile: a float literal the decoder rounds, and every sender sends that
-    // rounded number, never the written one. Boundary: an integer at or beyond
-    // 2^53 that every sender sends as written.
     const floatLiteral = /[.eE]/.test(valueJson);
     const decoded = Number(valueJson);
+    // Each language's own exact-integer limit, as the packages apply it: a
+    // refusal is only described as a limit when the value is beyond it.
+    const magnitude = (value) => (value < 0n ? -value : value);
+    const beyondLimit = {
+      ts: () => magnitude(BigInt(decoded)) > 2n ** 53n - 1n,
+      php: () => (floatLiteral ? magnitude(BigInt(decoded)) > 2n ** 53n : written > 2n ** 63n - 1n || written < -(2n ** 63n)),
+      py: () => false,
+    };
+    const refusedOthers = Object.entries(byLanguage)
+      .filter(([, outcome]) => typeof outcome.header !== 'string')
+      .every(([language, outcome]) => typeof outcome.refused === 'string' && beyondLimit[language]());
+    // Each note is written only when every clause of it holds for every language.
+    // Hostile: a float literal the decoder rounds, every sender sends that
+    // rounded number, never the written one, and every other language refuses a
+    // value beyond its limit. Boundary: an integer at or beyond 2^53 that every
+    // sender sends as written, and every other language refuses beyond its limit.
     const rounded = floatLiteral && Number.isInteger(decoded) && BigInt(decoded) !== written ? BigInt(decoded) : null;
     if (sent.length > 0 && refusedOthers && rounded !== null && sent.every((outcome) => BigInt(outcome.header) === rounded)) {
-      return 'Hostile: a number literal the JSON decoder rounds before the client sees it, so no language sends it as written: a language sends the decoded number, the same one the request body carries, or refuses it.';
+      return 'Hostile: a number literal the JSON decoder rounds before the client sees it, so no language sends it as written: a language sends the decoded number or refuses it as beyond its own exact-integer limit.';
     }
     const atOrBeyond = written >= 2n ** 53n || written <= -(2n ** 53n);
     if (sent.length > 0 && refusedOthers && atOrBeyond && sent.every((outcome) => BigInt(outcome.header) === written)) {
