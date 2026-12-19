@@ -151,3 +151,10 @@ test('a per-language note is refused when its magnitude or rounding clause is fa
   assert.throws(perLanguageRow({ php: { header: '6' }, ts: refused, py: { header: '6' } }, '5.0'), /note/);
   assert.match(perLanguageRow({ php: { header: '9007199254740992' }, ts: refused, py: { header: '9007199254740992' } }, '9007199254740993.0')(), /^Hostile: /);
 });
+test('a per-language note is refused when a language refuses a value within its own limit', () => {
+  const refused = { refused: 'mirrored_parameter_refused' };
+  // PHP holds the integer literal 2^53+1 exactly, as an int, so its refusal is not a limit.
+  assert.throws(perLanguageRow({ php: refused, ts: refused, py: { header: '9007199254740993' } }), /note/);
+  // Python has no exact-integer limit, so its refusal is never one.
+  assert.throws(perLanguageRow({ php: { header: '9007199254740993' }, ts: refused, py: refused }), /note/);
+});
