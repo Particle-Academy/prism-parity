@@ -6,7 +6,10 @@ Python `AgentRuntime.send()` and `send_structured()`. Neither port has a harness
 stream API. No stream equivalence is claimed.
 
 PHP goldens were recorded from a normal Packagist installation of
-`particle-academy/prism-harness:0.22.2`. The PHP fixture uses Testbench with
+`particle-academy/prism-harness:0.22.2`, except the PHP
+column of htld-0012..0014, re-recorded against prism-harness `6354f0ad` after
+its step-limit change (a run's step limit holds across approval pauses and
+resumes). The PHP fixture uses Testbench with
 environment-file loading disabled and a private SQLite `:memory:` connection
 configured before migrations. It never sets database environment variables.
 The model client is Prism's native fake; tool handlers must never execute.
