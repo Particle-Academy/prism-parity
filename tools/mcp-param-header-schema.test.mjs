@@ -5,6 +5,7 @@ import { compile } from '@particle-academy/fancy-schema';
 import { expectedFor, mcpParamHeaderFailures, observeOutcome } from './mcp-param-header/contract.mjs';
 import { gates } from './gate-contracts.mjs';
 import { requireVerdict } from './alignment-contracts.mjs';
+import { buildDocument } from './mcp-param-header/import-vectors.mjs';
 
 const check = compile(JSON.parse(readFileSync(new URL('../schema/cases.schema.json', import.meta.url), 'utf8')));
 const recorded = () => JSON.parse(readFileSync(new URL('../suites/mcp-param-header/cases.json', import.meta.url), 'utf8'));
@@ -107,4 +108,17 @@ test('the normaliser keeps a header or a refusal and turns anything else into a 
   assert.deepEqual(observeOutcome({ refused: 'mirrored_parameter_refused' }), { refused: 'mirrored_parameter_refused' });
   assert.deepEqual(observeOutcome({ error: 'TypeError: boom' }), { unexpected: 'TypeError: boom' });
   assert.deepEqual(observeOutcome(undefined), { unexpected: 'no outcome' });
+});
+
+// The predictions are the reference's vectors, so the corpus must still BE
+// their import: a prediction, note or input edited in cases.json alone, or a
+// vectors.json changed without a re-import, fails here. Only the recorded
+// columns are left to the runners.
+test('the corpus is the import of the committed vectors, row for row', () => {
+  const corpus = recorded();
+  const sha256 = /from vectors sha256 ([0-9a-f]{64})$/.exec(corpus.generated_by)?.[1];
+  assert.ok(sha256, 'generated_by names no vectors sha256');
+  const imported = buildDocument(readFileSync(new URL('./mcp-param-header/vectors.json', import.meta.url)), sha256, corpus.corpus_version);
+  const withoutColumns = (document) => ({ ...document, cases: document.cases.map(({ result, agrees, ...row }) => row) });
+  assert.deepEqual(withoutColumns(corpus), withoutColumns(imported));
 });
