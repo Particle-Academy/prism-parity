@@ -6,7 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 // twice in one round, `ran` is sorted, and `agrees` matches the recorded
 // outcomes rather than being asserted beside them.
 const SELF_DECIDING = new Set(['altered_copy_after_approval', 'denial_after_run', 'concurrent_user', 'concurrent_text', 'approved_in_window', 'denied_in_window', 'denied_before_run', 'unsupplied_at_park_resume', 'unsupplied_at_park_new_message', 'unsupplied_after_copy_resume']);
-// G-493 (0.9.0): the rows whose call's tool no source supplied when its step parked, and the one answer each must
+// (0.9.0) The rows whose call's tool no source supplied when its step parked, and the one answer each must
 // expect. A runner that runs the call once its tool is registered must fail the row, so the expectation itself is
 // pinned here: nothing ran, and the stored and the sent answer are exactly this text.
 const UNSUPPLIED = new Map([
@@ -46,7 +46,7 @@ export function approvalPairingFailures(document) {
       if (inWindow && !hasTurn) failures.push(`${row.id}: an in-window row records turn (${label})`);
       if (!inWindow && hasTurn) failures.push(`${row.id}: only an in-window row records turn (${label})`);
     }
-    // `wire_outcomes` (0.9.0) is read only on the G-493 rows: required there, in `expected` and in every recorded
+    // `wire_outcomes` (0.9.0) is read only on the unsupplied-at-park rows: required there, in `expected` and in every recorded
     // outcome, and on no other row. Their expectation must say the call never ran and was answered exactly once, as
     // the ruling says, so a runner that runs it cannot match the row.
     const unsupplied = UNSUPPLIED.get(row.supersede);
