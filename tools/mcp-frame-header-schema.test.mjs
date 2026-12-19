@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { compile } from '@particle-academy/fancy-schema';
-import { mcpFrameHeaderFailures, observeFrame } from './mcp-frame-header/contract.mjs';
+import { checkObservations, mcpFrameHeaderFailures, observeFrame } from './mcp-frame-header/contract.mjs';
 import { gates } from './gate-contracts.mjs';
 import { requireVerdict } from './alignment-contracts.mjs';
 
@@ -73,4 +73,18 @@ test('the normaliser replaces only the trailing id and requires one closed frame
   assert.equal(observeFrame(frame(`<untrusted-tool-output source="mcp:a" tool="a\nb" id="${nonce}">`)).closed, false);
   assert.equal(observeFrame(`${frame(header)}\n</untrusted-tool-output id="${nonce}">`).closed, false);
   assert.deepEqual(observeFrame('no frame at all'), { header: null, closed: false });
+});
+
+// A native run is reported row by row: a build that breaks the rule in several
+// places must name every affected row, not stop at the first.
+test('a native check names every row that differs, not only the first', () => {
+  const document = fixture();
+  const observed = document.cases.map((entry) => ({ id: entry.id, observed: entry.result.ts }));
+  assert.deepEqual(checkObservations(document, 'ts', observed), []);
+  const broken = observed.map((row) => ({ ...row, observed: { header: 'changed', closed: true } }));
+  const failures = checkObservations(document, 'ts', broken);
+  for (const entry of document.cases) {
+    assert.ok(failures.some((line) => line.startsWith(`${entry.id}: independent prediction failed`)), `${entry.id} prediction not reported`);
+    assert.ok(failures.some((line) => line.startsWith(`${entry.id}: native MCP frame header observation changed`)), `${entry.id} change not reported`);
+  }
 });
