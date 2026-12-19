@@ -11071,6 +11071,312 @@
         }
       },
       "description": "A row as a harness stores it, its `type` beside its payload, harness metadata (such as `harness_ended_by_start`) included. Open on purpose: a reader must read only the keys it knows, so a row may carry any other."
+    },
+    "mcpParamHeaderOutcome": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "header": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 4096
+            }
+          },
+          "required": [
+            "header"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "refused": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            }
+          },
+          "required": [
+            "refused"
+          ]
+        }
+      ]
+    },
+    "mcpParamHeaderDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "suite": {
+          "const": "mcp-param-header"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "corpus_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "generated_by": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "cases": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^mph-[0-9]{4}$"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "since": {
+                "type": "string"
+              },
+              "notes": {
+                "type": "string",
+                "minLength": 1
+              },
+              "given": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "const": "mirror"
+                  },
+                  "type": {
+                    "enum": [
+                      "string",
+                      "integer",
+                      "boolean"
+                    ]
+                  },
+                  "value_json": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  }
+                },
+                "required": [
+                  "kind",
+                  "type",
+                  "value_json"
+                ]
+              },
+              "prediction": {
+                "$ref": "#/$defs/mcpParamHeaderOutcome"
+              },
+              "prediction_by_language": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "php": {
+                    "$ref": "#/$defs/mcpParamHeaderOutcome"
+                  },
+                  "ts": {
+                    "$ref": "#/$defs/mcpParamHeaderOutcome"
+                  },
+                  "py": {
+                    "$ref": "#/$defs/mcpParamHeaderOutcome"
+                  }
+                },
+                "required": [
+                  "php",
+                  "ts",
+                  "py"
+                ]
+              },
+              "divergence": {
+                "type": "string",
+                "minLength": 1
+              },
+              "result": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "php": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "header": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 4096
+                          }
+                        },
+                        "required": [
+                          "header"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "refused": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_]*$"
+                          }
+                        },
+                        "required": [
+                          "refused"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "unexpected": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "unexpected"
+                        ]
+                      }
+                    ]
+                  },
+                  "ts": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "header": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 4096
+                          }
+                        },
+                        "required": [
+                          "header"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "refused": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_]*$"
+                          }
+                        },
+                        "required": [
+                          "refused"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "unexpected": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "unexpected"
+                        ]
+                      }
+                    ]
+                  },
+                  "py": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "header": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 4096
+                          }
+                        },
+                        "required": [
+                          "header"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "refused": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_]*$"
+                          }
+                        },
+                        "required": [
+                          "refused"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "unexpected": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "unexpected"
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "php",
+                  "ts",
+                  "py"
+                ]
+              },
+              "agrees": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "since",
+              "notes",
+              "given",
+              "result",
+              "agrees"
+            ]
+          }
+        }
+      },
+      "required": [
+        "suite",
+        "schema_version",
+        "corpus_version",
+        "cases"
+      ]
     }
   },
   "oneOf": [
@@ -11166,6 +11472,9 @@
     },
     {
       "$ref": "#/$defs/harnessApprovalPairingDocument"
+    },
+    {
+      "$ref": "#/$defs/mcpParamHeaderDocument"
     }
   ]
 }

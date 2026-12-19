@@ -1,0 +1,1155 @@
+{
+  "suite": "mcp-param-header",
+  "schema_version": 1,
+  "corpus_version": "0.1.52",
+  "generated_by": "tools/mcp-param-header/import-vectors.mjs from vectors sha256 e939388ef4df3989426293303664bdc0c9205b2beeb4eeb28c0c1aa57e8f6bd8",
+  "scope": "The Mcp-Param-V header MirroredParameters builds for one call, from a tool whose one property v carries x-mcp-header, for each argument value.",
+  "cases": [
+    {
+      "id": "mph-0001",
+      "title": "string given \"eu-west\"",
+      "since": "0.1.52",
+      "notes": "A plain printable value is placed in the header as written.",
+      "given": {
+        "kind": "mirror",
+        "type": "string",
+        "value_json": "\"eu-west\""
+      },
+      "prediction": {
+        "header": "eu-west"
+      },
+      "result": {
+        "php": {
+          "header": "eu-west"
+        },
+        "ts": {
+          "header": "eu-west"
+        },
+        "py": {
+          "header": "eu-west"
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0002",
+      "title": "string given \"\"",
+      "since": "0.1.52",
+      "notes": "A plain printable value is placed in the header as written.",
+      "given": {
+        "kind": "mirror",
+        "type": "string",
+        "value_json": "\"\""
+      },
+      "prediction": {
+        "header": ""
+      },
+      "result": {
+        "php": {
+          "header": ""
+        },
+        "ts": {
+          "header": ""
+        },
+        "py": {
+          "header": ""
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0003",
+      "title": "string given \" lead\"",
+      "since": "0.1.52",
+      "notes": "Hostile: a model-chosen value with a line break, a control or non-ASCII character, edge whitespace or the encoded-form prefix travels encoded, so it cannot add a header line or pass for an encoded value.",
+      "given": {
+        "kind": "mirror",
+        "type": "string",
+        "value_json": "\" lead\""
+      },
+      "prediction": {
+        "header": "=?base64?IGxlYWQ=?="
+      },
+      "result": {
+        "php": {
+          "header": "=?base64?IGxlYWQ=?="
+        },
+        "ts": {
+          "header": "=?base64?IGxlYWQ=?="
+        },
+        "py": {
+          "header": "=?base64?IGxlYWQ=?="
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0004",
+      "title": "string given \"trail \"",
+      "since": "0.1.52",
+      "notes": "Hostile: a model-chosen value with a line break, a control or non-ASCII character, edge whitespace or the encoded-form prefix travels encoded, so it cannot add a header line or pass for an encoded value.",
+      "given": {
+        "kind": "mirror",
+        "type": "string",
+        "value_json": "\"trail \""
+      },
+      "prediction": {
+        "header": "=?base64?dHJhaWwg?="
+      },
+      "result": {
+        "php": {
+          "header": "=?base64?dHJhaWwg?="
+        },
+        "ts": {
+          "header": "=?base64?dHJhaWwg?="
+        },
+        "py": {
+          "header": "=?base64?dHJhaWwg?="
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0005",
+      "title": "string given \"a\\r\\nX-Other: 1\"",
+      "since": "0.1.52",
+      "notes": "Hostile: a model-chosen value with a line break, a control or non-ASCII character, edge whitespace or the encoded-form prefix travels encoded, so it cannot add a header line or pass for an encoded value.",
+      "given": {
+        "kind": "mirror",
+        "type": "string",
+        "value_json": "\"a\\r\\nX-Other: 1\""
+      },
+      "prediction": {
+        "header": "=?base64?YQ0KWC1PdGhlcjogMQ==?="
+      },
+      "result": {
+        "php": {
+          "header": "=?base64?YQ0KWC1PdGhlcjogMQ==?="
+        },
+        "ts": {
+          "header": "=?base64?YQ0KWC1PdGhlcjogMQ==?="
+        },
+        "py": {
+          "header": "=?base64?YQ0KWC1PdGhlcjogMQ==?="
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0006",
+      "title": "string given \"=?base64?YQ==?=\"",
+      "since": "0.1.52",
+      "notes": "Hostile: a model-chosen value with a line break, a control or non-ASCII character, edge whitespace or the encoded-form prefix travels encoded, so it cannot add a header line or pass for an encoded value.",
+      "given": {
+        "kind": "mirror",
+        "type": "string",
+        "value_json": "\"=?base64?YQ==?=\""
+      },
+      "prediction": {
+        "header": "=?base64?PT9iYXNlNjQ/WVE9PT89?="
+      },
+      "result": {
+        "php": {
+          "header": "=?base64?PT9iYXNlNjQ/WVE9PT89?="
+        },
+        "ts": {
+          "header": "=?base64?PT9iYXNlNjQ/WVE9PT89?="
+        },
+        "py": {
+          "header": "=?base64?PT9iYXNlNjQ/WVE9PT89?="
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0007",
+      "title": "string given \"caf\\u00e9\"",
+      "since": "0.1.52",
+      "notes": "Hostile: a model-chosen value with a line break, a control or non-ASCII character, edge whitespace or the encoded-form prefix travels encoded, so it cannot add a header line or pass for an encoded value.",
+      "given": {
+        "kind": "mirror",
+        "type": "string",
+        "value_json": "\"caf\\u00e9\""
+      },
+      "prediction": {
+        "header": "=?base64?Y2Fmw6k=?="
+      },
+      "result": {
+        "php": {
+          "header": "=?base64?Y2Fmw6k=?="
+        },
+        "ts": {
+          "header": "=?base64?Y2Fmw6k=?="
+        },
+        "py": {
+          "header": "=?base64?Y2Fmw6k=?="
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0008",
+      "title": "string given \"a\\u2028b\"",
+      "since": "0.1.52",
+      "notes": "Hostile: a model-chosen value with a line break, a control or non-ASCII character, edge whitespace or the encoded-form prefix travels encoded, so it cannot add a header line or pass for an encoded value.",
+      "given": {
+        "kind": "mirror",
+        "type": "string",
+        "value_json": "\"a\\u2028b\""
+      },
+      "prediction": {
+        "header": "=?base64?YeKAqGI=?="
+      },
+      "result": {
+        "php": {
+          "header": "=?base64?YeKAqGI=?="
+        },
+        "ts": {
+          "header": "=?base64?YeKAqGI=?="
+        },
+        "py": {
+          "header": "=?base64?YeKAqGI=?="
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0009",
+      "title": "string given \"tab\\there\"",
+      "since": "0.1.52",
+      "notes": "Hostile: a model-chosen value with a line break, a control or non-ASCII character, edge whitespace or the encoded-form prefix travels encoded, so it cannot add a header line or pass for an encoded value.",
+      "given": {
+        "kind": "mirror",
+        "type": "string",
+        "value_json": "\"tab\\there\""
+      },
+      "prediction": {
+        "header": "=?base64?dGFiCWhlcmU=?="
+      },
+      "result": {
+        "php": {
+          "header": "=?base64?dGFiCWhlcmU=?="
+        },
+        "ts": {
+          "header": "=?base64?dGFiCWhlcmU=?="
+        },
+        "py": {
+          "header": "=?base64?dGFiCWhlcmU=?="
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0010",
+      "title": "string given \"~!@#$%^&*()_+{}|:<>?\"",
+      "since": "0.1.52",
+      "notes": "A plain printable value is placed in the header as written.",
+      "given": {
+        "kind": "mirror",
+        "type": "string",
+        "value_json": "\"~!@#$%^&*()_+{}|:<>?\""
+      },
+      "prediction": {
+        "header": "~!@#$%^&*()_+{}|:<>?"
+      },
+      "result": {
+        "php": {
+          "header": "~!@#$%^&*()_+{}|:<>?"
+        },
+        "ts": {
+          "header": "~!@#$%^&*()_+{}|:<>?"
+        },
+        "py": {
+          "header": "~!@#$%^&*()_+{}|:<>?"
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0011",
+      "title": "string given \"a\\u202eb\"",
+      "since": "0.1.52",
+      "notes": "Hostile: a model-chosen value with a line break, a control or non-ASCII character, edge whitespace or the encoded-form prefix travels encoded, so it cannot add a header line or pass for an encoded value.",
+      "given": {
+        "kind": "mirror",
+        "type": "string",
+        "value_json": "\"a\\u202eb\""
+      },
+      "prediction": {
+        "header": "=?base64?YeKArmI=?="
+      },
+      "result": {
+        "php": {
+          "header": "=?base64?YeKArmI=?="
+        },
+        "ts": {
+          "header": "=?base64?YeKArmI=?="
+        },
+        "py": {
+          "header": "=?base64?YeKArmI=?="
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0012",
+      "title": "string given \"nul\\u0000x\"",
+      "since": "0.1.52",
+      "notes": "Hostile: a model-chosen value with a line break, a control or non-ASCII character, edge whitespace or the encoded-form prefix travels encoded, so it cannot add a header line or pass for an encoded value.",
+      "given": {
+        "kind": "mirror",
+        "type": "string",
+        "value_json": "\"nul\\u0000x\""
+      },
+      "prediction": {
+        "header": "=?base64?bnVsAHg=?="
+      },
+      "result": {
+        "php": {
+          "header": "=?base64?bnVsAHg=?="
+        },
+        "ts": {
+          "header": "=?base64?bnVsAHg=?="
+        },
+        "py": {
+          "header": "=?base64?bnVsAHg=?="
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0013",
+      "title": "integer given 42",
+      "since": "0.1.52",
+      "notes": "A plain printable value is placed in the header as written.",
+      "given": {
+        "kind": "mirror",
+        "type": "integer",
+        "value_json": "42"
+      },
+      "prediction": {
+        "header": "42"
+      },
+      "result": {
+        "php": {
+          "header": "42"
+        },
+        "ts": {
+          "header": "42"
+        },
+        "py": {
+          "header": "42"
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0014",
+      "title": "integer given -7",
+      "since": "0.1.52",
+      "notes": "A plain printable value is placed in the header as written.",
+      "given": {
+        "kind": "mirror",
+        "type": "integer",
+        "value_json": "-7"
+      },
+      "prediction": {
+        "header": "-7"
+      },
+      "result": {
+        "php": {
+          "header": "-7"
+        },
+        "ts": {
+          "header": "-7"
+        },
+        "py": {
+          "header": "-7"
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0015",
+      "title": "integer given 0",
+      "since": "0.1.52",
+      "notes": "A plain printable value is placed in the header as written.",
+      "given": {
+        "kind": "mirror",
+        "type": "integer",
+        "value_json": "0"
+      },
+      "prediction": {
+        "header": "0"
+      },
+      "result": {
+        "php": {
+          "header": "0"
+        },
+        "ts": {
+          "header": "0"
+        },
+        "py": {
+          "header": "0"
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0016",
+      "title": "integer given 3.5",
+      "since": "0.1.52",
+      "notes": "Hostile: a value that is not an integer where the schema declares one is refused, not turned into a header.",
+      "given": {
+        "kind": "mirror",
+        "type": "integer",
+        "value_json": "3.5"
+      },
+      "prediction": {
+        "refused": "mirrored_parameter_refused"
+      },
+      "result": {
+        "php": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "refused": "mirrored_parameter_refused"
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0017",
+      "title": "integer given \"42\"",
+      "since": "0.1.52",
+      "notes": "Hostile: a value that is not an integer where the schema declares one is refused, not turned into a header.",
+      "given": {
+        "kind": "mirror",
+        "type": "integer",
+        "value_json": "\"42\""
+      },
+      "prediction": {
+        "refused": "mirrored_parameter_refused"
+      },
+      "result": {
+        "php": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "refused": "mirrored_parameter_refused"
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0018",
+      "title": "integer given true",
+      "since": "0.1.52",
+      "notes": "Hostile: a value that is not an integer where the schema declares one is refused, not turned into a header.",
+      "given": {
+        "kind": "mirror",
+        "type": "integer",
+        "value_json": "true"
+      },
+      "prediction": {
+        "refused": "mirrored_parameter_refused"
+      },
+      "result": {
+        "php": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "refused": "mirrored_parameter_refused"
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0019",
+      "title": "integer given 3.0",
+      "since": "0.1.52",
+      "notes": "A plain printable value is placed in the header as written.",
+      "given": {
+        "kind": "mirror",
+        "type": "integer",
+        "value_json": "3.0"
+      },
+      "prediction": {
+        "header": "3"
+      },
+      "result": {
+        "php": {
+          "header": "3"
+        },
+        "ts": {
+          "header": "3"
+        },
+        "py": {
+          "header": "3"
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0020",
+      "title": "integer given -0.0",
+      "since": "0.1.52",
+      "notes": "A plain printable value is placed in the header as written.",
+      "given": {
+        "kind": "mirror",
+        "type": "integer",
+        "value_json": "-0.0"
+      },
+      "prediction": {
+        "header": "0"
+      },
+      "result": {
+        "php": {
+          "header": "0"
+        },
+        "ts": {
+          "header": "0"
+        },
+        "py": {
+          "header": "0"
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0021",
+      "title": "integer given -42.0",
+      "since": "0.1.52",
+      "notes": "A plain printable value is placed in the header as written.",
+      "given": {
+        "kind": "mirror",
+        "type": "integer",
+        "value_json": "-42.0"
+      },
+      "prediction": {
+        "header": "-42"
+      },
+      "result": {
+        "php": {
+          "header": "-42"
+        },
+        "ts": {
+          "header": "-42"
+        },
+        "py": {
+          "header": "-42"
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0022",
+      "title": "integer given 9007199254740991",
+      "since": "0.1.52",
+      "notes": "A plain printable value is placed in the header as written.",
+      "given": {
+        "kind": "mirror",
+        "type": "integer",
+        "value_json": "9007199254740991"
+      },
+      "prediction": {
+        "header": "9007199254740991"
+      },
+      "result": {
+        "php": {
+          "header": "9007199254740991"
+        },
+        "ts": {
+          "header": "9007199254740991"
+        },
+        "py": {
+          "header": "9007199254740991"
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0023",
+      "title": "integer given -9007199254740991",
+      "since": "0.1.52",
+      "notes": "A plain printable value is placed in the header as written.",
+      "given": {
+        "kind": "mirror",
+        "type": "integer",
+        "value_json": "-9007199254740991"
+      },
+      "prediction": {
+        "header": "-9007199254740991"
+      },
+      "result": {
+        "php": {
+          "header": "-9007199254740991"
+        },
+        "ts": {
+          "header": "-9007199254740991"
+        },
+        "py": {
+          "header": "-9007199254740991"
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0024",
+      "title": "integer given 9007199254740991.0",
+      "since": "0.1.52",
+      "notes": "A plain printable value is placed in the header as written.",
+      "given": {
+        "kind": "mirror",
+        "type": "integer",
+        "value_json": "9007199254740991.0"
+      },
+      "prediction": {
+        "header": "9007199254740991"
+      },
+      "result": {
+        "php": {
+          "header": "9007199254740991"
+        },
+        "ts": {
+          "header": "9007199254740991"
+        },
+        "py": {
+          "header": "9007199254740991"
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0025",
+      "title": "integer given -9007199254740991.0",
+      "since": "0.1.52",
+      "notes": "A plain printable value is placed in the header as written.",
+      "given": {
+        "kind": "mirror",
+        "type": "integer",
+        "value_json": "-9007199254740991.0"
+      },
+      "prediction": {
+        "header": "-9007199254740991"
+      },
+      "result": {
+        "php": {
+          "header": "-9007199254740991"
+        },
+        "ts": {
+          "header": "-9007199254740991"
+        },
+        "py": {
+          "header": "-9007199254740991"
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0026",
+      "title": "integer given 9007199254740992.0",
+      "since": "0.1.52",
+      "notes": "Boundary: an integer at or beyond 2^53. Each language either sends the number its JSON decoder produced, here the number as written, or refuses one beyond its own exact-integer limit.",
+      "given": {
+        "kind": "mirror",
+        "type": "integer",
+        "value_json": "9007199254740992.0"
+      },
+      "prediction_by_language": {
+        "php": {
+          "header": "9007199254740992"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "header": "9007199254740992"
+        }
+      },
+      "divergence": "prism-mcp-ts receives parsed values only, where 2^53 and 2^53+1 are the same number, so it refuses every integer beyond 2^53-1 rather than send a changed value.",
+      "result": {
+        "php": {
+          "header": "9007199254740992"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "header": "9007199254740992"
+        }
+      },
+      "agrees": false
+    },
+    {
+      "id": "mph-0027",
+      "title": "integer given -9007199254740992.0",
+      "since": "0.1.52",
+      "notes": "Boundary: an integer at or beyond 2^53. Each language either sends the number its JSON decoder produced, here the number as written, or refuses one beyond its own exact-integer limit.",
+      "given": {
+        "kind": "mirror",
+        "type": "integer",
+        "value_json": "-9007199254740992.0"
+      },
+      "prediction_by_language": {
+        "php": {
+          "header": "-9007199254740992"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "header": "-9007199254740992"
+        }
+      },
+      "divergence": "prism-mcp-ts receives parsed values only, where 2^53 and 2^53+1 are the same number, so it refuses every integer beyond 2^53-1 rather than send a changed value.",
+      "result": {
+        "php": {
+          "header": "-9007199254740992"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "header": "-9007199254740992"
+        }
+      },
+      "agrees": false
+    },
+    {
+      "id": "mph-0028",
+      "title": "integer given 1.8014398509481984e+16",
+      "since": "0.1.52",
+      "notes": "Hostile: a value that is not an integer where the schema declares one is refused, not turned into a header.",
+      "given": {
+        "kind": "mirror",
+        "type": "integer",
+        "value_json": "1.8014398509481984e+16"
+      },
+      "prediction": {
+        "refused": "mirrored_parameter_refused"
+      },
+      "result": {
+        "php": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "refused": "mirrored_parameter_refused"
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0029",
+      "title": "integer given 1.5e+300",
+      "since": "0.1.52",
+      "notes": "Hostile: a value that is not an integer where the schema declares one is refused, not turned into a header.",
+      "given": {
+        "kind": "mirror",
+        "type": "integer",
+        "value_json": "1.5e+300"
+      },
+      "prediction": {
+        "refused": "mirrored_parameter_refused"
+      },
+      "result": {
+        "php": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "refused": "mirrored_parameter_refused"
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0030",
+      "title": "boolean given true",
+      "since": "0.1.52",
+      "notes": "A plain printable value is placed in the header as written.",
+      "given": {
+        "kind": "mirror",
+        "type": "boolean",
+        "value_json": "true"
+      },
+      "prediction": {
+        "header": "true"
+      },
+      "result": {
+        "php": {
+          "header": "true"
+        },
+        "ts": {
+          "header": "true"
+        },
+        "py": {
+          "header": "true"
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0031",
+      "title": "boolean given false",
+      "since": "0.1.52",
+      "notes": "A plain printable value is placed in the header as written.",
+      "given": {
+        "kind": "mirror",
+        "type": "boolean",
+        "value_json": "false"
+      },
+      "prediction": {
+        "header": "false"
+      },
+      "result": {
+        "php": {
+          "header": "false"
+        },
+        "ts": {
+          "header": "false"
+        },
+        "py": {
+          "header": "false"
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0032",
+      "title": "boolean given \"true\"",
+      "since": "0.1.52",
+      "notes": "Hostile: a value that is not a boolean where the schema declares one is refused, not turned into a header.",
+      "given": {
+        "kind": "mirror",
+        "type": "boolean",
+        "value_json": "\"true\""
+      },
+      "prediction": {
+        "refused": "mirrored_parameter_refused"
+      },
+      "result": {
+        "php": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "refused": "mirrored_parameter_refused"
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0033",
+      "title": "boolean given 1",
+      "since": "0.1.52",
+      "notes": "Hostile: a value that is not a boolean where the schema declares one is refused, not turned into a header.",
+      "given": {
+        "kind": "mirror",
+        "type": "boolean",
+        "value_json": "1"
+      },
+      "prediction": {
+        "refused": "mirrored_parameter_refused"
+      },
+      "result": {
+        "php": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "refused": "mirrored_parameter_refused"
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0034",
+      "title": "string given 42",
+      "since": "0.1.52",
+      "notes": "Hostile: a value that is not a string where the schema declares one is refused, not turned into a header.",
+      "given": {
+        "kind": "mirror",
+        "type": "string",
+        "value_json": "42"
+      },
+      "prediction": {
+        "refused": "mirrored_parameter_refused"
+      },
+      "result": {
+        "php": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "refused": "mirrored_parameter_refused"
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0035",
+      "title": "string given true",
+      "since": "0.1.52",
+      "notes": "Hostile: a value that is not a string where the schema declares one is refused, not turned into a header.",
+      "given": {
+        "kind": "mirror",
+        "type": "string",
+        "value_json": "true"
+      },
+      "prediction": {
+        "refused": "mirrored_parameter_refused"
+      },
+      "result": {
+        "php": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "refused": "mirrored_parameter_refused"
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0036",
+      "title": "string given null",
+      "since": "0.1.52",
+      "notes": "A value the declared type cannot carry, or an absent one, adds no header at all.",
+      "given": {
+        "kind": "mirror",
+        "type": "string",
+        "value_json": "null"
+      },
+      "prediction": {
+        "header": null
+      },
+      "result": {
+        "php": {
+          "header": null
+        },
+        "ts": {
+          "header": null
+        },
+        "py": {
+          "header": null
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0037",
+      "title": "string given [\"a\"]",
+      "since": "0.1.52",
+      "notes": "A value the declared type cannot carry, or an absent one, adds no header at all.",
+      "given": {
+        "kind": "mirror",
+        "type": "string",
+        "value_json": "[\"a\"]"
+      },
+      "prediction": {
+        "header": null
+      },
+      "result": {
+        "php": {
+          "header": null
+        },
+        "ts": {
+          "header": null
+        },
+        "py": {
+          "header": null
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0038",
+      "title": "string given {\"k\":\"v\"}",
+      "since": "0.1.52",
+      "notes": "A value the declared type cannot carry, or an absent one, adds no header at all.",
+      "given": {
+        "kind": "mirror",
+        "type": "string",
+        "value_json": "{\"k\":\"v\"}"
+      },
+      "prediction": {
+        "header": null
+      },
+      "result": {
+        "php": {
+          "header": null
+        },
+        "ts": {
+          "header": null
+        },
+        "py": {
+          "header": null
+        }
+      },
+      "agrees": true
+    },
+    {
+      "id": "mph-0039",
+      "title": "integer given 9007199254740993",
+      "since": "0.1.52",
+      "notes": "Boundary: an integer at or beyond 2^53. Each language either sends the number its JSON decoder produced, here the number as written, or refuses one beyond its own exact-integer limit.",
+      "given": {
+        "kind": "mirror",
+        "type": "integer",
+        "value_json": "9007199254740993"
+      },
+      "prediction_by_language": {
+        "php": {
+          "header": "9007199254740993"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "header": "9007199254740993"
+        }
+      },
+      "divergence": "Beyond 2^53 the outcome differs by language by design. prism-mcp-ts receives parsed values only, where 2^53 and 2^53+1 are the same number, so it refuses every integer beyond 2^53-1 rather than send a changed value.",
+      "result": {
+        "php": {
+          "header": "9007199254740993"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "header": "9007199254740993"
+        }
+      },
+      "agrees": false
+    },
+    {
+      "id": "mph-0040",
+      "title": "integer given 9223372036854775808",
+      "since": "0.1.52",
+      "notes": "Boundary: an integer at or beyond 2^53. Each language either sends the number its JSON decoder produced, here the number as written, or refuses one beyond its own exact-integer limit.",
+      "given": {
+        "kind": "mirror",
+        "type": "integer",
+        "value_json": "9223372036854775808"
+      },
+      "prediction_by_language": {
+        "php": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "header": "9223372036854775808"
+        }
+      },
+      "divergence": "Beyond 2^53 the outcome differs by language by design. 2^63 decodes to a float in prism-mcp and a double in prism-mcp-ts, both refused; prism-mcp-py keeps the integer exactly.",
+      "result": {
+        "php": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "header": "9223372036854775808"
+        }
+      },
+      "agrees": false
+    },
+    {
+      "id": "mph-0041",
+      "title": "integer given 9007199254740993.0",
+      "since": "0.1.52",
+      "notes": "Hostile: a number literal the JSON decoder rounds before the client sees it, so no language sends it as written: a language sends the decoded number or refuses it as beyond its own exact-integer limit.",
+      "given": {
+        "kind": "mirror",
+        "type": "integer",
+        "value_json": "9007199254740993.0"
+      },
+      "prediction_by_language": {
+        "php": {
+          "header": "9007199254740992"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "header": "9007199254740992"
+        }
+      },
+      "divergence": "A float literal beyond 2^53 is rounded by every JSON decoder before the client sees it, here to 2^53. prism-mcp and prism-mcp-py send the integer the decoder produced, the same number the request body carries; prism-mcp-ts refuses because 2^53 is not a safe integer.",
+      "result": {
+        "php": {
+          "header": "9007199254740992"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "header": "9007199254740992"
+        }
+      },
+      "agrees": false
+    },
+    {
+      "id": "mph-0042",
+      "title": "integer given -9007199254740993.0",
+      "since": "0.1.52",
+      "notes": "Hostile: a number literal the JSON decoder rounds before the client sees it, so no language sends it as written: a language sends the decoded number or refuses it as beyond its own exact-integer limit.",
+      "given": {
+        "kind": "mirror",
+        "type": "integer",
+        "value_json": "-9007199254740993.0"
+      },
+      "prediction_by_language": {
+        "php": {
+          "header": "-9007199254740992"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "header": "-9007199254740992"
+        }
+      },
+      "divergence": "A float literal beyond 2^53 is rounded by every JSON decoder before the client sees it, here to -2^53. prism-mcp and prism-mcp-py send the integer the decoder produced, the same number the request body carries; prism-mcp-ts refuses because -2^53 is not a safe integer.",
+      "result": {
+        "php": {
+          "header": "-9007199254740992"
+        },
+        "ts": {
+          "refused": "mirrored_parameter_refused"
+        },
+        "py": {
+          "header": "-9007199254740992"
+        }
+      },
+      "agrees": false
+    }
+  ]
+}

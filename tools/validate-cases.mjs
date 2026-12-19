@@ -7,6 +7,7 @@ import { compile } from '@particle-academy/fancy-schema';
 import { failureUsageCaseFailures } from './streaming/failure-usage.mjs';
 import { providerConfigurationFailures } from './provider-configuration/contract.mjs';
 import { mcpBehaviorFailures } from './mcp-behavior/contract.mjs';
+import { mcpParamHeaderFailures } from './mcp-param-header/contract.mjs';
 import { satellitePolicyFailures } from './satellite-policy/contract.mjs';
 import { credentialScopeFailures } from './credential-scope/contract.mjs';
 import { perCallUrlGuardFailures } from './per-call-url-guard/contract.mjs';
@@ -28,6 +29,7 @@ export function validateCases(root = repository) {
       const semantic = suite === 'stream-failure-usage' ? failureUsageCaseFailures(document)
         : suite === 'provider-configuration' ? providerConfigurationFailures(document)
           : suite === 'mcp-behavior' ? mcpBehaviorFailures(document)
+          : suite === 'mcp-param-header' ? mcpParamHeaderFailures(document)
             : suite === 'satellite-policy' ? satellitePolicyFailures(document)
               : suite === 'credential-scope' ? credentialScopeFailures(document)
                 : suite === 'per-call-url-guard' ? perCallUrlGuardFailures(document)
