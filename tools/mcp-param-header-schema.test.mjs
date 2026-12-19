@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { compile } from '@particle-academy/fancy-schema';
 import { expectedFor, mcpParamHeaderFailures, observeOutcome } from './mcp-param-header/contract.mjs';
 import { gates } from './gate-contracts.mjs';
@@ -121,4 +122,19 @@ test('the corpus is the import of the committed vectors, row for row', () => {
   const imported = buildDocument(readFileSync(new URL('./mcp-param-header/vectors.json', import.meta.url)), sha256, corpus.corpus_version);
   const withoutColumns = (document) => ({ ...document, cases: document.cases.map(({ result, agrees, ...row }) => row) });
   assert.deepEqual(withoutColumns(corpus), withoutColumns(imported));
+});
+
+// A per-language note is a claim about every language, so the importer must
+// refuse to write one its outcomes do not support rather than pick the nearest.
+const perLanguageRow = (outcomes) => {
+  const bytes = Buffer.from(JSON.stringify({ rows: [{ type: 'integer', value: 9007199254740993, note: 'differs by language', outcomes }] }));
+  return () => buildDocument(bytes, createHash('sha256').update(bytes).digest('hex'), '0.0.0').cases[0].notes;
+};
+test('the importer refuses a per-language note its outcomes do not support', () => {
+  // One language sends the number as written, so "no language sends it as written" would be false.
+  assert.throws(perLanguageRow({ php: { header: '9007199254740993' }, ts: { refused: 'mirrored_parameter_refused' }, py: { header: '9007199254740992' } }), /note/);
+  // One language sends no header without refusing, so "refuses" would be false.
+  assert.throws(perLanguageRow({ php: { header: '9007199254740993' }, ts: { header: null }, py: { header: '9007199254740993' } }), /note/);
+  assert.match(perLanguageRow({ php: { header: '9007199254740993' }, ts: { refused: 'mirrored_parameter_refused' }, py: { header: '9007199254740993' } })(), /^Boundary: /);
+  assert.match(perLanguageRow({ php: { header: '9007199254740992' }, ts: { refused: 'mirrored_parameter_refused' }, py: { header: '9007199254740992' } })(), /^Hostile: /);
 });
