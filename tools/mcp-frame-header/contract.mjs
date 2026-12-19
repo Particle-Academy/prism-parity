@@ -68,3 +68,15 @@ export function observeFrame(text) {
     && frame.split('</untrusted-tool-output').length === 2;
   return { header: `${header.slice(0, -`id="${nonce}">`.length)}id="NONCE">`, closed };
 }
+
+// Every row a native run differs on, so one run names all of them: against the
+// independent prediction first, then against the recorded column.
+export function checkObservations(document, language, rows) {
+  const failures = [];
+  for (const [index, row] of rows.entries()) {
+    const entry = document.cases[index];
+    if (!isDeepStrictEqual(row.observed, entry.prediction)) failures.push(`${row.id}: independent prediction failed: ${JSON.stringify(row.observed)}`);
+    if (!isDeepStrictEqual(row.observed, entry.result[language])) failures.push(`${row.id}: native MCP frame header observation changed: ${JSON.stringify(row.observed)}`);
+  }
+  return failures;
+}

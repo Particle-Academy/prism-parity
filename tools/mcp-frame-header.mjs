@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { isDeepStrictEqual } from 'node:util';
 import { compile } from '@particle-academy/fancy-schema';
-import { mcpFrameHeaderFailures, observeFrame } from './mcp-frame-header/contract.mjs';
+import { checkObservations, mcpFrameHeaderFailures, observeFrame } from './mcp-frame-header/contract.mjs';
 import { observe } from './mcp-frame-header/ts.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -50,9 +50,11 @@ if (action === '--record') {
   writeFileSync(casesPath, JSON.stringify(document, null, 2).replace(/[\u007f-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`) + '\n');
   console.log(`mcp-frame-header ${language}: ${rows.length} recorded.`);
 } else {
-  for (const [index, row] of rows.entries()) {
-    assert.deepEqual(row.observed, document.cases[index].prediction, `${row.id}: independent prediction failed`);
-    assert.deepEqual(row.observed, document.cases[index].result[language], `${row.id}: native MCP frame header observation changed`);
+  const failures = checkObservations(document, language, rows);
+  if (failures.length > 0) {
+    for (const failure of failures) console.error(failure);
+    console.error(`mcp-frame-header ${language}: ${new Set(failures.map((line) => line.split(':')[0])).size} of ${rows.length} rows differ.`);
+    process.exit(1);
   }
   console.log(`mcp-frame-header ${language}: ${rows.length} executed; 0 changed; independent predictions and check passed.`);
 }
