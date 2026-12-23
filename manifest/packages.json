@@ -310,7 +310,7 @@
       "kind": "runtime",
       "status": "published",
       "published": true,
-      "version": "0.50.0",
+      "version": "0.50.1",
       "catalog": "public"
     },
     "prism-acp-py": {
