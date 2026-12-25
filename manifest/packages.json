@@ -310,7 +310,7 @@
       "kind": "runtime",
       "status": "published",
       "published": true,
-      "version": "0.50.1",
+      "version": "0.51.0",
       "catalog": "public"
     },
     "prism-acp-py": {
@@ -588,7 +588,7 @@
       "kind": "runtime",
       "status": "published",
       "published": true,
-      "version": "0.6.0",
+      "version": "0.6.1",
       "catalog": "public"
     },
     "prism-human-plus-py": {
@@ -597,7 +597,7 @@
       "registry": "pypi",
       "name": "prism-ai-human-plus",
       "repository": "https://github.com/Particle-Academy/prism-human-plus-py",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "published": true,
       "family": "human-plus",
       "surface": {
@@ -641,7 +641,7 @@
       "registry": "npm",
       "name": "@particle-academy/prism-human-plus",
       "repository": "https://github.com/Particle-Academy/prism-human-plus-ts",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "published": true,
       "family": "human-plus",
       "surface": {

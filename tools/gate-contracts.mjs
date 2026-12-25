@@ -30,7 +30,11 @@ export const gates = {
   reference: { verdict: /^Reference runner completed: [1-9]\d* executed, \d+ skipped\.$/m },
   crossCheck: { verdict: /^Cross-check passed: [1-9]\d* cases passed in every language .+; \d+ cases have skips and are not counted as verified /m },
   factcheck: { verdict: /^PASS \(\d+ warning\(s\)\)$/m },
-  allowlist: { verdict: /\b[1-9]\d* direct dependencies, all approved\b/m },
+  // The checker prints "all approved" only when it has nothing to report. When
+  // a package is approved through its approved parent it names that instead, so
+  // the second form is a counted header followed by INHERITED lines and nothing
+  // else: a FAIL, WARN or NOTE line, or a header on its own, is not a verdict.
+  allowlist: { verdict: /\b[1-9]\d* direct dependencies, all approved\b|^Third-party allowlist: [1-9]\d* direct dependencies in [^\n]+(?:\n {2}INHERITED [^\n]+)+(?!\s*\S)/m },
   remote: { verdict: /^Remote alignment passed\.$/m },
   pins: { verdict: /^Visited [1-9]\d* repos, [1-9]\d* workflow files; [1-9]\d* reference Particle-Academy\/\.github\.\nExpected pin: Particle-Academy\/\.github@[0-9a-f]{40}\n0 offending workflow file\(s\)\.$/m },
   pinInventory: { verdict: /^Shared-check inventory: [1-9]\d* repos, [1-9]\d* workflows, [1-9]\d* shared check workflows; 0 failures, 0 unchecked\.\nShared-check inventory passed\.$/m },

@@ -9,7 +9,8 @@ family, forged agreement, unknown input or zero-work verdict fails.
 
 Current PHP goldens were regenerated from normal published Human+ 0.6.0 and
 Browser 0.4.1 with zero disagreements against the independent predictions.
-All 232 inputs and expected values remain unchanged. `published-refs.json`
+All 232 inputs and expected values remain unchanged, and the published check now
+installs Human+ 0.6.1, npm 0.5.1 and PyPI 0.3.1 against them. `published-refs.json`
 records the reviewed releases and immutable source revisions for all languages.
 
 Run `node tools/satellite-policy/published.mjs` to create fresh normal Composer,

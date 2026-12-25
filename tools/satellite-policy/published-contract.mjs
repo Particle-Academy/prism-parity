@@ -6,9 +6,9 @@ const releases = new Map([
   ['prism-browser', ['particle-academy/prism-browser', '0.4.1']],
   ['prism-browser-ts', ['@particle-academy/prism-browser', '0.3.0']],
   ['prism-browser-py', ['prism-ai-browser', '0.2.0']],
-  ['prism-human-plus', ['particle-academy/prism-human-plus', '0.6.0']],
-  ['prism-human-plus-ts', ['@particle-academy/prism-human-plus', '0.5.0']],
-  ['prism-human-plus-py', ['prism-ai-human-plus', '0.3.0']],
+  ['prism-human-plus', ['particle-academy/prism-human-plus', '0.6.1']],
+  ['prism-human-plus-ts', ['@particle-academy/prism-human-plus', '0.5.1']],
+  ['prism-human-plus-py', ['prism-ai-human-plus', '0.3.1']],
 ]);
 
 export function validatePublishedRefs(refs) {
