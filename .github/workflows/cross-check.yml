@@ -410,7 +410,7 @@ jobs:
           persist-credentials: false
       # The released Human+ tree has no lock, and without one the check cannot see
       # which packages an approved dependency brings in. This commit holds the
-      # reviewed lock; the gate below compares its composer.json with the release.
+      # reviewed lock; the last step compares its composer.json with the release.
       - uses: actions/checkout@v4
         with:
           repository: Particle-Academy/prism-human-plus
@@ -492,11 +492,13 @@ jobs:
           node prism-parity/tools/run-gate.mjs allowlist -- node .third-party-allowlist/third-party/check.mjs --repo prism-browser
           node prism-parity/tools/run-gate.mjs allowlist -- node .third-party-allowlist/third-party/check.mjs --repo prism-browser-ts
           node prism-parity/tools/run-gate.mjs allowlist -- node .third-party-allowlist/third-party/check.mjs --repo prism-browser-py
-          cmp prism-human-plus/composer.json prism-human-plus-lock/composer.json
-          cmp prism-human-plus/composer.json prism-human-plus-lock/.github/allowlist/composer.json
           node prism-parity/tools/run-gate.mjs allowlist -- node .third-party-allowlist/third-party/check.mjs --repo prism-human-plus-lock/.github/allowlist
           node prism-parity/tools/run-gate.mjs allowlist -- node .third-party-allowlist/third-party/check.mjs --repo prism-human-plus-ts
           node prism-parity/tools/run-gate.mjs allowlist -- node .third-party-allowlist/third-party/check.mjs --repo prism-human-plus-py
+      - name: The reviewed lock must belong to the released composer.json
+        run: |
+          cmp prism-human-plus/composer.json prism-human-plus-lock/composer.json
+          cmp prism-human-plus/composer.json prism-human-plus-lock/.github/allowlist/composer.json
 
   satellite-candidate:
     needs: satellite-guard
