@@ -167,6 +167,19 @@ test('an exit-zero gate without its own verdict fails, as does a crash after pri
   assert.doesNotThrow(() => requireVerdict('guard', { status: 0, stdout: '', stderr: 'Corpus guards passed (3 files scanned).' }, rule));
 });
 
+test('an allowlist pass through an approved parent is a verdict, and nothing beside it is', () => {
+  const header = 'Third-party allowlist: 10 direct dependencies in /work/prism-human-plus\n';
+  const inherited = '  INHERITED guzzlehttp/psr7 via guzzlehttp/guzzle -- root approval: package guzzlehttp/guzzle.\n';
+  const allow = stdout => requireVerdict('allowlist', { status: 0, stdout, stderr: '' }, gates.allowlist);
+  for (const stdout of [header + '  ok -- 10 direct dependencies, all approved\n', header + inherited, header + inherited + inherited, (header + inherited).replace(/\n/g, '\r\n')]) {
+    assert.doesNotThrow(() => allow(stdout));
+  }
+  for (const stdout of ['', header, inherited, header.replace('10', '0') + inherited, header + inherited + '  WARN [stale] x\n', header + '  WARN [stale] x\n' + inherited, header + inherited + '  NOTE [review] x\n', header + inherited + '  FAIL [unapproved] x\n']) {
+    assert.throws(() => allow(stdout), /missing.*verdict/);
+  }
+  assert.throws(() => requireVerdict('allowlist', { status: 1, stdout: header + inherited }, gates.allowlist), /exit/);
+});
+
 test('skip accounting rejects invented agreement and retains language-specific reasons', () => {
   const reports = new Map([
     ['php', [{ suite: 's', results: [{ id: 'control', status: 'pass' }, { id: 'missing', status: 'pass' }] }]],
