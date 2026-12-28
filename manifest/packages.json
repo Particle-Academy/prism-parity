@@ -229,7 +229,7 @@
       "registry": "packagist",
       "name": "particle-academy/prism",
       "repository": "https://github.com/Particle-Academy/prism",
-      "version": "0.156.2",
+      "version": "0.156.3",
       "surface": {
         "capabilities": [
           "text",
@@ -493,7 +493,7 @@
       "registry": "packagist",
       "name": "particle-academy/prism-harness",
       "repository": "https://github.com/Particle-Academy/prism-harness",
-      "version": "0.26.11",
+      "version": "0.26.12",
       "carries": "durable agent sessions - threads, session state, store drivers",
       "family": "harness",
       "kind": "runtime",
@@ -508,7 +508,7 @@
       "registry": "pypi",
       "name": "prism-ai-harness",
       "repository": "https://github.com/Particle-Academy/prism-harness-py",
-      "version": "0.5.4",
+      "version": "0.5.5",
       "published": true,
       "family": "harness",
       "surface": {
@@ -546,7 +546,7 @@
       "registry": "npm",
       "name": "@particle-academy/prism-harness",
       "repository": "https://github.com/Particle-Academy/prism-harness-ts",
-      "version": "0.11.3",
+      "version": "0.11.4",
       "published": true,
       "family": "harness",
       "surface": {
@@ -1021,7 +1021,7 @@
       "registry": "pypi",
       "name": "prism-ai-core",
       "repository": "https://github.com/Particle-Academy/prism-py",
-      "version": "0.12.1",
+      "version": "0.13.0",
       "published": true,
       "surface": {
         "capabilities": [
@@ -1066,7 +1066,7 @@
       "registry": "npm",
       "name": "@particle-academy/prism",
       "repository": "https://github.com/Particle-Academy/prism-ts",
-      "version": "0.13.1",
+      "version": "0.13.2",
       "published": true,
       "surface": {
         "capabilities": [
@@ -1237,7 +1237,7 @@
       "registry": "packagist",
       "name": "particle-academy/prism-harness",
       "repository": "https://github.com/Particle-Academy/prism-harness",
-      "version": "0.26.11",
+      "version": "0.26.12",
       "carries": "durable agent sessions - threads, session state, store drivers",
       "status": "published",
       "published": true,
