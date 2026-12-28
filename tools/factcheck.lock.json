@@ -42,12 +42,12 @@
   },
   "repos": {
     "prism": {
-      "version": "v0.156.2",
+      "version": "v0.156.3",
       "census": {
         "decision": 1,
         "composer-script": 3,
-        "local-link": 186,
-        "php-class": 797,
+        "local-link": 188,
+        "php-class": 802,
         "composer-package": 14,
         "artisan-command": 14,
         "npm-script": 3
