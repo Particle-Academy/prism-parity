@@ -42,7 +42,7 @@
   },
   "repos": {
     "prism": {
-      "version": "v0.156.3",
+      "version": "v0.156.4",
       "census": {
         "decision": 1,
         "composer-script": 3,
