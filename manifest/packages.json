@@ -229,7 +229,7 @@
       "registry": "packagist",
       "name": "particle-academy/prism",
       "repository": "https://github.com/Particle-Academy/prism",
-      "version": "0.156.3",
+      "version": "0.157.0",
       "surface": {
         "capabilities": [
           "text",
@@ -310,7 +310,7 @@
       "kind": "runtime",
       "status": "published",
       "published": true,
-      "version": "0.51.0",
+      "version": "0.53.0",
       "catalog": "public"
     },
     "prism-acp-py": {
@@ -351,7 +351,7 @@
       "kind": "runtime",
       "status": "published",
       "published": true,
-      "version": "0.4.3",
+      "version": "0.5.0",
       "catalog": "public"
     },
     "prism-browser-py": {
@@ -493,7 +493,7 @@
       "registry": "packagist",
       "name": "particle-academy/prism-harness",
       "repository": "https://github.com/Particle-Academy/prism-harness",
-      "version": "0.26.12",
+      "version": "0.26.13",
       "carries": "durable agent sessions - threads, session state, store drivers",
       "family": "harness",
       "kind": "runtime",
@@ -588,7 +588,7 @@
       "kind": "runtime",
       "status": "published",
       "published": true,
-      "version": "0.6.1",
+      "version": "0.7.0",
       "catalog": "public"
     },
     "prism-human-plus-py": {
@@ -684,7 +684,7 @@
       "registry": "packagist",
       "name": "particle-academy/prism-mcp",
       "repository": "https://github.com/Particle-Academy/prism-mcp",
-      "version": "0.3.1",
+      "version": "0.4.0",
       "published": true,
       "carries": "consuming Model Context Protocol servers as Prism tools, across an explicit trust boundary",
       "supersedes": "prism-php/relay",
@@ -1237,7 +1237,7 @@
       "registry": "packagist",
       "name": "particle-academy/prism-harness",
       "repository": "https://github.com/Particle-Academy/prism-harness",
-      "version": "0.26.12",
+      "version": "0.26.13",
       "carries": "durable agent sessions - threads, session state, store drivers",
       "status": "published",
       "published": true,
@@ -1292,7 +1292,7 @@
       "registry": "packagist",
       "name": "particle-academy/prism-mcp",
       "repository": "https://github.com/Particle-Academy/prism-mcp",
-      "version": "0.3.1",
+      "version": "0.4.0",
       "published": true,
       "carries": "consuming Model Context Protocol servers as Prism tools, across an explicit trust boundary",
       "supersedes": "prism-php/relay",
