@@ -7,7 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { compile } from '@particle-academy/fancy-schema';
-import { mcpBehaviorFailures } from './mcp-behavior/contract.mjs';
+import { mcpBehaviorFailures, predicted } from './mcp-behavior/contract.mjs';
 import { observe } from './mcp-behavior/ts.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -32,7 +32,7 @@ else {
 assert.equal(rows.length, document.cases.length, 'Native MCP coverage changed');
 for (const [index, row] of rows.entries()) {
   assert.equal(row.id, document.cases[index].id, 'Native MCP row identity changed');
-  assert.deepEqual(row.observed, document.cases[index].prediction, `${row.id}: independent prediction failed`);
+  assert.deepEqual(predicted(row.observed), document.cases[index].prediction, `${row.id}: independent prediction failed`);
   assert.deepEqual(row.observed, document.cases[index].result[language], `${row.id}: native MCP observation changed`);
 }
 console.log(`mcp-behavior ${language}: ${rows.length} executed; 0 changed; independent predictions and check passed.`);

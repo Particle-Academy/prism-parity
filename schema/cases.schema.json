@@ -7109,7 +7109,7 @@
                         "maximum": 262144
                       },
                       "isError": {
-                        "type": "boolean"
+                        "const": false
                       }
                     },
                     "required": [
@@ -7252,6 +7252,163 @@
                               "status"
                             ]
                           }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "php",
+                      "ts",
+                      "py"
+                    ]
+                  },
+                  "agrees": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "title",
+                  "since",
+                  "notes",
+                  "given",
+                  "prediction",
+                  "result",
+                  "agrees"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^mcb-[0-9]{4}$"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "since": {
+                    "type": "string"
+                  },
+                  "notes": {
+                    "type": "string"
+                  },
+                  "given": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "cap"
+                      },
+                      "unit": {
+                        "enum": [
+                          "a",
+                          "é"
+                        ]
+                      },
+                      "repeat": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 262145
+                      },
+                      "maxBytes": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 262144
+                      },
+                      "isError": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "unit",
+                      "repeat",
+                      "isError"
+                    ]
+                  },
+                  "prediction": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "reportedAs": {
+                        "const": "error"
+                      },
+                      "bytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "reportedAs",
+                      "bytes"
+                    ]
+                  },
+                  "result": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "php": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "status": {
+                            "const": "raised"
+                          },
+                          "error": {
+                            "const": "tool_call_failed"
+                          },
+                          "bytes": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "error",
+                          "bytes"
+                        ]
+                      },
+                      "ts": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "status": {
+                            "const": "returned"
+                          },
+                          "isError": {
+                            "const": true
+                          },
+                          "bytes": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "isError",
+                          "bytes"
+                        ]
+                      },
+                      "py": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "status": {
+                            "const": "returned"
+                          },
+                          "isError": {
+                            "const": true
+                          },
+                          "bytes": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "isError",
+                          "bytes"
                         ]
                       }
                     },

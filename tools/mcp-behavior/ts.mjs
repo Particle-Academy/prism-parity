@@ -25,7 +25,7 @@ export async function observe(document, modulePath) {
         const client = new sdk.Client({ server: 'configured', trust: sdk.TrustPolicy.allowingEveryTool(), guard, transport: async () => ({ content, isError: input.isError ?? false }) });
         try {
           const result = await client.callTool(sdk.ToolDefinition.fromPayload(tool));
-          rows.push({ id: entry.id, observed: input.kind === 'content' ? { text: result.text } : { status: 'returned', bytes: Buffer.byteLength(result.text, 'utf8') } });
+          rows.push({ id: entry.id, observed: input.kind === 'content' ? { text: result.text } : { status: 'returned', ...(input.isError === true ? { isError: result.isError } : {}), bytes: Buffer.byteLength(result.text, 'utf8') } });
         } catch (error) {
           assert(error instanceof sdk.McpError);
           rows.push({ id: entry.id, observed: { status: error.code } });

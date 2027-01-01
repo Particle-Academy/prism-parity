@@ -23,6 +23,7 @@ use Prism\Mcp\Client\Protocol;
 use Prism\Mcp\Client\ServerConfig;
 use Prism\Mcp\Client\ToolResult;
 use Prism\Mcp\Exceptions\McpException;
+use Prism\Mcp\Exceptions\ToolCallFailed;
 use Prism\Mcp\Gates\AllowAll;
 use Prism\Mcp\Support\ToolDefinition;
 use Prism\Mcp\Tools\RemoteTool;
@@ -105,6 +106,14 @@ foreach ($input['cases'] as $entry) {
         try {
             $text = $remote->__invoke();
             $observed = $kind === 'content' ? ['text' => $text] : ['status' => 'returned', 'bytes' => strlen($text)];
+        } catch (ToolCallFailed $error) {
+            // PHP raises where the ports return. Only the server's own text is
+            // measured, so the fixed sentence in front of it is taken off.
+            $sentence = 'The MCP tool reported an error: ';
+            if (! str_starts_with($error->getMessage(), $sentence)) {
+                throw new RuntimeException('The PHP error sentence changed; the error text cannot be measured.');
+            }
+            $observed = ['status' => 'raised', 'error' => $error->code(), 'bytes' => strlen(substr($error->getMessage(), strlen($sentence)))];
         } catch (McpException $error) {
             $observed = ['status' => $error->code()];
         }

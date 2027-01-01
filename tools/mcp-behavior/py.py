@@ -46,7 +46,7 @@ async def observe(document):
                 client = Client("configured", transport, TrustPolicy.allowing_every_tool(), ResultGuard(**options))
                 try:
                     result = await client.call_tool(tool)
-                    observed = {"text": result.text} if kind == "content" else {"status": "returned", "bytes": len(result.text.encode("utf-8"))}
+                    observed = {"text": result.text} if kind == "content" else {"status": "returned", **({"isError": result.is_error} if value.get("isError") is True else {}), "bytes": len(result.text.encode("utf-8"))}
                 except McpError as error:
                     observed = {"status": error.code}
                 rows.append({"id": entry["id"], "observed": observed})
