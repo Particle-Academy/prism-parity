@@ -295,7 +295,7 @@ for (const { key, language, gap } of checked.traceDivergences) {
 }
 for(const {key,language,gap}of checked.knownDifferences){
   console.error(`KNOWN NATIVE DIFFERENCE ${key} [${language}]: ${gap}; excluded from verified agreement`);
-  const registered={'G-214':['stream-failure-usage/fau-0004','stream-failure-usage/fau-0009'],'decode-error-without-usage':['stream-failure-usage/fau-0054','stream-failure-usage/fau-0055']};
+  const registered={'G-214':['stream-failure-usage/fau-0004','stream-failure-usage/fau-0009']};
   if(language!=='php'||!registered[gap]?.includes(key)) failures.push(`${key}: unregistered known native difference`);
 }
 
