@@ -312,7 +312,8 @@
           "str-0008",
           "str-0009",
           "str-0010",
-          "str-0011"
+          "str-0011",
+          "str-0012"
         ],
         "mistral-structured-response": [
           "msr-0001",

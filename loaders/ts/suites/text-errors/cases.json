@@ -2600,6 +2600,72 @@
             "expect": {
                 "error_code": "no_error"
             }
+        },
+        {
+            "id": "err-0063",
+            "title": "a stored call its turn does not hold, answered by the next turn",
+            "since": "0.1.57",
+            "notes": "The stored Anthropic blocks hold a tool_use and the message itself lists no call, yet the next message answers that call. The answer does not make it a call of the turn: the request is refused before anything is sent.",
+            "builder": [
+                {
+                    "call": "using",
+                    "args": [
+                        "anthropic",
+                        "claude-sonnet-5-5"
+                    ]
+                },
+                {
+                    "call": "withMaxTokens",
+                    "args": [
+                        64
+                    ]
+                },
+                {
+                    "call": "withMessages",
+                    "args": [
+                        [
+                            {
+                                "$": "UserMessage",
+                                "content": "Weather?"
+                            },
+                            {
+                                "$": "AssistantMessage",
+                                "content": "",
+                                "toolCalls": [],
+                                "additionalContent": {
+                                    "content_blocks": [
+                                        {
+                                            "type": "tool_use",
+                                            "id": "toolu_1",
+                                            "name": "weather",
+                                            "input": {
+                                                "city": "Paris"
+                                            }
+                                        }
+                                    ]
+                                }
+                            },
+                            {
+                                "$": "ToolResultMessage",
+                                "toolResults": [
+                                    {
+                                        "$": "ToolResult",
+                                        "toolCallId": "toolu_1",
+                                        "toolName": "weather",
+                                        "args": {
+                                            "city": "Paris"
+                                        },
+                                        "result": "Sunny"
+                                    }
+                                ]
+                            }
+                        ]
+                    ]
+                }
+            ],
+            "expect": {
+                "error_code": "unreplayable_stored_content"
+            }
         }
     ]
 }

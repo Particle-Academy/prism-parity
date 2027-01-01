@@ -12,6 +12,7 @@ use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Facade;
 use Illuminate\Support\Carbon;
 use Prism\Prism\Enums\ToolChoice;
+use Prism\Prism\Exceptions\PrismStoredContentRefused;
 use Prism\Prism\Prism;
 use Prism\Prism\PrismManager;
 use Prism\Prism\Providers\Anthropic\Handlers\Text as AnthropicTextHandler;
@@ -333,6 +334,8 @@ final class Driver
             $message = $e->getMessage();
 
             return match (true) {
+                // This refusal has a class of its own, so no prose is needed.
+                $e instanceof PrismStoredContentRefused => 'unreplayable_stored_content',
                 str_contains($message, 'You can only use `prompt` or `messages`') => 'prompt_and_messages',
                 str_contains($message, 'are not valid JSON') => 'malformed_tool_call_arguments',
                 str_contains($message, 'are not a JSON object') => 'malformed_tool_call_arguments',
