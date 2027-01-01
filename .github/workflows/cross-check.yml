@@ -242,19 +242,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Particle-Academy/prism-mcp
-          ref: 1de314c3859628dbd04629b80d8e81dbbad67323
+          ref: 0c66bbcef37ac19a5d6df33ef4fd0ba72b10fb69
           path: prism-mcp
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: Particle-Academy/prism-mcp-ts
-          ref: 913403fc288273bdaa5d9361333b1dc8ebabec10
+          ref: 17519e64659dbd6d491ce59e0dd91c5f3053fc3b
           path: prism-mcp-ts
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: Particle-Academy/prism-mcp-py
-          ref: 6b6ae1eea3c9c0a90cd95c37cd915f5e586d876a
+          ref: b0b282afd9c8d2c3b93027677fc62726ced20217
           path: prism-mcp-py
           persist-credentials: false
       - uses: actions/setup-node@v4
