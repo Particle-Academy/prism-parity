@@ -183,3 +183,20 @@ jobs:
           path: lock-owner-review-artifacts
           if-no-files-found: error
           retention-days: 7
+
+  # runners/php/composer.lock feeds the goldens here and the PHP side of the
+  # cross-check. A job of its own, so a finding is red and hides no other result.
+  # setup-php switches off the report after an install; this asks for it by name.
+  reference-audit:
+    name: PHP reference dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: 8.3
+          coverage: none
+      - name: Audit the locked PHP reference
+        working-directory: runners/php
+        run: composer audit --locked --no-interaction

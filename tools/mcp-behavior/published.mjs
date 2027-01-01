@@ -9,6 +9,8 @@ import {validatePublishedRefs, verifyPublishedFiles} from './published-contract.
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const refs = validatePublishedRefs(JSON.parse(readFileSync(join(root, 'tools/mcp-behavior/published-refs.json'), 'utf8')));
+const document = JSON.parse(readFileSync(join(root, 'suites/mcp-behavior/cases.json'), 'utf8'));
+assert.equal(document.cases.length, 44);
 for (const key of ['PRISM_MCP_AUTOLOAD', 'PRISM_MCP_TS_DIST', 'PRISM_MCP_PY_SRC', 'PYTHONPATH']) assert(!process.env[key], `${key} cannot override a published consumer`);
 const directory = join(root, '.mcp-published');
 assert(!existsSync(directory), 'Use a fresh checkout: an existing consumer cannot supply new published evidence');
@@ -32,6 +34,9 @@ function run(label, bin, args, cwd, extra = {}) {
 const phpRoot = join(directory, 'php'); mkdirSync(phpRoot);
 writeFileSync(join(phpRoot, 'composer.json'), JSON.stringify({name:'prism-proof/mcp-published',require:{'particle-academy/prism-mcp':refs.php.version},config:{'allow-plugins':false},'minimum-stability':'stable','prefer-stable':true}) + '\n', {flag:'wx'});
 run('php-install', composer ? php : 'composer', [...(composer ? [composer] : []), 'update', '--no-dev', '--no-scripts', '--prefer-dist', '--no-interaction'], phpRoot);
+// Composer's own report after an install can be switched off by the environment
+// (setup-php does so), so the audit is asked for by name. A finding fails here.
+process.stdout.write(run('php-audit', composer ? php : 'composer', [...(composer ? [composer] : []), 'audit', '--no-interaction', '--format=plain'], phpRoot) || 'composer audit: no finding\n');
 const phpPackage = JSON.parse(readFileSync(join(phpRoot, 'composer.lock'))).packages.find(p => p.name === 'particle-academy/prism-mcp');
 assert(phpPackage); assert.equal(phpPackage.version.replace(/^v/, ''), refs.php.version); assert.equal(phpPackage.source.reference, refs.php.source); assert.equal(phpPackage.dist.reference, refs.php.source);
 const phpDirectory = join(phpRoot, 'vendor/particle-academy/prism-mcp');
@@ -59,10 +64,10 @@ verifyPublishedFiles(pyDirectory, refs.py.files, 'prism_mcp/');
 const nativeEnv = {PRISM_MCP_AUTOLOAD:join(phpRoot, 'vendor/autoload.php'),PRISM_MCP_PHP_BINARY:php,PRISM_MCP_TS_DIST:join(tsDirectory,'dist/index.js'),PRISM_MCP_PY_BINARY:pyBinary};
 for (const language of ['php', 'ts', 'py']) {
   const output = run('native-' + language, process.execPath, [join(root,'tools/run-gate.mjs'),'mcpBehavior','--',process.execPath,join(root,'tools/mcp-behavior.mjs'),language,'--check'], root, nativeEnv);
-  assert.match(output, new RegExp(`mcp-behavior ${language}: 42 executed; 0 changed; independent predictions and check passed\\.`));
+  assert.match(output, new RegExp(`mcp-behavior ${language}: ${document.cases.length} executed; 0 changed; independent predictions and check passed\\.`));
   process.stdout.write(output);
 }
 verifyPublishedFiles(phpDirectory, refs.php.files);
 verifyPublishedFiles(join(tsDirectory, 'dist'), refs.ts.files, 'dist/');
 verifyPublishedFiles(pyDirectory, refs.py.files, 'prism_mcp/');
-writeFileSync(join(directory, 'report.json'), JSON.stringify({status:'PASS',versions:{php:refs.php.version,ts:refs.ts.version,py:refs.py.version},sources:{php:refs.php.source,ts:refs.ts.source,py:refs.py.source},casesPerLanguage:42,sourceOverride:false,runtimeVerifiedBeforeAndAfter:true,refs,installedMetadata:{php:phpPackage,ts:tsPackage,py:pip.install[0]},rows}, null, 2) + '\n', {flag:'wx'});
+writeFileSync(join(directory, 'report.json'), JSON.stringify({status:'PASS',versions:{php:refs.php.version,ts:refs.ts.version,py:refs.py.version},sources:{php:refs.php.source,ts:refs.ts.source,py:refs.py.source},casesPerLanguage:document.cases.length,sourceOverride:false,runtimeVerifiedBeforeAndAfter:true,refs,installedMetadata:{php:phpPackage,ts:tsPackage,py:pip.install[0]},rows}, null, 2) + '\n', {flag:'wx'});

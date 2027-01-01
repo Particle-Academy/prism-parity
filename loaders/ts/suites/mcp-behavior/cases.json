@@ -2,8 +2,8 @@
     "suite": "mcp-behavior",
     "schema_version": 1,
     "corpus_version": "0.1.20",
-    "generated_by": "Native adapters executed against normal Packagist particle-academy/prism-mcp 0.3.0 (1de314c3859628dbd04629b80d8e81dbbad67323), npm @particle-academy/prism-mcp 0.4.0 (913403fc288273bdaa5d9361333b1dc8ebabec10), and PyPI prism-ai-mcp 0.3.0 (6b6ae1eea3c9c0a90cd95c37cd915f5e586d876a) at 2026-11-05T22:54:48.958Z. Published PHP observations replace the candidate reference column; no predictions, inputs or observed values changed. Primary archives and installed runtime bytes were independently verified before execution.",
-    "scope": "A16/A17/A18/A19/A20/A28 only. Reference observations are from normally installed PHP MCP 0.3.0; port observations are from normally installed npm 0.4.0 and PyPI 0.3.0. Callback failure, immutable events, exclusion reset and cancellation require native per-port tests. No raw mirrored-header encoding, HTTP transport, cache, live provider or G125 change.",
+    "generated_by": "Native adapters executed against normal Packagist particle-academy/prism-mcp 0.4.0 (0c66bbcef37ac19a5d6df33ef4fd0ba72b10fb69), npm @particle-academy/prism-mcp 0.4.1 (17519e64659dbd6d491ce59e0dd91c5f3053fc3b), and PyPI prism-ai-mcp 0.3.1 (b0b282afd9c8d2c3b93027677fc62726ced20217) at 2027-01-01T02:23:03Z. Against the earlier recording only mcb-0035 changed, and mcb-0043 and mcb-0044 are new. Installed runtime bytes were verified before execution.",
+    "scope": "A16/A17/A18/A19/A20/A28 only. Reference observations are from normally installed PHP MCP 0.4.0; port observations are from normally installed npm 0.4.1 and PyPI 0.3.1. Callback failure, immutable events, exclusion reset and cancellation require native per-port tests. No raw mirrored-header encoding, HTTP transport, cache, live provider or G125 change.",
     "cases": [
         {
             "id": "mcb-0001",
@@ -987,7 +987,7 @@
             "id": "mcb-0035",
             "title": "result cap: oversized-error",
             "since": "0.1.20",
-            "notes": "UTF-8 byte boundaries and oversized success/error results must refuse without truncation; explicit and disabled limits remain observable. Prediction predates native execution; result columns are execution output, recorded from normal published packages.",
+            "notes": "What protects the application: a server's error text never reaches it whole when it is too long. Text over 2048 UTF-8 bytes is cut there and followed by the 11-byte marker [truncated]; the result limit does not apply to it. The prediction names what all three must share: reported as an error, and this many bytes of text. The form differs and stays visible in the result columns: PHP raises its typed tool_call_failed, the ports return the text with isError true. So agrees is false.",
             "given": {
                 "kind": "cap",
                 "unit": "a",
@@ -995,20 +995,27 @@
                 "isError": true
             },
             "prediction": {
-                "status": "result_too_large"
+                "reportedAs": "error",
+                "bytes": 2059
             },
             "result": {
                 "php": {
-                    "status": "result_too_large"
+                    "status": "raised",
+                    "error": "tool_call_failed",
+                    "bytes": 2059
                 },
                 "ts": {
-                    "status": "result_too_large"
+                    "status": "returned",
+                    "isError": true,
+                    "bytes": 2059
                 },
                 "py": {
-                    "status": "result_too_large"
+                    "status": "returned",
+                    "isError": true,
+                    "bytes": 2059
                 }
             },
-            "agrees": true
+            "agrees": false
         },
         {
             "id": "mcb-0036",
@@ -1389,6 +1396,74 @@
                 }
             },
             "agrees": true
+        },
+        {
+            "id": "mcb-0043",
+            "title": "error text: exactly-at-cut",
+            "since": "0.1.55",
+            "notes": "What protects the application: a server's error text never reaches it whole when it is too long. Text over 2048 UTF-8 bytes is cut there and followed by the 11-byte marker [truncated]; the result limit does not apply to it. The prediction names what all three must share: reported as an error, and this many bytes of text. The form differs and stays visible in the result columns: PHP raises its typed tool_call_failed, the ports return the text with isError true. So agrees is false.",
+            "given": {
+                "kind": "cap",
+                "unit": "a",
+                "repeat": 2048,
+                "isError": true
+            },
+            "prediction": {
+                "reportedAs": "error",
+                "bytes": 2048
+            },
+            "result": {
+                "php": {
+                    "status": "raised",
+                    "error": "tool_call_failed",
+                    "bytes": 2048
+                },
+                "ts": {
+                    "status": "returned",
+                    "isError": true,
+                    "bytes": 2048
+                },
+                "py": {
+                    "status": "returned",
+                    "isError": true,
+                    "bytes": 2048
+                }
+            },
+            "agrees": false
+        },
+        {
+            "id": "mcb-0044",
+            "title": "error text: one-byte-over-cut",
+            "since": "0.1.55",
+            "notes": "What protects the application: a server's error text never reaches it whole when it is too long. Text over 2048 UTF-8 bytes is cut there and followed by the 11-byte marker [truncated]; the result limit does not apply to it. The prediction names what all three must share: reported as an error, and this many bytes of text. The form differs and stays visible in the result columns: PHP raises its typed tool_call_failed, the ports return the text with isError true. So agrees is false.",
+            "given": {
+                "kind": "cap",
+                "unit": "a",
+                "repeat": 2049,
+                "isError": true
+            },
+            "prediction": {
+                "reportedAs": "error",
+                "bytes": 2059
+            },
+            "result": {
+                "php": {
+                    "status": "raised",
+                    "error": "tool_call_failed",
+                    "bytes": 2059
+                },
+                "ts": {
+                    "status": "returned",
+                    "isError": true,
+                    "bytes": 2059
+                },
+                "py": {
+                    "status": "returned",
+                    "isError": true,
+                    "bytes": 2059
+                }
+            },
+            "agrees": false
         }
     ]
 }

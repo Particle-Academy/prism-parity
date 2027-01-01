@@ -218,10 +218,12 @@ test('the executable wrapper rejects a zero-exit no-op and a missing command', (
   assert.equal(result.status, 0, result.stderr);
 });
 
-test('ordinary CI jobs cannot start before the coordinating alignment job', () => {
-  const good = 'jobs:\n  alignment:\n    steps:\n      - run: node tools/alignment.mjs\n      - run: node tools/run-gate.mjs remote -- node tools/remote-alignment.mjs\n  checks:\n    needs: alignment\n    runs-on: ubuntu-latest\n';
+test('no CI job waits for another, so one red gate cannot hide the rest', () => {
+  const good = 'jobs:\n  alignment:\n    steps:\n      - run: node tools/alignment.mjs\n      - run: node tools/run-gate.mjs remote -- node tools/remote-alignment.mjs\n  checks:\n    runs-on: ubuntu-latest\n';
   assert.deepEqual(checkWorkflowDependencies('alignment.yml', good), []);
-  assert.match(checkWorkflowDependencies('alignment.yml', good.replace('    needs: alignment\n', ''))[0], /checks.*needs/);
+  for (const needs of ['needs: alignment', 'needs: [alignment]', 'needs:\n      - alignment']) {
+    assert.match(checkWorkflowDependencies('alignment.yml', good.replace('  checks:\n', `  checks:\n    ${needs}\n`))[0], /checks waits/);
+  }
   assert.match(checkWorkflowDependencies('alignment.yml', 'jobs:\n  checks:\n    runs-on: ubuntu-latest\n').join('\n'), /alignment/);
   assert.match(checkWorkflowDependencies('alignment.yml', good + '    steps:\n      - run: node tools/guard-corpus.mjs\n').join('\n'), /wrapper/);
   assert.match(checkWorkflowDependencies('alignment.yml', good + '  "hidden":\n    runs-on: ubuntu-latest\n').join('\n'), /unsupported/);

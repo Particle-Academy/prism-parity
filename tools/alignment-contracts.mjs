@@ -113,9 +113,9 @@ export function checkWorkflowDependencies(file, text) {
       failures.push(`${file}: missing local or remote alignment entrypoint`);
     }
     for (const [, name, body] of jobs) {
-      if (name !== 'alignment' && !/^    needs: alignment\s*$/m.test(body)) failures.push(`${file}: ${name} needs alignment before it runs`);
+      if (/^    needs:/m.test(body)) failures.push(`${file}: ${name} waits for another job, so a red gate there would hide its result`);
     }
-    if (jobs.length < 2) failures.push(`${file}: expected alignment and at least one dependent job`);
+    if (jobs.length < 2) failures.push(`${file}: expected alignment and at least one other job`);
   } else if (!COORDINATOR_EXEMPT.has(basename(file))) {
     const events = text.match(/^on:\s*\n([\s\S]*?)(?=^\S|$(?![\s\S]))/m)?.[1] ?? '';
     const keys = [...events.matchAll(/^  ([\w-]+):/gm)].map((match) => match[1]);
@@ -135,7 +135,7 @@ export function checkWorkflowDependencies(file, text) {
 }
 
 // Independent accounting oracle: assert the reporting helper cannot turn
-// silence into agreement. Used with synthetic reports by the first CI job.
+// silence into agreement. Used with synthetic reports by the alignment job.
 // `manifests` is a Map of suite id -> manifest, and it only ever RELAXES the
 // per-suite all-skip rule below. Omit it and the rule stays strict, which is
 // what the synthetic-report tests rely on.

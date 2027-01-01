@@ -29,7 +29,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Particle-Academy/prism-harness
-          ref: 6354f0ad17604b94da60b65cb483e13cbdfa867b
+          ref: 486118f9b239d6b9d4190f8e80904c601d7850c8
           path: .harness-runtimes/approval-php
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -147,9 +147,16 @@ jobs:
       - name: Install PHP fixture dependencies
         working-directory: .harness-runtimes/php
         run: composer install --no-interaction --prefer-dist
+      # Asked for by name: setup-php switches off the report after an install.
+      - name: Audit the PHP fixture
+        working-directory: .harness-runtimes/php
+        run: composer audit --no-interaction
       - name: Install current PHP approval reference dependencies
         working-directory: .harness-runtimes/approval-php
         run: composer install --no-interaction --prefer-dist
+      - name: Audit the PHP approval reference
+        working-directory: .harness-runtimes/approval-php
+        run: composer audit --no-interaction
       - name: Install TypeScript fixture dependencies
         working-directory: .harness-runtimes/ts
         run: npm ci

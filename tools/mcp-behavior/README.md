@@ -5,6 +5,11 @@ wildcard exclusions and native missing-name warnings. `result` columns are nativ
 execution output. `prediction` is a separate prewritten expectation; agreement
 cannot override a failed prediction.
 
+An error text from a server is a row of its own kind. All three languages cut it at
+2048 UTF-8 bytes, add `[truncated]` and report an error, which is what the prediction
+says. PHP raises that error and the ports return it with `isError`; the result columns
+keep this difference, so those rows have `agrees: false`.
+
 Run `node tools/mcp-behavior.mjs php --check`, then repeat with `ts` and `py`.
 The entry point validates the closed schema and semantic contract before loading
 the SDK, rejects empty/missing/duplicate observations, and never records or
@@ -17,9 +22,9 @@ chosen local source through `PRISM_MCP_PY_SRC`. Interpreter overrides are
 `PRISM_MCP_PHP_BINARY` and `PRISM_MCP_PY_BINARY`. These are trusted operator
 choices, never values taken from MCP responses or fixtures.
 
-Run `node tools/mcp-behavior/published.mjs` in a fresh checkout to install and verify normal Packagist PHP0.3.0, npm0.4.0 and PyPI0.3.0 consumers before executing all three native checks. The pinned released source trees are dependency-gated in CI; no checkout supplies an executing MCP SDK. `published-refs.json` binds package identities, registry integrity and every installed runtime byte (all exported files for PHP). A missing, extra or changed runtime file fails before native execution. Existing consumers are refused, so an old install cannot supply evidence for a new run.
+Run `node tools/mcp-behavior/published.mjs` in a fresh checkout to install and verify normal Packagist PHP0.4.0, npm0.4.1 and PyPI0.3.1 consumers before executing all three native checks. It also runs `composer audit` by name after the PHP install, and a finding fails the check. The pinned released source trees are dependency-gated in CI; no checkout supplies an executing MCP SDK. `published-refs.json` binds package identities, registry integrity and every installed runtime byte (all exported files for PHP). A missing, extra or changed runtime file fails before native execution. Existing consumers are refused, so an old install cannot supply evidence for a new run.
 
-The PHP reference and both port columns were regenerated from normal published artifacts after release verification. Inputs, independent predictions and observed values are unchanged from the candidate experiment. PHP diagnostics go to stderr and remain visible; older dependencies on newer PHP cannot corrupt the JSON observation channel. Exact hosted/current-main proof remains required for each contribution.
+The PHP reference and both port columns were regenerated from normal published artifacts after release verification. Against the earlier recording one row changed, the oversized error text, and two rows at the edge of the cut are new. PHP diagnostics go to stderr and remain visible; older dependencies on newer PHP cannot corrupt the JSON observation channel. Exact hosted/current-main proof remains required for each contribution.
 
 PHP's adapter substitutes only protocol replies: real PendingConnection trust,
 Client hydration and RemoteTool/ResultGuard execute. The public PHP Tool prefix

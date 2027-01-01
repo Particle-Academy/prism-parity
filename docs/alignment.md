@@ -1,7 +1,7 @@
 # CI evidence alignment
 
 Run `node tools/alignment.mjs` from this repository. The coordinating alignment job
-runs before the corpus, cross-check, loader and factcheck jobs. It runs the
+runs beside the corpus, cross-check, loader and factcheck jobs. It runs the
 regression tests, corpus guards, copy check, trust rubric and parity inventory
 check, then compares published metric claims with freshly computed values.
 
@@ -59,8 +59,9 @@ producer actually checks.
 Run `node tools/remote-alignment.mjs` with authenticated `gh` access. CI uses its
 built-in read-only token; no personal access token or package checkout is needed.
 The alignment workflow runs daily at 06:20 UTC, on pushes and pull requests, and
-on manual dispatch. It then calls the existing corpus, cross-check, loader and
-factcheck workflows, all depending on successful alignment. Those workflows are
+on manual dispatch. It also calls the existing corpus, cross-check, loader and
+factcheck workflows. None of them waits for another, so one red gate does not
+hide the rest; the workflow is red when any job is. Those workflows are
 reusable only: the remote audit runs once, rather than repeating the same API
 reads in each workflow. The daily event still enables factcheck's strict currency
 check and runs the cross-check against the moving ports.
