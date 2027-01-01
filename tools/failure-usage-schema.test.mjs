@@ -15,6 +15,9 @@ for(const[name,mutate]of[
 for(const[name,mutate]of[
  ['spread of G214 waiver',d=>{d.cases[0].properties.native_differences=d.cases[3].properties.native_differences;}],
  ['missing G214 declaration',d=>{delete d.cases[3].properties.native_differences;}],
+ ['spread of the missing PHP usage',d=>{d.cases[0].properties.native_differences=d.cases.find(x=>x.id==='fau-0055').properties.native_differences;}],
+ ['missing PHP usage without its declaration',d=>{delete d.cases.find(x=>x.id==='fau-0055').properties.native_differences;}],
+ ['late call id row removed',d=>{d.cases=d.cases.filter(x=>x.id!=='fau-0055');}],
  ['skipped shared native lane',d=>{d.cases[0].skip={ts:'not implemented'};}],
  ['unbounded constant tool',d=>{d.cases.find(x=>x.failure_stream.mode==='continuation').failure_stream.owned_tool.result='arbitrary';}],
  ['implicit max steps',d=>{d.cases[0].builder=d.cases[0].builder.filter(x=>x.call!=='withMaxSteps');}],

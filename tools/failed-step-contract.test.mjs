@@ -8,7 +8,7 @@ function report(language) {
   return { results: [{ id: 'sfs-0001', result: { error_code: 'model_step_failed', finish_reason: 'error', run_status: 'failed',
     model_calls: 1, tool_calls: 0, steps: 1, cost_retained: true, pending_approvals: 0, resumed_tools: 0 },
     native: { error_code: language === 'php' ? null : 'model_step_failed', reason: 'error', cost_usd: 0.04,
-      package_version: { php: '0.18.0', ts: '0.8.0', py: '0.3.0' }[language] } }] };
+      package_version: { php: '0.26.13', ts: '0.8.0', py: '0.3.0' }[language] } }] };
 }
 test('a common unsafe outcome is refused even when every language agrees', () => {
   for (const [field, value] of [['model_calls', 2], ['tool_calls', 1], ['resumed_tools', 1], ['pending_approvals', 1],

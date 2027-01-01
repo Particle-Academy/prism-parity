@@ -5048,24 +5048,53 @@
           ],
           "properties": {
             "php": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "gap",
-                "exception",
-                "transport_identity"
-              ],
-              "properties": {
-                "gap": {
-                  "const": "G-214"
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "gap",
+                    "exception",
+                    "transport_identity"
+                  ],
+                  "properties": {
+                    "gap": {
+                      "const": "G-214"
+                    },
+                    "exception": {
+                      "const": "TypeError"
+                    },
+                    "transport_identity": {
+                      "const": false
+                    }
+                  }
                 },
-                "exception": {
-                  "const": "TypeError"
-                },
-                "transport_identity": {
-                  "const": false
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "gap",
+                    "reason",
+                    "exception",
+                    "failure_usage"
+                  ],
+                  "properties": {
+                    "gap": {
+                      "const": "decode-error-without-usage"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "exception": {
+                      "const": "Prism\\Prism\\Exceptions\\PrismStreamDecodeException"
+                    },
+                    "failure_usage": {
+                      "type": "null"
+                    }
+                  }
                 }
-              }
+              ]
             }
           }
         },
@@ -5943,7 +5972,10 @@
                       "additionalProperties": false,
                       "properties": {
                         "error": {
-                          "const": "TypeError"
+                          "enum": [
+                            "TypeError",
+                            "PrismUrlRefused"
+                          ]
                         }
                       },
                       "required": [

@@ -107,16 +107,27 @@ foreach ($corpus->suiteIds() as $suiteId) {
             continue;
         }
 
-        $produced = match ($manifest['kind']) {
-            'request-payload' => Canonical::encode(Driver::requestBody($case['builder'])),
-            'response-parse' => Canonical::encode(Driver::parseResponse($case['builder'], $case['response'])),
-            'stream-parse' => Canonical::encode(isset($case['failure_stream'])
-                ? Driver::parseFailureStream($case['builder'], $case['failure_stream'], $case['properties'])
-                : Driver::parseStream($case['builder'], $case['stream'], $case['properties'])),
-            'roundtrip' => Canonical::encode(Driver::serialize($case['subject'])),
-            'error-code' => Driver::errorCode($case['builder']),
-            'container-identity' => Driver::containerIdentity($case['left_raw'], $case['right_raw']),
-        };
+        try {
+            $produced = match ($manifest['kind']) {
+                'request-payload' => Canonical::encode(Driver::requestBody($case['builder'])),
+                'response-parse' => Canonical::encode(Driver::parseResponse($case['builder'], $case['response'])),
+                'stream-parse' => Canonical::encode(isset($case['failure_stream'])
+                    ? Driver::parseFailureStream($case['builder'], $case['failure_stream'], $case['properties'])
+                    : Driver::parseStream($case['builder'], $case['stream'], $case['properties'])),
+                'roundtrip' => Canonical::encode(Driver::serialize($case['subject'])),
+                'error-code' => Driver::errorCode($case['builder']),
+                'container-identity' => Driver::containerIdentity($case['left_raw'], $case['right_raw']),
+            };
+        } catch (Throwable $error) {
+            if (! $check) {
+                throw $error;
+            }
+
+            $stale[] = $case['id'];
+            fwrite(STDERR, sprintf("  %s: the reference raised %s: %s\n", $case['id'], $error::class, $error->getMessage()));
+
+            continue;
+        }
 
         if (is_string($produced) && str_starts_with($produced, 'unmapped:')) {
             throw new RuntimeException(sprintf('Case %s produced an unmapped reference error: %s', $case['id'], $produced));

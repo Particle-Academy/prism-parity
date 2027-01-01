@@ -172,7 +172,9 @@ jobs:
         working-directory: prism-parity
         run: node tools/run-gate.mjs crossCheck -- node scripts/cross-check.mjs
 
+      # From here on a red check does not stop the next one, so each shows its own result.
       - name: Native provider configuration and FIM observations
+        if: ${{ !cancelled() }}
         working-directory: prism-parity
         run: |
           node tools/provider-configuration.mjs php --check
@@ -184,6 +186,7 @@ jobs:
       # default branches of prism-ts and prism-py and the installed reference,
       # so it goes green only once all three carry the change.
       - name: Native credential scope observations
+        if: ${{ !cancelled() }}
         working-directory: prism-parity
         run: |
           node tools/credential-scope.mjs php --check
@@ -194,6 +197,7 @@ jobs:
       # Every column runs against a default branch: prism through
       # PRISM_PHP_SRC, prism-ts and prism-py through the checkouts above.
       - name: Native per-call url guard observations
+        if: ${{ !cancelled() }}
         working-directory: prism-parity
         env:
           PRISM_PHP_SRC: ../prism
@@ -209,6 +213,7 @@ jobs:
       # arrived is read off the server. Every column runs against a default
       # branch, as above.
       - name: Native media fetch guard wire observations
+        if: ${{ !cancelled() }}
         working-directory: prism-parity
         env:
           PRISM_PHP_SRC: ../prism
@@ -221,6 +226,7 @@ jobs:
       # the request's headers reaches no other server. Real loopback servers;
       # every column runs against a default branch, as above.
       - name: Native cross-origin redirect observations
+        if: ${{ !cancelled() }}
         working-directory: prism-parity
         env:
           PRISM_PHP_SRC: ../prism

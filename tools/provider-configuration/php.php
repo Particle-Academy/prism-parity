@@ -11,6 +11,7 @@ use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Facade;
 use Illuminate\Support\Facades\Http;
+use Prism\Prism\Exceptions\PrismUrlRefused;
 use Prism\Prism\PrismManager;
 use Prism\Prism\Providers\Anthropic\Maps\RequestPayloadMap;
 use Prism\Prism\Text\Request;
@@ -54,6 +55,8 @@ try {
                 $observed = ['value' => $provider->{$case['property']}];
             } catch (TypeError) {
                 $observed = ['error' => 'TypeError'];
+            } catch (PrismUrlRefused) {
+                $observed = ['error' => 'PrismUrlRefused'];
             }
         } elseif ($case['kind'] === 'thinking') {
             if (array_key_exists('defaultConfig', $case)) {

@@ -11,6 +11,7 @@ use Orchestra\Testbench\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Prism\Conformance\Corpus;
 use Prism\Harness\Contracts\CallCostObserver;
+use Prism\Harness\Exceptions\ApprovalNotPending;
 use Prism\Harness\PrismHarness;
 use Prism\Harness\PrismHarnessServiceProvider;
 use Prism\Harness\Subagents\CallReservation;
@@ -181,7 +182,11 @@ final class HarnessFailedStepTest extends TestCase
             'package_version' => InstalledVersions::isInstalled('particle-academy/prism-harness')
                 ? ltrim(InstalledVersions::getPrettyVersion('particle-academy/prism-harness') ?? '', 'v') : null];
         self::assertCount(1, $observer->settlements);
-        $session->approve('failed-approval', context: $run);
+        try {
+            $session->approve('failed-approval', context: $run);
+        } catch (ApprovalNotPending) {
+            // No step waits for this approval, so it is refused and nothing resumes.
+        }
         $result['resumed_tools'] = $tools;
         $output = getenv('PRISM_FAILED_STEP_OUTPUT');
         if (! is_string($output) || $output === '') {

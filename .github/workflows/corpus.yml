@@ -149,29 +149,43 @@ jobs:
       - name: Goldens are current
         run: node tools/run-gate.mjs goldens -- php tools/generate-goldens.php --check
 
+      # From here on a red check does not stop the next one, so each shows its own result.
       - name: Reference runner
+        if: ${{ !cancelled() }}
         run: node tools/run-gate.mjs reference -- php runners/php/runner.php
 
+      - name: PHP rate-limit readers match the recorded column
+        if: ${{ !cancelled() }}
+        env:
+          PRISM_AUTOLOAD: runners/php/vendor/autoload.php
+        run: php tools/generate-provider-rate-limits.php --check
+
       - uses: actions/setup-node@v4
+        if: ${{ !cancelled() }}
         with:
           node-version: 22
 
       - name: Failure accounting predicates reject actual-output defects
+        if: ${{ !cancelled() }}
         run: node tools/failure-usage-discrimination.mjs --php php
 
       - uses: actions/setup-python@v5
+        if: ${{ !cancelled() }}
         with:
           python-version: '3.12'
 
       - name: Install published harness ports
+        if: ${{ !cancelled() }}
         run: |
           npm install --prefix tools/harness-failed-step --ignore-scripts --package-lock=false
           python -m pip install --no-deps prism-ai-harness==0.3.0
 
       - name: Failed steps are terminal in all three published harness packages
+        if: ${{ !cancelled() }}
         run: node tools/run-gate.mjs failedSteps -- node tools/failed-step-corpus.mjs
 
       - name: Published workers cannot enter or mutate an owner-proof lock
+        if: ${{ !cancelled() }}
         env:
           PRISM_LOCK_WORK_PARENT: lock-owner-review-artifacts
         run: node tools/run-gate.mjs publishedLockCoexistence -- node tools/lock-owner-review/published-coexistence.mjs

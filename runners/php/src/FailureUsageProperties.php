@@ -9,6 +9,9 @@ use Prism\Conformance\Canonical;
 /** Independent fixture predictions, checked before producing or comparing PHP goldens. */
 final class FailureUsageProperties
 {
+    /** PHP refuses these rows like the ports, without the reported counts. Closing that gap changes the trace and fails here. */
+    private const LATE_ID = ['gap' => 'decode-error-without-usage', 'reason' => 'PHP gives the same refusal, but its exception does not yet carry the token counts the provider reported.', 'exception' => 'Prism\\Prism\\Exceptions\\PrismStreamDecodeException', 'failure_usage' => null];
+
     public static function violations(array $trace, array $properties): array
     {
         $failed = [];
@@ -89,11 +92,18 @@ final class FailureUsageProperties
         foreach ($properties['attempts'] ?? [] as $index => $expected) {
             $actual = $trace['attempts'][$index] ?? [];
             $label = 'attempt.'.$index;
+            $difference = $properties['native_differences']['php'] ?? null;
+            $withoutUsage = ($difference['gap'] ?? null) === self::LATE_ID['gap'];
+            if ($withoutUsage) {
+                $expected = [...$expected, 'failure_usage' => null, 'channels' => []];
+            }
             $check($label.'.requests', ($actual['requests'] ?? null) === $expected['requests']);
             $terminal = $actual['terminal'] ?? [];
             $check($label.'.terminal', ($terminal['status'] ?? null) === $expected['terminal']);
-            $difference = $properties['native_differences']['php'] ?? null;
-            if ($difference !== null) {
+            if ($withoutUsage) {
+                $check($label.'.registered-difference', $same($difference, self::LATE_ID));
+                $check($label.'.native-difference', ($terminal['exception'] ?? null) === $difference['exception']);
+            } elseif ($difference !== null) {
                 $check($label.'.registered-difference', $difference === ['gap' => 'G-214', 'exception' => 'TypeError', 'transport_identity' => false]);
                 $check($label.'.native-difference', ($terminal['exception'] ?? null) === 'TypeError');
             }
