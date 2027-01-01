@@ -52,8 +52,7 @@ export interface FailureUsageProperties {
   privacy_sentinels: string[];
   native_outcomes?: Partial<Record<Language, Partial<Pick<FailureUsageAttemptProperties,
     'terminal' | 'transport_identity' | 'error_events' | 'stream_ends' | 'channels'>>>>;
-  native_differences?: { php: { gap: 'G-214'; exception: 'TypeError'; transport_identity: false }
-    | { gap: 'decode-error-without-usage'; reason: string; exception: 'Prism\\Prism\\Exceptions\\PrismStreamDecodeException'; failure_usage: null } };
+  native_differences?: { php: { gap: 'G-214'; exception: 'TypeError'; transport_identity: false } };
   native_gaps?: {ts: 'G-215'; py: 'G-215'};
   serialization?: {reported: boolean; failure_usage: FailureUsagePayload | null};
   telemetry?: {terminal: string};

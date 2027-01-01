@@ -82,14 +82,6 @@
       ]
     },
     {
-      "id": "decode-error-without-usage",
-      "summary": "PHP refuses a Mistral call id that arrives after the call started, as the ports do, but its exception does not yet carry the reported token counts. Checked explicitly and excluded from verified agreement.",
-      "affects": [
-        "stream-failure-usage/fau-0054",
-        "stream-failure-usage/fau-0055"
-      ]
-    },
-    {
       "id": "G-215",
       "summary": "TS/Py have no native multi-step stream/tool continuation loop. The four actual continuation controls are PHP-only; adapters must not issue a second request on behalf of the SDK.",
       "affects": [

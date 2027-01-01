@@ -5075,7 +5075,7 @@
             "id": "fau-0054",
             "title": "mistral: a call id that arrives after the call started is refused before the tool runs",
             "since": "0.1.23",
-            "notes": "The first reply starts a call without an id and sends the id in a later piece. The stream is refused: one request, the owned tool is registered and does not run, and the tokens the provider reported (11 and 3) stay with the refusal. PHP gives the same refusal, but its exception does not yet carry the token counts the provider reported. The two-step form runs in PHP only; fau-0055 is the one-step form for all three languages.",
+            "notes": "The first reply starts a call without an id and sends the id in a later piece. The stream is refused: one request, the owned tool is registered and does not run, and the tokens the provider reported (11 and 3) stay with the refusal. The two-step form runs in PHP only; fau-0055 is the one-step form for all three languages.",
             "builder": [
                 {
                     "call": "using",
@@ -5171,18 +5171,10 @@
                 "native_gaps": {
                     "ts": "G-215",
                     "py": "G-215"
-                },
-                "native_differences": {
-                    "php": {
-                        "gap": "decode-error-without-usage",
-                        "reason": "PHP gives the same refusal, but its exception does not yet carry the token counts the provider reported.",
-                        "exception": "Prism\\Prism\\Exceptions\\PrismStreamDecodeException",
-                        "failure_usage": null
-                    }
                 }
             },
             "expect": {
-                "result_json": "{\"attempts\":[{\"events\":[{\"type\":\"stream_start\",\"payload\":{\"id\":\"event-1\",\"timestamp\":0,\"model\":\"owned\",\"provider\":\"mistral\",\"metadata\":null}},{\"type\":\"step_start\",\"payload\":{\"id\":\"event-2\",\"timestamp\":0}}],\"terminal\":{\"status\":\"raised\",\"exception\":\"Prism\\\\Prism\\\\Exceptions\\\\PrismStreamDecodeException\",\"injected_exception_preserved\":null,\"failure_usage\":null,\"serialized_error\":{\"httpStatus\":null,\"responseBody\":null}},\"requests\":1,\"owned_tool_calls\":0}],\"requests\":1}"
+                "result_json": "{\"attempts\":[{\"events\":[{\"type\":\"stream_start\",\"payload\":{\"id\":\"event-1\",\"timestamp\":0,\"model\":\"owned\",\"provider\":\"mistral\",\"metadata\":null}},{\"type\":\"step_start\",\"payload\":{\"id\":\"event-2\",\"timestamp\":0}}],\"terminal\":{\"status\":\"raised\",\"exception\":\"Prism\\\\Prism\\\\Exceptions\\\\PrismStreamDecodeException\",\"injected_exception_preserved\":null,\"failure_usage\":{\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":3,\"cache_write_input_tokens\":null,\"cache_read_input_tokens\":null,\"thought_tokens\":null,\"cost\":null,\"cache_write_5m_input_tokens\":null,\"cache_write_1h_input_tokens\":null},\"status\":\"provisional\",\"scope\":\"attempt\",\"step_index\":0,\"reported_fields\":[\"prompt_tokens\",\"completion_tokens\"],\"includes_completed_steps\":false},\"serialized_error\":{\"httpStatus\":null,\"responseBody\":null,\"failure_usage\":{\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":3,\"cache_write_input_tokens\":null,\"cache_read_input_tokens\":null,\"thought_tokens\":null,\"cost\":null,\"cache_write_5m_input_tokens\":null,\"cache_write_1h_input_tokens\":null},\"status\":\"provisional\",\"scope\":\"attempt\",\"step_index\":0,\"reported_fields\":[\"prompt_tokens\",\"completion_tokens\"],\"includes_completed_steps\":false}}},\"requests\":1,\"owned_tool_calls\":0}],\"requests\":1}"
             },
             "skip": {
                 "ts": "G-215: no native multi-step stream tool continuation in TypeScript.",
@@ -5193,7 +5185,7 @@
             "id": "fau-0055",
             "title": "mistral: a call id that arrives after the call started is refused in a single step",
             "since": "0.1.56",
-            "notes": "The first reply of fau-0054 without a second step, so all three languages run it. Same refusal: one request, no tool call, and the tokens the provider reported (11 and 3) stay with the refusal. PHP gives the same refusal, but its exception does not yet carry the token counts the provider reported.",
+            "notes": "The first reply of fau-0054 without a second step, so all three languages run it. Same refusal: one request, no tool call, and the tokens the provider reported (11 and 3) stay with the refusal.",
             "builder": [
                 {
                     "call": "using",
@@ -5282,14 +5274,6 @@
                     "private-transport-sentinel",
                     "private-provider-sentinel"
                 ],
-                "native_differences": {
-                    "php": {
-                        "gap": "decode-error-without-usage",
-                        "reason": "PHP gives the same refusal, but its exception does not yet carry the token counts the provider reported.",
-                        "exception": "Prism\\Prism\\Exceptions\\PrismStreamDecodeException",
-                        "failure_usage": null
-                    }
-                },
                 "native_outcomes": {
                     "ts": {
                         "terminal": "returned",
@@ -5312,7 +5296,7 @@
                 }
             },
             "expect": {
-                "result_json": "{\"attempts\":[{\"events\":[{\"type\":\"stream_start\",\"payload\":{\"id\":\"event-1\",\"timestamp\":0,\"model\":\"owned\",\"provider\":\"mistral\",\"metadata\":null}},{\"type\":\"step_start\",\"payload\":{\"id\":\"event-2\",\"timestamp\":0}}],\"terminal\":{\"status\":\"raised\",\"exception\":\"Prism\\\\Prism\\\\Exceptions\\\\PrismStreamDecodeException\",\"injected_exception_preserved\":null,\"failure_usage\":null,\"serialized_error\":{\"httpStatus\":null,\"responseBody\":null}},\"requests\":1,\"owned_tool_calls\":0}],\"requests\":1}"
+                "result_json": "{\"attempts\":[{\"events\":[{\"type\":\"stream_start\",\"payload\":{\"id\":\"event-1\",\"timestamp\":0,\"model\":\"owned\",\"provider\":\"mistral\",\"metadata\":null}},{\"type\":\"step_start\",\"payload\":{\"id\":\"event-2\",\"timestamp\":0}}],\"terminal\":{\"status\":\"raised\",\"exception\":\"Prism\\\\Prism\\\\Exceptions\\\\PrismStreamDecodeException\",\"injected_exception_preserved\":null,\"failure_usage\":{\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":3,\"cache_write_input_tokens\":null,\"cache_read_input_tokens\":null,\"thought_tokens\":null,\"cost\":null,\"cache_write_5m_input_tokens\":null,\"cache_write_1h_input_tokens\":null},\"status\":\"provisional\",\"scope\":\"attempt\",\"step_index\":0,\"reported_fields\":[\"prompt_tokens\",\"completion_tokens\"],\"includes_completed_steps\":false},\"serialized_error\":{\"httpStatus\":null,\"responseBody\":null,\"failure_usage\":{\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":3,\"cache_write_input_tokens\":null,\"cache_read_input_tokens\":null,\"thought_tokens\":null,\"cost\":null,\"cache_write_5m_input_tokens\":null,\"cache_write_1h_input_tokens\":null},\"status\":\"provisional\",\"scope\":\"attempt\",\"step_index\":0,\"reported_fields\":[\"prompt_tokens\",\"completion_tokens\"],\"includes_completed_steps\":false}}},\"requests\":1,\"owned_tool_calls\":0}],\"requests\":1}"
             }
         }
     ]

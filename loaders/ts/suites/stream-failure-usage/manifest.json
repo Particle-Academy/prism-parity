@@ -18,7 +18,7 @@
     "php": {
       "status": "partial",
       "runner": "prism-parity:runners/php/runner.php",
-      "gap": "G-214: two malformed Anthropic count rows retain a known raw TypeError and are excluded from verified agreement. Two Mistral rows whose call id arrives late are refused as in the ports, but the PHP exception does not yet carry the reported token counts; they are excluded too.",
+      "gap": "G-214: two malformed Anthropic count rows retain a known raw TypeError and are excluded from verified agreement.",
       "cause": "reference-limit"
     },
     "ts": {
