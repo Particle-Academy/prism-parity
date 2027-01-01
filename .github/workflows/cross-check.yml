@@ -376,7 +376,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Particle-Academy/prism-browser
-          ref: a7d2a915ef70840e325e9c0f06319b2994b13c9f
+          ref: e39e43bd1cd9d55f39d6cb5de26bcb4a01a8a28a
           path: prism-browser
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -394,7 +394,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Particle-Academy/prism-human-plus
-          ref: fc9e88260e90e696dc2128eccf542a850dca7eed
+          ref: b0a60d4de54bc6bfc11d6525acab7e319632d2d1
           path: prism-human-plus
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -408,15 +408,6 @@ jobs:
           repository: Particle-Academy/prism-human-plus-py
           ref: 466138d485b2ff854b6d2ad10d7038325e1b5937
           path: prism-human-plus-py
-          persist-credentials: false
-      # The released Human+ tree has no lock, and without one the check cannot see
-      # which packages an approved dependency brings in. This commit holds the
-      # reviewed lock; the last step compares its composer.json with the release.
-      - uses: actions/checkout@v4
-        with:
-          repository: Particle-Academy/prism-human-plus
-          ref: f4777fa9bdf8a7df281d6007dbb882c635cea918
-          path: prism-human-plus-lock
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -493,13 +484,13 @@ jobs:
           node prism-parity/tools/run-gate.mjs allowlist -- node .third-party-allowlist/third-party/check.mjs --repo prism-browser
           node prism-parity/tools/run-gate.mjs allowlist -- node .third-party-allowlist/third-party/check.mjs --repo prism-browser-ts
           node prism-parity/tools/run-gate.mjs allowlist -- node .third-party-allowlist/third-party/check.mjs --repo prism-browser-py
-          node prism-parity/tools/run-gate.mjs allowlist -- node .third-party-allowlist/third-party/check.mjs --repo prism-human-plus-lock/.github/allowlist
+          node prism-parity/tools/run-gate.mjs allowlist -- node .third-party-allowlist/third-party/check.mjs --repo prism-human-plus/.github/allowlist
           node prism-parity/tools/run-gate.mjs allowlist -- node .third-party-allowlist/third-party/check.mjs --repo prism-human-plus-ts
           node prism-parity/tools/run-gate.mjs allowlist -- node .third-party-allowlist/third-party/check.mjs --repo prism-human-plus-py
+      # Human+ keeps its reviewed lock there. Without a lock the check cannot see
+      # which packages an approved dependency brings in.
       - name: The reviewed lock must belong to the released composer.json
-        run: |
-          cmp prism-human-plus/composer.json prism-human-plus-lock/composer.json
-          cmp prism-human-plus/composer.json prism-human-plus-lock/.github/allowlist/composer.json
+        run: cmp prism-human-plus/composer.json prism-human-plus/.github/allowlist/composer.json
 
   satellite-candidate:
     needs: satellite-guard
@@ -518,7 +509,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Particle-Academy/prism-browser
-          ref: a7d2a915ef70840e325e9c0f06319b2994b13c9f
+          ref: e39e43bd1cd9d55f39d6cb5de26bcb4a01a8a28a
           path: prism-browser
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -536,7 +527,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Particle-Academy/prism-human-plus
-          ref: fc9e88260e90e696dc2128eccf542a850dca7eed
+          ref: b0a60d4de54bc6bfc11d6525acab7e319632d2d1
           path: prism-human-plus
           persist-credentials: false
       - uses: actions/checkout@v4
