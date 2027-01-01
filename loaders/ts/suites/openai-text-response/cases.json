@@ -527,6 +527,258 @@
             "expect": {
                 "result_json": "{\"steps\":[{\"text\":\"Owned answer\",\"finish_reason\":\"stop\",\"tool_calls\":[],\"tool_results\":[],\"provider_tool_calls\":[],\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":56,\"cache_write_input_tokens\":null,\"cache_read_input_tokens\":0,\"thought_tokens\":0,\"cost\":null,\"cache_write_5m_input_tokens\":null,\"cache_write_1h_input_tokens\":null},\"meta\":{\"id\":\"resp_conformance_0001\",\"model\":\"gpt-4o-2024-08-06\",\"rate_limits\":[],\"service_tier\":\"default\"},\"messages\":[{\"type\":\"user\",\"content\":\"Who are you?\",\"additional_content\":[{\"text\":\"Who are you?\"}],\"additional_attributes\":{\"turn\":\"1\"}}],\"system_prompts\":[],\"additional_content\":{\"reasoningSummaries\":[],\"output_items\":[{\"id\":\"rs_owned_replay\",\"type\":\"reasoning\",\"summary\":[],\"encrypted_content\":\"synthetic-owned-encrypted-β+/=\"},{\"id\":\"msg_owned_replay\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"Owned answer\",\"annotations\":[]}]}]},\"raw\":{\"id\":\"resp_conformance_0001\",\"object\":\"response\",\"status\":\"completed\",\"model\":\"gpt-4o-2024-08-06\",\"output\":[{\"id\":\"rs_owned_replay\",\"type\":\"reasoning\",\"summary\":[],\"encrypted_content\":\"synthetic-owned-encrypted-β+/=\"},{\"id\":\"msg_owned_replay\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"Owned answer\",\"annotations\":[]}]}],\"usage\":{\"input_tokens\":11,\"input_tokens_details\":{\"cached_tokens\":0},\"output_tokens\":56,\"output_tokens_details\":{\"reasoning_tokens\":0},\"total_tokens\":67},\"service_tier\":\"default\"},\"tool_approval_requests\":[]}],\"text\":\"Owned answer\",\"finish_reason\":\"stop\",\"tool_calls\":[],\"tool_results\":[],\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":56,\"cache_write_input_tokens\":null,\"cache_read_input_tokens\":0,\"thought_tokens\":0,\"cost\":null,\"cache_write_5m_input_tokens\":null,\"cache_write_1h_input_tokens\":null},\"meta\":{\"id\":\"resp_conformance_0001\",\"model\":\"gpt-4o-2024-08-06\",\"rate_limits\":[],\"service_tier\":\"default\"},\"messages\":[{\"type\":\"user\",\"content\":\"Who are you?\",\"additional_content\":[{\"text\":\"Who are you?\"}],\"additional_attributes\":{\"turn\":\"1\"}},{\"type\":\"assistant\",\"content\":\"Owned answer\",\"tool_calls\":[],\"additional_content\":{\"reasoningSummaries\":[],\"output_items\":[{\"id\":\"rs_owned_replay\",\"type\":\"reasoning\",\"summary\":[],\"encrypted_content\":\"synthetic-owned-encrypted-β+/=\"},{\"id\":\"msg_owned_replay\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"Owned answer\",\"annotations\":[]}]}]},\"tool_approval_requests\":[]}],\"additional_content\":{\"reasoningSummaries\":[],\"output_items\":[{\"id\":\"rs_owned_replay\",\"type\":\"reasoning\",\"summary\":[],\"encrypted_content\":\"synthetic-owned-encrypted-β+/=\"},{\"id\":\"msg_owned_replay\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"Owned answer\",\"annotations\":[]}]}]},\"raw\":{\"id\":\"resp_conformance_0001\",\"object\":\"response\",\"status\":\"completed\",\"model\":\"gpt-4o-2024-08-06\",\"output\":[{\"id\":\"rs_owned_replay\",\"type\":\"reasoning\",\"summary\":[],\"encrypted_content\":\"synthetic-owned-encrypted-β+/=\"},{\"id\":\"msg_owned_replay\",\"type\":\"message\",\"role\":\"assistant\",\"status\":\"completed\",\"content\":[{\"type\":\"output_text\",\"text\":\"Owned answer\",\"annotations\":[]}]}],\"usage\":{\"input_tokens\":11,\"input_tokens_details\":{\"cached_tokens\":0},\"output_tokens\":56,\"output_tokens_details\":{\"reasoning_tokens\":0},\"total_tokens\":67},\"service_tier\":\"default\"}}"
             }
+        },
+        {
+            "id": "trs-0009",
+            "title": "an answer in several text parts",
+            "since": "0.1.54",
+            "notes": "A message may hold several output_text parts. The text is all of them in order, with nothing between: \"One. Two. Three.\" Written down before the run.",
+            "builder": [
+                {
+                    "call": "using",
+                    "args": [
+                        "openai",
+                        "gpt-4o"
+                    ]
+                },
+                {
+                    "call": "withMessages",
+                    "args": [
+                        [
+                            {
+                                "$": "UserMessage",
+                                "content": "Who are you?",
+                                "additionalAttributes": {
+                                    "turn": "1"
+                                }
+                            }
+                        ]
+                    ]
+                }
+            ],
+            "response": {
+                "id": "resp_conformance_trs_0009",
+                "object": "response",
+                "status": "completed",
+                "model": "gpt-4o-2024-08-06",
+                "output": [
+                    {
+                        "id": "msg_0009",
+                        "type": "message",
+                        "status": "completed",
+                        "role": "assistant",
+                        "content": [
+                            {
+                                "type": "output_text",
+                                "annotations": [],
+                                "text": "One. "
+                            },
+                            {
+                                "type": "output_text",
+                                "annotations": [],
+                                "text": "Two. "
+                            },
+                            {
+                                "type": "output_text",
+                                "annotations": [],
+                                "text": "Three."
+                            }
+                        ]
+                    }
+                ],
+                "usage": {
+                    "input_tokens": 11,
+                    "input_tokens_details": {
+                        "cached_tokens": 0
+                    },
+                    "output_tokens": 56,
+                    "output_tokens_details": {
+                        "reasoning_tokens": 0
+                    },
+                    "total_tokens": 67
+                },
+                "service_tier": "default"
+            },
+            "expect": {
+                "result_json": "{\"steps\":[{\"text\":\"One. Two. Three.\",\"finish_reason\":\"stop\",\"tool_calls\":[],\"tool_results\":[],\"provider_tool_calls\":[],\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":56,\"cache_write_input_tokens\":null,\"cache_read_input_tokens\":0,\"thought_tokens\":0,\"cost\":null,\"cache_write_5m_input_tokens\":null,\"cache_write_1h_input_tokens\":null},\"meta\":{\"id\":\"resp_conformance_trs_0009\",\"model\":\"gpt-4o-2024-08-06\",\"rate_limits\":[],\"service_tier\":\"default\"},\"messages\":[{\"type\":\"user\",\"content\":\"Who are you?\",\"additional_content\":[{\"text\":\"Who are you?\"}],\"additional_attributes\":{\"turn\":\"1\"}}],\"system_prompts\":[],\"additional_content\":{\"reasoningSummaries\":[],\"output_items\":[{\"id\":\"msg_0009\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"One. \"},{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Two. \"},{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Three.\"}]}]},\"raw\":{\"id\":\"resp_conformance_trs_0009\",\"object\":\"response\",\"status\":\"completed\",\"model\":\"gpt-4o-2024-08-06\",\"output\":[{\"id\":\"msg_0009\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"One. \"},{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Two. \"},{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Three.\"}]}],\"usage\":{\"input_tokens\":11,\"input_tokens_details\":{\"cached_tokens\":0},\"output_tokens\":56,\"output_tokens_details\":{\"reasoning_tokens\":0},\"total_tokens\":67},\"service_tier\":\"default\"},\"tool_approval_requests\":[]}],\"text\":\"One. Two. Three.\",\"finish_reason\":\"stop\",\"tool_calls\":[],\"tool_results\":[],\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":56,\"cache_write_input_tokens\":null,\"cache_read_input_tokens\":0,\"thought_tokens\":0,\"cost\":null,\"cache_write_5m_input_tokens\":null,\"cache_write_1h_input_tokens\":null},\"meta\":{\"id\":\"resp_conformance_trs_0009\",\"model\":\"gpt-4o-2024-08-06\",\"rate_limits\":[],\"service_tier\":\"default\"},\"messages\":[{\"type\":\"user\",\"content\":\"Who are you?\",\"additional_content\":[{\"text\":\"Who are you?\"}],\"additional_attributes\":{\"turn\":\"1\"}},{\"type\":\"assistant\",\"content\":\"One. Two. Three.\",\"tool_calls\":[],\"additional_content\":{\"reasoningSummaries\":[],\"output_items\":[{\"id\":\"msg_0009\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"One. \"},{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Two. \"},{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Three.\"}]}]},\"tool_approval_requests\":[]}],\"additional_content\":{\"reasoningSummaries\":[],\"output_items\":[{\"id\":\"msg_0009\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"One. \"},{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Two. \"},{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Three.\"}]}]},\"raw\":{\"id\":\"resp_conformance_trs_0009\",\"object\":\"response\",\"status\":\"completed\",\"model\":\"gpt-4o-2024-08-06\",\"output\":[{\"id\":\"msg_0009\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"One. \"},{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Two. \"},{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Three.\"}]}],\"usage\":{\"input_tokens\":11,\"input_tokens_details\":{\"cached_tokens\":0},\"output_tokens\":56,\"output_tokens_details\":{\"reasoning_tokens\":0},\"total_tokens\":67},\"service_tier\":\"default\"}}"
+            }
+        },
+        {
+            "id": "trs-0010",
+            "title": "a final answer beside commentary",
+            "since": "0.1.54",
+            "notes": "Messages labelled commentary stand in front of and behind a final_answer of two parts. The text is the final answer alone: \"One. Two.\" Written down before the run. The additional content also gives the phase of the last message.",
+            "builder": [
+                {
+                    "call": "using",
+                    "args": [
+                        "openai",
+                        "gpt-4o"
+                    ]
+                },
+                {
+                    "call": "withMessages",
+                    "args": [
+                        [
+                            {
+                                "$": "UserMessage",
+                                "content": "Who are you?",
+                                "additionalAttributes": {
+                                    "turn": "1"
+                                }
+                            }
+                        ]
+                    ]
+                }
+            ],
+            "response": {
+                "id": "resp_conformance_trs_0010",
+                "object": "response",
+                "status": "completed",
+                "model": "gpt-4o-2024-08-06",
+                "output": [
+                    {
+                        "id": "msg_0010a",
+                        "type": "message",
+                        "status": "completed",
+                        "role": "assistant",
+                        "content": [
+                            {
+                                "type": "output_text",
+                                "annotations": [],
+                                "text": "Let me look."
+                            }
+                        ],
+                        "phase": "commentary"
+                    },
+                    {
+                        "id": "msg_0010b",
+                        "type": "message",
+                        "status": "completed",
+                        "role": "assistant",
+                        "content": [
+                            {
+                                "type": "output_text",
+                                "annotations": [],
+                                "text": "One. "
+                            },
+                            {
+                                "type": "output_text",
+                                "annotations": [],
+                                "text": "Two."
+                            }
+                        ],
+                        "phase": "final_answer"
+                    },
+                    {
+                        "id": "msg_0010c",
+                        "type": "message",
+                        "status": "completed",
+                        "role": "assistant",
+                        "content": [
+                            {
+                                "type": "output_text",
+                                "annotations": [],
+                                "text": "Done."
+                            }
+                        ],
+                        "phase": "commentary"
+                    }
+                ],
+                "usage": {
+                    "input_tokens": 11,
+                    "input_tokens_details": {
+                        "cached_tokens": 0
+                    },
+                    "output_tokens": 56,
+                    "output_tokens_details": {
+                        "reasoning_tokens": 0
+                    },
+                    "total_tokens": 67
+                },
+                "service_tier": "default"
+            },
+            "expect": {
+                "result_json": "{\"steps\":[{\"text\":\"One. Two.\",\"finish_reason\":\"stop\",\"tool_calls\":[],\"tool_results\":[],\"provider_tool_calls\":[],\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":56,\"cache_write_input_tokens\":null,\"cache_read_input_tokens\":0,\"thought_tokens\":0,\"cost\":null,\"cache_write_5m_input_tokens\":null,\"cache_write_1h_input_tokens\":null},\"meta\":{\"id\":\"resp_conformance_trs_0010\",\"model\":\"gpt-4o-2024-08-06\",\"rate_limits\":[],\"service_tier\":\"default\"},\"messages\":[{\"type\":\"user\",\"content\":\"Who are you?\",\"additional_content\":[{\"text\":\"Who are you?\"}],\"additional_attributes\":{\"turn\":\"1\"}}],\"system_prompts\":[],\"additional_content\":{\"reasoningSummaries\":[],\"output_items\":[{\"id\":\"msg_0010a\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Let me look.\"}],\"phase\":\"commentary\"},{\"id\":\"msg_0010b\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"One. \"},{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Two.\"}],\"phase\":\"final_answer\"},{\"id\":\"msg_0010c\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Done.\"}],\"phase\":\"commentary\"}],\"phase\":\"commentary\"},\"raw\":{\"id\":\"resp_conformance_trs_0010\",\"object\":\"response\",\"status\":\"completed\",\"model\":\"gpt-4o-2024-08-06\",\"output\":[{\"id\":\"msg_0010a\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Let me look.\"}],\"phase\":\"commentary\"},{\"id\":\"msg_0010b\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"One. \"},{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Two.\"}],\"phase\":\"final_answer\"},{\"id\":\"msg_0010c\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Done.\"}],\"phase\":\"commentary\"}],\"usage\":{\"input_tokens\":11,\"input_tokens_details\":{\"cached_tokens\":0},\"output_tokens\":56,\"output_tokens_details\":{\"reasoning_tokens\":0},\"total_tokens\":67},\"service_tier\":\"default\"},\"tool_approval_requests\":[]}],\"text\":\"One. Two.\",\"finish_reason\":\"stop\",\"tool_calls\":[],\"tool_results\":[],\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":56,\"cache_write_input_tokens\":null,\"cache_read_input_tokens\":0,\"thought_tokens\":0,\"cost\":null,\"cache_write_5m_input_tokens\":null,\"cache_write_1h_input_tokens\":null},\"meta\":{\"id\":\"resp_conformance_trs_0010\",\"model\":\"gpt-4o-2024-08-06\",\"rate_limits\":[],\"service_tier\":\"default\"},\"messages\":[{\"type\":\"user\",\"content\":\"Who are you?\",\"additional_content\":[{\"text\":\"Who are you?\"}],\"additional_attributes\":{\"turn\":\"1\"}},{\"type\":\"assistant\",\"content\":\"One. Two.\",\"tool_calls\":[],\"additional_content\":{\"reasoningSummaries\":[],\"output_items\":[{\"id\":\"msg_0010a\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Let me look.\"}],\"phase\":\"commentary\"},{\"id\":\"msg_0010b\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"One. \"},{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Two.\"}],\"phase\":\"final_answer\"},{\"id\":\"msg_0010c\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Done.\"}],\"phase\":\"commentary\"}],\"phase\":\"commentary\"},\"tool_approval_requests\":[]}],\"additional_content\":{\"reasoningSummaries\":[],\"output_items\":[{\"id\":\"msg_0010a\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Let me look.\"}],\"phase\":\"commentary\"},{\"id\":\"msg_0010b\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"One. \"},{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Two.\"}],\"phase\":\"final_answer\"},{\"id\":\"msg_0010c\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Done.\"}],\"phase\":\"commentary\"}],\"phase\":\"commentary\"},\"raw\":{\"id\":\"resp_conformance_trs_0010\",\"object\":\"response\",\"status\":\"completed\",\"model\":\"gpt-4o-2024-08-06\",\"output\":[{\"id\":\"msg_0010a\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Let me look.\"}],\"phase\":\"commentary\"},{\"id\":\"msg_0010b\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"One. \"},{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Two.\"}],\"phase\":\"final_answer\"},{\"id\":\"msg_0010c\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Done.\"}],\"phase\":\"commentary\"}],\"usage\":{\"input_tokens\":11,\"input_tokens_details\":{\"cached_tokens\":0},\"output_tokens\":56,\"output_tokens_details\":{\"reasoning_tokens\":0},\"total_tokens\":67},\"service_tier\":\"default\"}}"
+            }
+        },
+        {
+            "id": "trs-0011",
+            "title": "two messages without a phase",
+            "since": "0.1.54",
+            "notes": "No message says its phase, so each is part of the answer: \"One. Two.\" Written down before the run.",
+            "builder": [
+                {
+                    "call": "using",
+                    "args": [
+                        "openai",
+                        "gpt-4o"
+                    ]
+                },
+                {
+                    "call": "withMessages",
+                    "args": [
+                        [
+                            {
+                                "$": "UserMessage",
+                                "content": "Who are you?",
+                                "additionalAttributes": {
+                                    "turn": "1"
+                                }
+                            }
+                        ]
+                    ]
+                }
+            ],
+            "response": {
+                "id": "resp_conformance_trs_0011",
+                "object": "response",
+                "status": "completed",
+                "model": "gpt-4o-2024-08-06",
+                "output": [
+                    {
+                        "id": "msg_0011a",
+                        "type": "message",
+                        "status": "completed",
+                        "role": "assistant",
+                        "content": [
+                            {
+                                "type": "output_text",
+                                "annotations": [],
+                                "text": "One. "
+                            }
+                        ]
+                    },
+                    {
+                        "id": "msg_0011b",
+                        "type": "message",
+                        "status": "completed",
+                        "role": "assistant",
+                        "content": [
+                            {
+                                "type": "output_text",
+                                "annotations": [],
+                                "text": "Two."
+                            }
+                        ]
+                    }
+                ],
+                "usage": {
+                    "input_tokens": 11,
+                    "input_tokens_details": {
+                        "cached_tokens": 0
+                    },
+                    "output_tokens": 56,
+                    "output_tokens_details": {
+                        "reasoning_tokens": 0
+                    },
+                    "total_tokens": 67
+                },
+                "service_tier": "default"
+            },
+            "expect": {
+                "result_json": "{\"steps\":[{\"text\":\"One. Two.\",\"finish_reason\":\"stop\",\"tool_calls\":[],\"tool_results\":[],\"provider_tool_calls\":[],\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":56,\"cache_write_input_tokens\":null,\"cache_read_input_tokens\":0,\"thought_tokens\":0,\"cost\":null,\"cache_write_5m_input_tokens\":null,\"cache_write_1h_input_tokens\":null},\"meta\":{\"id\":\"resp_conformance_trs_0011\",\"model\":\"gpt-4o-2024-08-06\",\"rate_limits\":[],\"service_tier\":\"default\"},\"messages\":[{\"type\":\"user\",\"content\":\"Who are you?\",\"additional_content\":[{\"text\":\"Who are you?\"}],\"additional_attributes\":{\"turn\":\"1\"}}],\"system_prompts\":[],\"additional_content\":{\"reasoningSummaries\":[],\"output_items\":[{\"id\":\"msg_0011a\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"One. \"}]},{\"id\":\"msg_0011b\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Two.\"}]}]},\"raw\":{\"id\":\"resp_conformance_trs_0011\",\"object\":\"response\",\"status\":\"completed\",\"model\":\"gpt-4o-2024-08-06\",\"output\":[{\"id\":\"msg_0011a\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"One. \"}]},{\"id\":\"msg_0011b\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Two.\"}]}],\"usage\":{\"input_tokens\":11,\"input_tokens_details\":{\"cached_tokens\":0},\"output_tokens\":56,\"output_tokens_details\":{\"reasoning_tokens\":0},\"total_tokens\":67},\"service_tier\":\"default\"},\"tool_approval_requests\":[]}],\"text\":\"One. Two.\",\"finish_reason\":\"stop\",\"tool_calls\":[],\"tool_results\":[],\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":56,\"cache_write_input_tokens\":null,\"cache_read_input_tokens\":0,\"thought_tokens\":0,\"cost\":null,\"cache_write_5m_input_tokens\":null,\"cache_write_1h_input_tokens\":null},\"meta\":{\"id\":\"resp_conformance_trs_0011\",\"model\":\"gpt-4o-2024-08-06\",\"rate_limits\":[],\"service_tier\":\"default\"},\"messages\":[{\"type\":\"user\",\"content\":\"Who are you?\",\"additional_content\":[{\"text\":\"Who are you?\"}],\"additional_attributes\":{\"turn\":\"1\"}},{\"type\":\"assistant\",\"content\":\"One. Two.\",\"tool_calls\":[],\"additional_content\":{\"reasoningSummaries\":[],\"output_items\":[{\"id\":\"msg_0011a\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"One. \"}]},{\"id\":\"msg_0011b\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Two.\"}]}]},\"tool_approval_requests\":[]}],\"additional_content\":{\"reasoningSummaries\":[],\"output_items\":[{\"id\":\"msg_0011a\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"One. \"}]},{\"id\":\"msg_0011b\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Two.\"}]}]},\"raw\":{\"id\":\"resp_conformance_trs_0011\",\"object\":\"response\",\"status\":\"completed\",\"model\":\"gpt-4o-2024-08-06\",\"output\":[{\"id\":\"msg_0011a\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"One. \"}]},{\"id\":\"msg_0011b\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"Two.\"}]}],\"usage\":{\"input_tokens\":11,\"input_tokens_details\":{\"cached_tokens\":0},\"output_tokens\":56,\"output_tokens_details\":{\"reasoning_tokens\":0},\"total_tokens\":67},\"service_tier\":\"default\"}}"
+            }
         }
     ]
 }

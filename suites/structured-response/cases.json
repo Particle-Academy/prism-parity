@@ -747,6 +747,90 @@
             "expect": {
                 "result_json": "{\"steps\":[{\"text\":\"\",\"finish_reason\":\"stop\",\"usage\":{\"prompt_tokens\":2048,\"completion_tokens\":503,\"cache_write_input_tokens\":248,\"cache_read_input_tokens\":1800,\"thought_tokens\":null,\"cost\":null,\"cache_write_5m_input_tokens\":null,\"cache_write_1h_input_tokens\":null},\"meta\":{\"id\":\"message_structured_scope\",\"model\":\"claude-sonnet-5-5\",\"rate_limits\":[],\"service_tier\":null},\"messages\":[{\"type\":\"user\",\"content\":\"Return the result as JSON.\",\"additional_content\":[{\"text\":\"Return the result as JSON.\"}],\"additional_attributes\":{}},{\"type\":\"assistant\",\"content\":\"{\\\"result\\\":\\\"hello\\\"}\",\"tool_calls\":[],\"additional_content\":{\"content_blocks\":[{\"type\":\"text\",\"text\":\"{\\\"result\\\":\\\"hello\\\"}\"}],\"stop_reason\":\"end_turn\"},\"tool_approval_requests\":[]}],\"system_prompts\":[],\"additional_content\":{\"content_blocks\":[{\"type\":\"text\",\"text\":\"{\\\"result\\\":\\\"hello\\\"}\"}],\"stop_reason\":\"end_turn\"},\"structured\":{\"result\":\"hello\"},\"tool_calls\":[],\"tool_results\":[],\"provider_tool_calls\":[],\"raw\":{\"id\":\"message_structured_scope\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude-sonnet-5-5\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"result\\\":\\\"hello\\\"}\"}],\"stop_reason\":\"end_turn\",\"stop_sequence\":null,\"usage\":{\"input_tokens\":2048,\"output_tokens\":503,\"cache_creation_input_tokens\":248,\"cache_read_input_tokens\":1800}}}],\"text\":\"\",\"structured\":{\"result\":\"hello\"},\"finish_reason\":\"stop\",\"usage\":{\"prompt_tokens\":2048,\"completion_tokens\":503,\"cache_write_input_tokens\":248,\"cache_read_input_tokens\":1800,\"thought_tokens\":null,\"cost\":null,\"cache_write_5m_input_tokens\":null,\"cache_write_1h_input_tokens\":null},\"meta\":{\"id\":\"message_structured_scope\",\"model\":\"claude-sonnet-5-5\",\"rate_limits\":[],\"service_tier\":null},\"tool_calls\":[],\"provider_tool_calls\":[],\"tool_results\":[],\"additional_content\":{\"content_blocks\":[{\"type\":\"text\",\"text\":\"{\\\"result\\\":\\\"hello\\\"}\"}],\"stop_reason\":\"end_turn\"},\"raw\":{\"id\":\"message_structured_scope\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude-sonnet-5-5\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"result\\\":\\\"hello\\\"}\"}],\"stop_reason\":\"end_turn\",\"stop_sequence\":null,\"usage\":{\"input_tokens\":2048,\"output_tokens\":503,\"cache_creation_input_tokens\":248,\"cache_read_input_tokens\":1800}}}"
             }
+        },
+        {
+            "id": "str-0011",
+            "title": "OpenAI structured JSON split over two text parts",
+            "notes": "The JSON text is cut in the middle, over two output_text parts of one message. Read as one text it is {\"result\":\"hello\"}; either part alone is no JSON. Written down before the run.",
+            "since": "0.1.54",
+            "builder": [
+                {
+                    "call": "structured"
+                },
+                {
+                    "call": "withSchema",
+                    "args": [
+                        {
+                            "$": "ObjectSchema",
+                            "name": "output",
+                            "description": "The output",
+                            "properties": [
+                                {
+                                    "$": "StringSchema",
+                                    "name": "result",
+                                    "description": "The result"
+                                }
+                            ],
+                            "requiredFields": [
+                                "result"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "call": "using",
+                    "args": [
+                        "openai",
+                        "gpt-4.1"
+                    ]
+                },
+                {
+                    "call": "withPrompt",
+                    "args": [
+                        "Return the result as JSON."
+                    ]
+                }
+            ],
+            "response": {
+                "id": "resp_conformance_str_0011",
+                "object": "response",
+                "model": "gpt-4.1",
+                "status": "completed",
+                "output": [
+                    {
+                        "id": "msg_structured_parts",
+                        "type": "message",
+                        "status": "completed",
+                        "role": "assistant",
+                        "content": [
+                            {
+                                "type": "output_text",
+                                "annotations": [],
+                                "text": "{\"result\":"
+                            },
+                            {
+                                "type": "output_text",
+                                "annotations": [],
+                                "text": "\"hello\"}"
+                            }
+                        ]
+                    }
+                ],
+                "usage": {
+                    "input_tokens": 12,
+                    "output_tokens": 7,
+                    "total_tokens": 19,
+                    "input_tokens_details": {
+                        "cached_tokens": 0
+                    },
+                    "output_tokens_details": {
+                        "reasoning_tokens": 0
+                    }
+                }
+            },
+            "expect": {
+                "result_json": "{\"steps\":[{\"text\":\"{\\\"result\\\":\\\"hello\\\"}\",\"finish_reason\":\"stop\",\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":7,\"cache_write_input_tokens\":null,\"cache_read_input_tokens\":0,\"thought_tokens\":0,\"cost\":null,\"cache_write_5m_input_tokens\":null,\"cache_write_1h_input_tokens\":null},\"meta\":{\"id\":\"resp_conformance_str_0011\",\"model\":\"gpt-4.1\",\"rate_limits\":[],\"service_tier\":null},\"messages\":[{\"type\":\"user\",\"content\":\"Return the result as JSON.\",\"additional_content\":[{\"text\":\"Return the result as JSON.\"}],\"additional_attributes\":{}},{\"type\":\"assistant\",\"content\":\"{\\\"result\\\":\\\"hello\\\"}\",\"tool_calls\":[],\"additional_content\":{\"output_items\":[{\"id\":\"msg_structured_parts\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"{\\\"result\\\":\"},{\"type\":\"output_text\",\"annotations\":[],\"text\":\"\\\"hello\\\"}\"}]}]},\"tool_approval_requests\":[]}],\"system_prompts\":[],\"additional_content\":{\"output_items\":[{\"id\":\"msg_structured_parts\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"{\\\"result\\\":\"},{\"type\":\"output_text\",\"annotations\":[],\"text\":\"\\\"hello\\\"}\"}]}]},\"structured\":{\"result\":\"hello\"},\"tool_calls\":[],\"tool_results\":[],\"provider_tool_calls\":[],\"raw\":{\"id\":\"resp_conformance_str_0011\",\"object\":\"response\",\"model\":\"gpt-4.1\",\"status\":\"completed\",\"output\":[{\"id\":\"msg_structured_parts\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"{\\\"result\\\":\"},{\"type\":\"output_text\",\"annotations\":[],\"text\":\"\\\"hello\\\"}\"}]}],\"usage\":{\"input_tokens\":12,\"output_tokens\":7,\"total_tokens\":19,\"input_tokens_details\":{\"cached_tokens\":0},\"output_tokens_details\":{\"reasoning_tokens\":0}}}}],\"text\":\"{\\\"result\\\":\\\"hello\\\"}\",\"structured\":{\"result\":\"hello\"},\"finish_reason\":\"stop\",\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":7,\"cache_write_input_tokens\":null,\"cache_read_input_tokens\":0,\"thought_tokens\":0,\"cost\":null,\"cache_write_5m_input_tokens\":null,\"cache_write_1h_input_tokens\":null},\"meta\":{\"id\":\"resp_conformance_str_0011\",\"model\":\"gpt-4.1\",\"rate_limits\":[],\"service_tier\":null},\"tool_calls\":[],\"provider_tool_calls\":[],\"tool_results\":[],\"additional_content\":{\"output_items\":[{\"id\":\"msg_structured_parts\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"{\\\"result\\\":\"},{\"type\":\"output_text\",\"annotations\":[],\"text\":\"\\\"hello\\\"}\"}]}]},\"raw\":{\"id\":\"resp_conformance_str_0011\",\"object\":\"response\",\"model\":\"gpt-4.1\",\"status\":\"completed\",\"output\":[{\"id\":\"msg_structured_parts\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[],\"text\":\"{\\\"result\\\":\"},{\"type\":\"output_text\",\"annotations\":[],\"text\":\"\\\"hello\\\"}\"}]}],\"usage\":{\"input_tokens\":12,\"output_tokens\":7,\"total_tokens\":19,\"input_tokens_details\":{\"cached_tokens\":0},\"output_tokens_details\":{\"reasoning_tokens\":0}}}}"
+            }
         }
     ]
 }
