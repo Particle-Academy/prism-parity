@@ -10,7 +10,8 @@ name: Cross-check
 # runner reports agreement between however many happened to be present.
 
 on:
-  # Alignment owns push, daily and manual triggers and runs before this job.
+  # Alignment owns push, daily and manual triggers. This job does not wait for
+  # its evidence checks, so their failure does not hide this one's result.
   workflow_call:
 
 permissions:

@@ -62,7 +62,7 @@ into agreement. Master tracks the behavior change for a later minor release.
 recovery-race, mixed-index and frozen published-old-worker groups. Each group
 must exit successfully and produce its complete native evidence. `runtime-refs.json`
 binds the reviewed source commits. The reusable `harness-runtime.yml` runs this
-on Linux, macOS and Windows, after alignment and the pinned organization allowlist
+on Linux, macOS and Windows, after the pinned organization allowlist
 checks for all three runtime dependency manifests. Logs and native receipts are
 retained as workflow artifacts. The ninth group downloads integrity-pinned TS0.9.2
 and Python0.4.2 artifacts, checks all 60 built TS and 31 Python runtime files against

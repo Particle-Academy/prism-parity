@@ -12,6 +12,8 @@ permissions:
   contents: read
 
 jobs:
+  # No job here waits for another: a red gate must not hide what the others find.
+  # The workflow is red when any of them is.
   alignment:
     name: Validate evidence before gates
     runs-on: ubuntu-latest
@@ -40,7 +42,6 @@ jobs:
 
   lock-platform-primitives:
     name: Lock directory primitives / ${{ matrix.os }}
-    needs: alignment
     runs-on: ${{ matrix.os }}
     timeout-minutes: 5
     strategy:
@@ -61,23 +62,16 @@ jobs:
         run: node tools/run-gate.mjs lockIdentityRecovery -- node tools/lock-owner-review/identity-recovery.mjs
 
   corpus:
-    needs: alignment
     uses: ./.github/workflows/corpus.yml
   harness-runtime:
-    needs: alignment
     uses: ./.github/workflows/harness-runtime.yml
   cross-check:
-    needs: alignment
     uses: ./.github/workflows/cross-check.yml
   loaders:
-    needs: alignment
     uses: ./.github/workflows/loaders.yml
   factcheck:
-    needs: alignment
     uses: ./.github/workflows/factcheck.yml
   schema:
-    needs: alignment
     uses: ./.github/workflows/schema.yml
   release-notes:
-    needs: alignment
     uses: ./.github/workflows/release-notes.yml
