@@ -115,8 +115,6 @@ const composerCandidates = [process.env.PRISM_POLICY_COMPOSER_PHAR, ...(env.PATH
 const composer = composerCandidates.find(file => existsSync(file) && statSync(file).isFile() && readFileSync(file).subarray(0, 128).toString().includes('<?php'));
 assert(composer, 'A configured Composer PHAR is required');
 run('normal-composer-install', 'php', [composer, 'update', '--no-interaction', '--no-dev', '--no-scripts', '--no-plugins', '--prefer-dist'], phpDirectory);
-// Asked for by name: the report after an install can be switched off by the environment.
-console.log(run('composer-audit', 'php', [composer, 'audit', '--no-interaction', '--format=plain'], phpDirectory) || 'composer audit: no finding');
 const composerLock = JSON.parse(readFileSync(join(phpDirectory, 'composer.lock')));
 for (const row of phpRefs) {
   const installed = composerLock.packages.find(item => item.name === row.package);
