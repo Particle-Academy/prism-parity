@@ -618,7 +618,7 @@
             "id": "prl-0012",
             "title": "the compound duration OpenAI really sends",
             "since": "0.1.0",
-            "notes": "ADVERSARIAL: 1m30s is a form the service emits, and a reader that accepts one number with one unit loses it without an error. PHP reads it as 90 seconds after the response. TypeScript and Python record no reset for it; that is a known gap in the two ports.",
+            "notes": "ADVERSARIAL: 1m30s is a form the service emits, and a reader that accepts one number with one unit loses it without an error. All three read it as 90 seconds after the response.",
             "given": {
                 "provider": "openai",
                 "now": 1787656500,
@@ -647,7 +647,7 @@
                             "name": "tokens",
                             "limit": 200000,
                             "remaining": 1000,
-                            "resets_at": null
+                            "resets_at": "2026-08-25T11:16:30+00:00"
                         }
                     ]
                 },
@@ -658,12 +658,12 @@
                             "name": "tokens",
                             "limit": 200000,
                             "remaining": 1000,
-                            "resets_at": null
+                            "resets_at": "2026-08-25T11:16:30+00:00"
                         }
                     ]
                 }
             },
-            "agrees": false
+            "agrees": true
         },
         {
             "id": "prl-0013",
