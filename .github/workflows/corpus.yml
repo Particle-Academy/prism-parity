@@ -154,6 +154,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: node tools/run-gate.mjs reference -- php runners/php/runner.php
 
+      - name: PHP rate-limit readers match the recorded column
+        if: ${{ !cancelled() }}
+        env:
+          PRISM_AUTOLOAD: runners/php/vendor/autoload.php
+        run: php tools/generate-provider-rate-limits.php --check
+
       - uses: actions/setup-node@v4
         if: ${{ !cancelled() }}
         with:

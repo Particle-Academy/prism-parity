@@ -4249,7 +4249,7 @@
             "id": "fau-0046",
             "title": "openai: failed continuation excludes completed step usage",
             "since": "0.1.16",
-            "notes": "Independent prediction before released reference execution: failed continuation excludes completed step usage. Only owned fake HTTP and, for a continuation, an explicitly declared constant-returning tool.",
+            "notes": "Independent prediction before released reference execution: failed continuation excludes completed step usage. Only owned fake HTTP and, for a continuation, an explicitly declared constant-returning tool. The OpenAI stream now also announces the finished call as a tool_call event, as the other providers do.",
             "builder": [
                 {
                     "call": "using",
@@ -4356,7 +4356,7 @@
                 }
             },
             "expect": {
-                "result_json": "{\"attempts\":[{\"events\":[{\"type\":\"stream_start\",\"payload\":{\"id\":\"event-1\",\"timestamp\":0,\"model\":\"owned\",\"provider\":\"openai\",\"metadata\":null}},{\"type\":\"step_start\",\"payload\":{\"id\":\"event-2\",\"timestamp\":0}},{\"type\":\"tool_call_delta\",\"payload\":{\"id\":\"event-3\",\"timestamp\":0,\"tool_id\":\"owned-item\",\"tool_name\":\"owned_echo\",\"delta\":\"{}\",\"message_id\":\"opaque-1\"}},{\"type\":\"tool_result\",\"payload\":{\"id\":\"event-4\",\"timestamp\":0,\"tool_id\":\"owned-item\",\"result\":\"owned-constant-result\",\"tool_call_result_id\":\"owned-tool\",\"message_id\":\"opaque-1\",\"success\":true,\"error\":null}},{\"type\":\"step_finish\",\"payload\":{\"id\":\"event-5\",\"timestamp\":0,\"finish_reason\":\"ToolCalls\",\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":3,\"cache_write_input_tokens\":null,\"cache_read_input_tokens\":null,\"thought_tokens\":null,\"cache_write_5m_input_tokens\":null,\"cache_write_1h_input_tokens\":null}}},{\"type\":\"step_start\",\"payload\":{\"id\":\"event-6\",\"timestamp\":0}},{\"type\":\"error\",\"payload\":{\"id\":\"event-7\",\"timestamp\":0,\"error_type\":\"stream_read_failed\",\"message\":\"The provider stream could not be read.\",\"recoverable\":false,\"metadata\":null,\"failure_usage\":{\"usage\":{\"prompt_tokens\":7,\"completion_tokens\":2,\"cache_write_input_tokens\":null,\"cache_read_input_tokens\":null,\"thought_tokens\":null,\"cost\":null,\"cache_write_5m_input_tokens\":null,\"cache_write_1h_input_tokens\":null},\"status\":\"provisional\",\"scope\":\"attempt\",\"step_index\":1,\"reported_fields\":[\"prompt_tokens\",\"completion_tokens\"],\"includes_completed_steps\":false}},\"serialized_error\":{\"id\":\"event-7\",\"timestamp\":0,\"errorType\":\"stream_read_failed\",\"message\":\"The provider stream could not be read.\",\"recoverable\":false,\"metadata\":null,\"failure_usage\":{\"usage\":{\"prompt_tokens\":7,\"completion_tokens\":2,\"cache_write_input_tokens\":null,\"cache_read_input_tokens\":null,\"thought_tokens\":null,\"cost\":null,\"cache_write_5m_input_tokens\":null,\"cache_write_1h_input_tokens\":null},\"status\":\"provisional\",\"scope\":\"attempt\",\"step_index\":1,\"reported_fields\":[\"prompt_tokens\",\"completion_tokens\"],\"includes_completed_steps\":false}}}],\"terminal\":{\"status\":\"raised\",\"exception\":\"RuntimeException\",\"injected_exception_preserved\":true,\"failure_usage\":null,\"serialized_error\":null},\"requests\":2,\"owned_tool_calls\":1}],\"requests\":2}"
+                "result_json": "{\"attempts\":[{\"events\":[{\"type\":\"stream_start\",\"payload\":{\"id\":\"event-1\",\"timestamp\":0,\"model\":\"owned\",\"provider\":\"openai\",\"metadata\":null}},{\"type\":\"step_start\",\"payload\":{\"id\":\"event-2\",\"timestamp\":0}},{\"type\":\"tool_call_delta\",\"payload\":{\"id\":\"event-3\",\"timestamp\":0,\"tool_id\":\"owned-item\",\"tool_name\":\"owned_echo\",\"delta\":\"{}\",\"message_id\":\"opaque-1\"}},{\"type\":\"tool_call\",\"payload\":{\"id\":\"event-4\",\"timestamp\":0,\"tool_id\":\"owned-item\",\"tool_name\":\"owned_echo\",\"arguments\":{},\"message_id\":\"opaque-1\",\"reasoning_id\":null}},{\"type\":\"tool_result\",\"payload\":{\"id\":\"event-5\",\"timestamp\":0,\"tool_id\":\"owned-item\",\"result\":\"owned-constant-result\",\"tool_call_result_id\":\"owned-tool\",\"message_id\":\"opaque-1\",\"success\":true,\"error\":null}},{\"type\":\"step_finish\",\"payload\":{\"id\":\"event-6\",\"timestamp\":0,\"finish_reason\":\"ToolCalls\",\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":3,\"cache_write_input_tokens\":null,\"cache_read_input_tokens\":null,\"thought_tokens\":null,\"cache_write_5m_input_tokens\":null,\"cache_write_1h_input_tokens\":null}}},{\"type\":\"step_start\",\"payload\":{\"id\":\"event-7\",\"timestamp\":0}},{\"type\":\"error\",\"payload\":{\"id\":\"event-8\",\"timestamp\":0,\"error_type\":\"stream_read_failed\",\"message\":\"The provider stream could not be read.\",\"recoverable\":false,\"metadata\":null,\"failure_usage\":{\"usage\":{\"prompt_tokens\":7,\"completion_tokens\":2,\"cache_write_input_tokens\":null,\"cache_read_input_tokens\":null,\"thought_tokens\":null,\"cost\":null,\"cache_write_5m_input_tokens\":null,\"cache_write_1h_input_tokens\":null},\"status\":\"provisional\",\"scope\":\"attempt\",\"step_index\":1,\"reported_fields\":[\"prompt_tokens\",\"completion_tokens\"],\"includes_completed_steps\":false}},\"serialized_error\":{\"id\":\"event-8\",\"timestamp\":0,\"errorType\":\"stream_read_failed\",\"message\":\"The provider stream could not be read.\",\"recoverable\":false,\"metadata\":null,\"failure_usage\":{\"usage\":{\"prompt_tokens\":7,\"completion_tokens\":2,\"cache_write_input_tokens\":null,\"cache_read_input_tokens\":null,\"thought_tokens\":null,\"cost\":null,\"cache_write_5m_input_tokens\":null,\"cache_write_1h_input_tokens\":null},\"status\":\"provisional\",\"scope\":\"attempt\",\"step_index\":1,\"reported_fields\":[\"prompt_tokens\",\"completion_tokens\"],\"includes_completed_steps\":false}}}],\"terminal\":{\"status\":\"raised\",\"exception\":\"RuntimeException\",\"injected_exception_preserved\":true,\"failure_usage\":null,\"serialized_error\":null},\"requests\":2,\"owned_tool_calls\":1}],\"requests\":2}"
             },
             "skip": {
                 "ts": "G-215: no native multi-step stream tool continuation in TypeScript.",
@@ -5073,9 +5073,9 @@
         },
         {
             "id": "fau-0054",
-            "title": "mistral: late id-only delta retains tool identity before a failed continuation",
+            "title": "mistral: a call id that arrives after the call started is refused before the tool runs",
             "since": "0.1.23",
-            "notes": "G250 independent prediction: first null id then a real nine-character id-only delta at the same declared index must execute one owned tool and reach the second request; partial failed-step usage still excludes the completed tool step. Regenerated by executing normally installed published PHP 0.147.1 with current and floor dependencies; both match the prior candidate golden. No live API acceptance or raw-trace G125 closure.",
+            "notes": "The first reply starts a call without an id and sends the id in a later piece. The stream is refused: one request, the owned tool is registered and does not run, and the tokens the provider reported (11 and 3) stay with the refusal. PHP gives the same refusal, but its exception does not yet carry the token counts the provider reported. The two-step form runs in PHP only; fau-0055 is the one-step form for all three languages.",
             "builder": [
                 {
                     "call": "using",
@@ -5118,13 +5118,6 @@
                                     "ZGF0YTogW0RPTkVdCgo="
                                 ],
                                 "fault": "none"
-                            },
-                            {
-                                "encoding": "base64",
-                                "chunks": [
-                                    "ZGF0YTogeyJpZCI6Im93bmVkLW1lc3NhZ2UiLCJtb2RlbCI6Im93bmVkIiwiY2hvaWNlcyI6W3siaW5kZXgiOjAsImRlbHRhIjp7ImNvbnRlbnQiOiJvd25lZCJ9LCJmaW5pc2hfcmVhc29uIjpudWxsfV0sInVzYWdlIjp7InByb21wdF90b2tlbnMiOjcsImNvbXBsZXRpb25fdG9rZW5zIjoyfX0KCg=="
-                                ],
-                                "fault": "transport"
                             }
                         ]
                     }
@@ -5136,17 +5129,17 @@
             },
             "properties": {
                 "contract": "failure-usage",
-                "requests": 2,
+                "requests": 1,
                 "attempts": [
                     {
-                        "requests": 2,
+                        "requests": 1,
                         "terminal": "raised",
-                        "transport_identity": true,
-                        "error_events": 1,
+                        "transport_identity": null,
+                        "error_events": 0,
                         "failure_usage": {
                             "usage": {
-                                "prompt_tokens": 7,
-                                "completion_tokens": 2,
+                                "prompt_tokens": 11,
+                                "completion_tokens": 3,
                                 "cache_write_input_tokens": null,
                                 "cache_read_input_tokens": null,
                                 "thought_tokens": null,
@@ -5156,7 +5149,7 @@
                             },
                             "status": "provisional",
                             "scope": "attempt",
-                            "step_index": 1,
+                            "step_index": 0,
                             "reported_fields": [
                                 "prompt_tokens",
                                 "completion_tokens"
@@ -5164,9 +5157,9 @@
                             "includes_completed_steps": false
                         },
                         "channels": [
-                            "event"
+                            "exception"
                         ],
-                        "owned_tool_calls": 1,
+                        "owned_tool_calls": 0,
                         "stream_ends": 0
                     }
                 ],
@@ -5178,14 +5171,148 @@
                 "native_gaps": {
                     "ts": "G-215",
                     "py": "G-215"
+                },
+                "native_differences": {
+                    "php": {
+                        "gap": "decode-error-without-usage",
+                        "reason": "PHP gives the same refusal, but its exception does not yet carry the token counts the provider reported.",
+                        "exception": "Prism\\Prism\\Exceptions\\PrismStreamDecodeException",
+                        "failure_usage": null
+                    }
                 }
             },
             "expect": {
-                "result_json": "{\"attempts\":[{\"events\":[{\"type\":\"stream_start\",\"payload\":{\"id\":\"event-1\",\"timestamp\":0,\"model\":\"owned\",\"provider\":\"mistral\",\"metadata\":null}},{\"type\":\"step_start\",\"payload\":{\"id\":\"event-2\",\"timestamp\":0}},{\"type\":\"tool_call\",\"payload\":{\"id\":\"event-3\",\"timestamp\":0,\"tool_id\":\"LateID123\",\"tool_name\":\"owned_echo\",\"arguments\":{},\"message_id\":\"opaque-1\",\"reasoning_id\":null}},{\"type\":\"tool_result\",\"payload\":{\"id\":\"event-4\",\"timestamp\":0,\"tool_id\":\"LateID123\",\"result\":\"owned-constant-result\",\"tool_call_result_id\":null,\"message_id\":\"opaque-1\",\"success\":true,\"error\":null}},{\"type\":\"step_finish\",\"payload\":{\"id\":\"event-5\",\"timestamp\":0,\"finish_reason\":\"ToolCalls\",\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":3,\"cache_write_input_tokens\":null,\"cache_read_input_tokens\":null,\"thought_tokens\":null,\"cache_write_5m_input_tokens\":null,\"cache_write_1h_input_tokens\":null}}},{\"type\":\"step_start\",\"payload\":{\"id\":\"event-6\",\"timestamp\":0}},{\"type\":\"text_start\",\"payload\":{\"id\":\"event-7\",\"timestamp\":0,\"message_id\":\"opaque-2\"}},{\"type\":\"text_delta\",\"payload\":{\"id\":\"event-8\",\"timestamp\":0,\"delta\":\"owned\",\"message_id\":\"opaque-2\"}},{\"type\":\"error\",\"payload\":{\"id\":\"event-9\",\"timestamp\":0,\"error_type\":\"stream_read_failed\",\"message\":\"The provider stream could not be read.\",\"recoverable\":false,\"metadata\":null,\"failure_usage\":{\"usage\":{\"prompt_tokens\":7,\"completion_tokens\":2,\"cache_write_input_tokens\":null,\"cache_read_input_tokens\":null,\"thought_tokens\":null,\"cost\":null,\"cache_write_5m_input_tokens\":null,\"cache_write_1h_input_tokens\":null},\"status\":\"provisional\",\"scope\":\"attempt\",\"step_index\":1,\"reported_fields\":[\"prompt_tokens\",\"completion_tokens\"],\"includes_completed_steps\":false}},\"serialized_error\":{\"id\":\"event-9\",\"timestamp\":0,\"errorType\":\"stream_read_failed\",\"message\":\"The provider stream could not be read.\",\"recoverable\":false,\"metadata\":null,\"failure_usage\":{\"usage\":{\"prompt_tokens\":7,\"completion_tokens\":2,\"cache_write_input_tokens\":null,\"cache_read_input_tokens\":null,\"thought_tokens\":null,\"cost\":null,\"cache_write_5m_input_tokens\":null,\"cache_write_1h_input_tokens\":null},\"status\":\"provisional\",\"scope\":\"attempt\",\"step_index\":1,\"reported_fields\":[\"prompt_tokens\",\"completion_tokens\"],\"includes_completed_steps\":false}}}],\"terminal\":{\"status\":\"raised\",\"exception\":\"RuntimeException\",\"injected_exception_preserved\":true,\"failure_usage\":null,\"serialized_error\":null},\"requests\":2,\"owned_tool_calls\":1}],\"requests\":2}"
+                "result_json": "{\"attempts\":[{\"events\":[{\"type\":\"stream_start\",\"payload\":{\"id\":\"event-1\",\"timestamp\":0,\"model\":\"owned\",\"provider\":\"mistral\",\"metadata\":null}},{\"type\":\"step_start\",\"payload\":{\"id\":\"event-2\",\"timestamp\":0}}],\"terminal\":{\"status\":\"raised\",\"exception\":\"Prism\\\\Prism\\\\Exceptions\\\\PrismStreamDecodeException\",\"injected_exception_preserved\":null,\"failure_usage\":null,\"serialized_error\":{\"httpStatus\":null,\"responseBody\":null}},\"requests\":1,\"owned_tool_calls\":0}],\"requests\":1}"
             },
             "skip": {
                 "ts": "G-215: no native multi-step stream tool continuation in TypeScript.",
                 "py": "G-215: no native multi-step stream tool continuation in Python."
+            }
+        },
+        {
+            "id": "fau-0055",
+            "title": "mistral: a call id that arrives after the call started is refused in a single step",
+            "since": "0.1.56",
+            "notes": "The first reply of fau-0054 without a second step, so all three languages run it. Same refusal: one request, no tool call, and the tokens the provider reported (11 and 3) stay with the refusal. PHP gives the same refusal, but its exception does not yet carry the token counts the provider reported.",
+            "builder": [
+                {
+                    "call": "using",
+                    "args": [
+                        "mistral",
+                        "owned"
+                    ]
+                },
+                {
+                    "call": "withPrompt",
+                    "args": [
+                        "private-prompt-sentinel"
+                    ]
+                },
+                {
+                    "call": "withMaxTokens",
+                    "args": [
+                        32
+                    ]
+                },
+                {
+                    "call": "withMaxSteps",
+                    "args": [
+                        1
+                    ]
+                }
+            ],
+            "failure_stream": {
+                "provider": "mistral",
+                "mode": "single",
+                "attempts": [
+                    {
+                        "responses": [
+                            {
+                                "encoding": "base64",
+                                "chunks": [
+                                    "ZGF0YTogeyJpZCI6Im93bmVkLW1lc3NhZ2UiLCJtb2RlbCI6Im93bmVkIiwiY2hvaWNlcyI6W3siaW5kZXgiOjAsImRlbHRhIjp7InRvb2xfY2FsbHMiOlt7ImluZGV4IjowLCJpZCI6bnVsbCwidHlwZSI6ImZ1bmN0aW9uIiwiZnVuY3Rpb24iOnsibmFtZSI6Im93bmVkX2VjaG8iLCJhcmd1bWVudHMiOiJ7fSJ9fV19LCJmaW5pc2hfcmVhc29uIjpudWxsfV0sInVzYWdlIjp7InByb21wdF90b2tlbnMiOjExLCJjb21wbGV0aW9uX3Rva2VucyI6M319Cgo=",
+                                    "ZGF0YTogeyJpZCI6Im93bmVkLW1lc3NhZ2UiLCJtb2RlbCI6Im93bmVkIiwiY2hvaWNlcyI6W3siaW5kZXgiOjAsImRlbHRhIjp7InRvb2xfY2FsbHMiOlt7ImluZGV4IjowLCJpZCI6IkxhdGVJRDEyMyJ9XX0sImZpbmlzaF9yZWFzb24iOm51bGx9XSwidXNhZ2UiOnsicHJvbXB0X3Rva2VucyI6MTEsImNvbXBsZXRpb25fdG9rZW5zIjozfX0KCg==",
+                                    "ZGF0YTogeyJpZCI6Im93bmVkLW1lc3NhZ2UiLCJtb2RlbCI6Im93bmVkIiwiY2hvaWNlcyI6W3siaW5kZXgiOjAsImRlbHRhIjp7fSwiZmluaXNoX3JlYXNvbiI6InRvb2xfY2FsbHMifV0sInVzYWdlIjp7InByb21wdF90b2tlbnMiOjExLCJjb21wbGV0aW9uX3Rva2VucyI6M319Cgo=",
+                                    "ZGF0YTogW0RPTkVdCgo="
+                                ],
+                                "fault": "none"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "properties": {
+                "contract": "failure-usage",
+                "requests": 1,
+                "attempts": [
+                    {
+                        "requests": 1,
+                        "terminal": "raised",
+                        "transport_identity": null,
+                        "error_events": 0,
+                        "failure_usage": {
+                            "usage": {
+                                "prompt_tokens": 11,
+                                "completion_tokens": 3,
+                                "cache_write_input_tokens": null,
+                                "cache_read_input_tokens": null,
+                                "thought_tokens": null,
+                                "cost": null,
+                                "cache_write_5m_input_tokens": null,
+                                "cache_write_1h_input_tokens": null
+                            },
+                            "status": "provisional",
+                            "scope": "attempt",
+                            "step_index": 0,
+                            "reported_fields": [
+                                "prompt_tokens",
+                                "completion_tokens"
+                            ],
+                            "includes_completed_steps": false
+                        },
+                        "channels": [
+                            "exception"
+                        ],
+                        "owned_tool_calls": 0,
+                        "stream_ends": 0
+                    }
+                ],
+                "privacy_sentinels": [
+                    "private-prompt-sentinel",
+                    "private-transport-sentinel",
+                    "private-provider-sentinel"
+                ],
+                "native_differences": {
+                    "php": {
+                        "gap": "decode-error-without-usage",
+                        "reason": "PHP gives the same refusal, but its exception does not yet carry the token counts the provider reported.",
+                        "exception": "Prism\\Prism\\Exceptions\\PrismStreamDecodeException",
+                        "failure_usage": null
+                    }
+                },
+                "native_outcomes": {
+                    "ts": {
+                        "terminal": "returned",
+                        "transport_identity": null,
+                        "error_events": 1,
+                        "stream_ends": 0,
+                        "channels": [
+                            "event"
+                        ]
+                    },
+                    "py": {
+                        "terminal": "returned",
+                        "transport_identity": null,
+                        "error_events": 1,
+                        "stream_ends": 0,
+                        "channels": [
+                            "event"
+                        ]
+                    }
+                }
+            },
+            "expect": {
+                "result_json": "{\"attempts\":[{\"events\":[{\"type\":\"stream_start\",\"payload\":{\"id\":\"event-1\",\"timestamp\":0,\"model\":\"owned\",\"provider\":\"mistral\",\"metadata\":null}},{\"type\":\"step_start\",\"payload\":{\"id\":\"event-2\",\"timestamp\":0}}],\"terminal\":{\"status\":\"raised\",\"exception\":\"Prism\\\\Prism\\\\Exceptions\\\\PrismStreamDecodeException\",\"injected_exception_preserved\":null,\"failure_usage\":null,\"serialized_error\":{\"httpStatus\":null,\"responseBody\":null}},\"requests\":1,\"owned_tool_calls\":0}],\"requests\":1}"
             }
         }
     ]

@@ -28,6 +28,6 @@ export function verifyFailedStepReport(language, report, cases, development = fa
     assert.equal(row.native.reason, input.finish === 'stop' ? null : input.finish);
     assert.equal(typeof row.native.cost_usd, 'number');
     assert(Number.isFinite(row.native.cost_usd) && row.native.cost_usd >= 0, 'Native cost must remain finite');
-    if (!development) assert.equal(row.native.package_version, { php: '0.18.0', ts: '0.8.0', py: '0.3.0' }[language], `${language}: install the published release version`);
+    if (!development) assert.equal(row.native.package_version, { php: '0.26.13', ts: '0.8.0', py: '0.3.0' }[language], `${language}: install the published release version`);
   }
 }

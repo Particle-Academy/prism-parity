@@ -5,11 +5,15 @@ const own=(value,key)=>value!==null&&typeof value==='object'&&Object.hasOwn(valu
 const normalize=value=>Array.isArray(value)?value.map(normalize):value!==null&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,normalize(value[key])])):value;
 const equal=(a,b)=>JSON.stringify(normalize(a))===JSON.stringify(normalize(b));
 
+// PHP refuses these two rows like the ports, without the reported counts. Closing that gap changes the trace and fails here.
+const lateIdRows=['fau-0054','fau-0055'];
+const lateIdDifference={gap:'decode-error-without-usage',reason:'PHP gives the same refusal, but its exception does not yet carry the token counts the provider reported.',exception:'Prism\\Prism\\Exceptions\\PrismStreamDecodeException',failure_usage:null};
+
 // Native failure channels are explicit. These declarations never override usage accounting.
 export function declaredNativeOutcomes(id) {
-  const decode = ['fau-0007','fau-0016','fau-0025','fau-0051','fau-0052','fau-0053'];
+  const decode = ['fau-0007','fau-0016','fau-0025','fau-0051','fau-0052','fau-0053','fau-0055'];
   if (decode.includes(id)) {
-    const reported = ['fau-0007','fau-0016','fau-0025'].includes(id);
+    const reported = ['fau-0007','fau-0016','fau-0025','fau-0055'].includes(id);
     const outcome = {terminal:'returned',transport_identity:null,error_events:1,
       stream_ends:['fau-0007','fau-0051'].includes(id)?1:0,channels:reported?['event']:[]};
     return {ts:outcome,py:structuredClone(outcome)};
@@ -33,6 +37,8 @@ export function failureUsageCaseFailures(document,{allowGenerate=false}={}){
     if(!allowGenerate&&row.expect?.result_json==='@generate')fail('unexecuted golden placeholder');
     if(known.includes(row.id)){
       if(input.provider!=='anthropic'||!equal(properties.native_differences,{php:{gap:'G-214',exception:'TypeError',transport_identity:false}})||properties.attempts?.length!==1||properties.attempts[0].failure_usage!==null)fail('G-214 must stay explicit and scoped');
+    }else if(lateIdRows.includes(row.id)){
+      if(input.provider!=='mistral'||!equal(properties.native_differences,{php:lateIdDifference})||properties.attempts?.length!==1||properties.attempts[0].failure_usage===null)fail('the missing PHP usage must stay explicit and scoped');
     }else if(own(properties,'native_differences'))fail('undeclared native-difference waiver');
     const nativeOutcomes=declaredNativeOutcomes(row.id);
     if(nativeOutcomes?!equal(properties.native_outcomes,nativeOutcomes):own(properties,'native_outcomes'))fail('native channel declaration changed or spread');
@@ -61,6 +67,7 @@ export function failureUsageCaseFailures(document,{allowGenerate=false}={}){
       if(bytes>1048576)fail('owned attempt exceeds byte bound');
     }
   }
+  if(lateIdRows.some(id=>!document.cases.some(row=>row.id===id)))failed.push('late call id rows disappeared');
   if(known.some(id=>!document.cases.some(row=>row.id===id)))failed.push('G-214 observation rows disappeared');
   return failed;
 }
@@ -101,17 +108,20 @@ export function failureUsageViolations(trace,properties,{language='php'}={}){
   fail('attempt-count',Array.isArray(trace?.attempts)&&trace.attempts.length===properties.attempts?.length);
   if(!Array.isArray(trace?.attempts)||!Array.isArray(properties.attempts))return failed;
   properties.attempts.forEach((common,index)=>{
-    const expected={...common,...properties.native_outcomes?.[language]};
+    const difference=properties.native_differences?.[language],withoutUsage=difference?.gap===lateIdDifference.gap;
+    const expected={...common,...properties.native_outcomes?.[language],...(withoutUsage?{failure_usage:null,channels:[]}:{})};
     const actual=trace.attempts[index],label='attempt.'+index;
     fail(label+'.exists',actual!==null&&typeof actual==='object');if(!actual||typeof actual!=='object')return;
     fail(label+'.requests',actual.requests===expected.requests);
     fail(label+'.terminal',actual.terminal?.status===expected.terminal);
-    const difference=properties.native_differences?.[language];
-    if(difference){
+    if(withoutUsage){
+      fail(label+'.registered-difference',language==='php'&&equal(difference,lateIdDifference));
+      fail(label+'.known-native-exception',actual.terminal?.exception===difference.exception);
+    }else if(difference){
       fail(label+'.registered-difference',language==='php'&&difference.gap==='G-214'&&difference.exception==='TypeError'&&difference.transport_identity===false);
       fail(label+'.known-native-exception',actual.terminal?.exception===difference.exception);
     }
-    fail(label+'.exception-identity',actual.terminal?.injected_exception_preserved===(difference?difference.transport_identity:expected.transport_identity));
+    fail(label+'.exception-identity',actual.terminal?.injected_exception_preserved===(difference&&!withoutUsage?difference.transport_identity:expected.transport_identity));
     if(expected.terminal==='raised')fail(label+'.exception-class',typeof actual.terminal?.exception==='string'&&actual.terminal.exception.length>0);
     fail(label+'.owned-tools',actual.owned_tool_calls===expected.owned_tool_calls);
     fail(label+'.events',Array.isArray(actual.events));if(!Array.isArray(actual.events))return;

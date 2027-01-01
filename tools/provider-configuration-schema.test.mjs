@@ -25,6 +25,7 @@ for (const [name, mutate] of [
   ['two-letter case id', document => { document.cases[0].id = 'cf-0001'; }],
   ['thinking result in constructor case', document => { document.cases[0].result.ts = { thinking: null }; }],
   ['missing FIM dispatch count', document => { delete document.cases.find(row => row.given.kind === 'fim').result.py.count; }],
+  ['refusal by url recorded for a port', document => { document.cases[0].result.ts = { error: 'PrismUrlRefused' }; }],
   ['extra data in recorded error', document => { document.cases.find(row => row.result.php.error).result.php.message = 'private'; }],
 ]) test(`configuration schema rejects ${name}`, () => {
   const document = fixture(); mutate(document); assert.equal(check(document).valid, false);

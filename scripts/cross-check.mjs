@@ -295,7 +295,8 @@ for (const { key, language, gap } of checked.traceDivergences) {
 }
 for(const {key,language,gap}of checked.knownDifferences){
   console.error(`KNOWN NATIVE DIFFERENCE ${key} [${language}]: ${gap}; excluded from verified agreement`);
-  if(language!=='php'||gap!=='G-214'||!['stream-failure-usage/fau-0004','stream-failure-usage/fau-0009'].includes(key)) failures.push(`${key}: unregistered known native difference`);
+  const registered={'G-214':['stream-failure-usage/fau-0004','stream-failure-usage/fau-0009'],'decode-error-without-usage':['stream-failure-usage/fau-0054','stream-failure-usage/fau-0055']};
+  if(language!=='php'||!registered[gap]?.includes(key)) failures.push(`${key}: unregistered known native difference`);
 }
 
 // Vacuity guard: an empty or entirely skipped set verifies no behavior.
